@@ -45,11 +45,11 @@
                     Padding="16">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{loc:Loc Locations}" FontSize="16" />
-                    <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
-                        <Label Text="{loc:Loc UseGps}" FontSize="14"/>
-                        <Switch IsToggled="{Binding UseGps}" />
-                        <Button Text="{loc:Loc UpdateGps}" Command="{Binding RefreshGpsCommand}" />
-                    </HorizontalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                        <Label Text="{loc:Loc UseGps}" FontSize="14" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding UseGps}" VerticalOptions="Center" HorizontalOptions="Center" />
+                        <Button Grid.Column="2" Text="{loc:Loc UpdateGps}" Command="{Binding RefreshGpsCommand}" VerticalOptions="Center" />
+                    </Grid>
                     <Label Text="{loc:Loc Country}" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource TextMutedDark}}" />
                     <Picker Title="{loc:Loc Country}" ItemsSource="{Binding CountryOptions}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedCountry}" IsEnabled="{Binding IsManualLocationEnabled}" />
                     <Label Text="{loc:Loc City}" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource TextMutedDark}}" />

@@ -39,4 +39,9 @@ public partial class SettingsPage : ContentPage {
         Logger.LogEvent("SettingsGroupClick", "Tasbih");
         await Shell.Current.GoToAsync("///settings/tasbih");
     }
+
+    private async void OnAboutClicked(object? sender, EventArgs e) {
+        Logger.LogEvent("SettingsGroupClick", "About");
+        await Shell.Current.GoToAsync("///settings/about");
+    }
 }
