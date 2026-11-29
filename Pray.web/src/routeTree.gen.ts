@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WidgetCompanionRouteImport } from './routes/widget-companion'
 import { Route as TestRouteImport } from './routes/test'
 import { Route as TasbihRouteImport } from './routes/tasbih'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -27,6 +28,11 @@ import { Route as SettingsAlarmsRouteImport } from './routes/settings.alarms'
 import { Route as SettingsAdhanRouteImport } from './routes/settings.adhan'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
 
+const WidgetCompanionRoute = WidgetCompanionRouteImport.update({
+  id: '/widget-companion',
+  path: '/widget-companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TestRoute = TestRouteImport.update({
   id: '/test',
   path: '/test',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -182,6 +191,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -240,10 +252,18 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   TasbihRoute: typeof TasbihRoute
   TestRoute: typeof TestRoute
+  WidgetCompanionRoute: typeof WidgetCompanionRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/widget-companion': {
+      id: '/widget-companion'
+      path: '/widget-companion'
+      fullPath: '/widget-companion'
+      preLoaderRoute: typeof WidgetCompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/test': {
       id: '/test'
       path: '/test'
@@ -403,6 +423,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   TasbihRoute: TasbihRoute,
   TestRoute: TestRoute,
+  WidgetCompanionRoute: WidgetCompanionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

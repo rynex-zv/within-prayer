@@ -3,7 +3,7 @@
 // dotnet run --project tools/generate-web-contracts/GenerateWebContracts.csproj
 
 export const coreContract = {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "contractVersion": 2,
   "persistenceSchemaVersion": 1,
   "generatedFrom": "PrayAdFree.Core",
@@ -69,6 +69,11 @@ export const coreContract = {
     "widgets.getPreview",
     "widgets.getInstalledInstances",
     "widgets.assignProfile",
+    "widgets.companion.getState",
+    "widgets.companion.updateSettings",
+    "widgets.companion.open",
+    "widgets.companion.close",
+    "widgets.companion.beginDrag",
     "onboarding.getSnapshot",
     "onboarding.complete",
     "automation.writeReports",
@@ -382,6 +387,31 @@ export const coreContract = {
     },
     {
       "name": "widgets.assignProfile",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.getState",
+      "kind": "query",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.updateSettings",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.open",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.close",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.beginDrag",
       "kind": "command",
       "domain": "widgets"
     },

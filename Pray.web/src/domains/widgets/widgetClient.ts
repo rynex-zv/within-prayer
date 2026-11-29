@@ -1,5 +1,5 @@
 import { appClient } from "@/client/appClient";
-import type { WidgetHostCapabilities, WidgetInstanceAssignment, WidgetPreview, WidgetProfile, WidgetProfileDocument, WidgetTemplate } from "./types";
+import type { WidgetCompanionSettings, WidgetCompanionState, WidgetHostCapabilities, WidgetInstanceAssignment, WidgetPreview, WidgetProfile, WidgetProfileDocument, WidgetTemplate } from "./types";
 
 const projectionKey = "widgets.profiles";
 
@@ -43,4 +43,29 @@ export async function getWidgetPreview(profile: WidgetProfile, capabilities: Wid
     name: "widgets.getPreview", domain: "widgetPreview", payload: { profileId: profile.id, profile, capabilities, language },
     projectionKey: `widgets.preview.${profile.id}.${profile.revision}.${capabilities.platform}.${capabilities.surface}.${capabilities.family}.${language}`,
   });
+}
+
+export async function getWidgetCompanionState() {
+  return appClient.query<WidgetCompanionState>({
+    name: "widgets.companion.getState", domain: "widgets", payload: {}, projectionKey: "widgets.companion.state",
+  });
+}
+
+export async function updateWidgetCompanionSettings(patch: Partial<WidgetCompanionSettings> & { expectedRevision?: number }) {
+  return appClient.command<{ settings: WidgetCompanionSettings; state: WidgetCompanionState; document: WidgetProfileDocument }>({
+    name: "widgets.companion.updateSettings", domain: "widgets", payload: { patch }, projectionKey,
+    projectionData: (data) => data.document,
+  });
+}
+
+export async function openWidgetCompanion() {
+  return appClient.command<WidgetCompanionState>({ name: "widgets.companion.open", domain: "widgets", payload: {} });
+}
+
+export async function closeWidgetCompanion() {
+  return appClient.command<WidgetCompanionState>({ name: "widgets.companion.close", domain: "widgets", payload: {} });
+}
+
+export async function beginWidgetCompanionDrag() {
+  return appClient.command<{ accepted: boolean }>({ name: "widgets.companion.beginDrag", domain: "widgets", payload: {} });
 }

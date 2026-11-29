@@ -68,11 +68,29 @@ public sealed record WidgetInstanceAssignment {
     public int MaxHeightDp { get; init; }
 }
 
+public sealed record WidgetCompanionSettings {
+    public bool StartWithWindows { get; init; }
+    public string ProfileId { get; init; } = "default-next-prayer";
+    public WidgetFamily Family { get; init; } = WidgetFamily.Medium;
+    public int? Left { get; init; }
+    public int? Top { get; init; }
+}
+
+public sealed record WidgetCompanionSettingsPatch {
+    public bool? StartWithWindows { get; init; }
+    public string? ProfileId { get; init; }
+    public WidgetFamily? Family { get; init; }
+    public int? Left { get; init; }
+    public int? Top { get; init; }
+    public long? ExpectedRevision { get; init; }
+}
+
 public sealed record WidgetProfileDocument {
     public int SchemaVersion { get; init; } = 1;
     public long Revision { get; init; } = 1;
     public IReadOnlyList<WidgetProfile> Profiles { get; init; } = [];
     public IReadOnlyList<WidgetInstanceAssignment> Assignments { get; init; } = [];
+    public WidgetCompanionSettings Companion { get; init; } = new();
 }
 
 public sealed record WidgetCatalogEntry(

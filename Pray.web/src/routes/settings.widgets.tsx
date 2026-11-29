@@ -7,8 +7,8 @@ import { SettingsHeader } from "@/components/SettingsHeader";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
-import { assignWidgetProfile, createWidgetProfile, deleteWidgetProfile, duplicateWidgetProfile, getWidgetPreview, patchWidgetProfile } from "@/domains/widgets/widgetClient";
-import type { WidgetCatalogEntry, WidgetDensity, WidgetFamily, WidgetHostCapabilities, WidgetPlatform, WidgetPreview, WidgetProfile, WidgetProfileDocument, WidgetSurface, WidgetTextScale, WidgetTemplate } from "@/domains/widgets/types";
+import { assignWidgetProfile, closeWidgetCompanion, createWidgetProfile, deleteWidgetProfile, duplicateWidgetProfile, getWidgetCompanionState, getWidgetPreview, openWidgetCompanion, patchWidgetProfile, updateWidgetCompanionSettings } from "@/domains/widgets/widgetClient";
+import type { WidgetCatalogEntry, WidgetCompanionState, WidgetDensity, WidgetFamily, WidgetHostCapabilities, WidgetPlatform, WidgetPreview, WidgetProfile, WidgetProfileDocument, WidgetSurface, WidgetTextScale, WidgetTemplate } from "@/domains/widgets/types";
 
 export const Route = createFileRoute("/settings/widgets")({
   beforeLoad: () => { if (!WIDGET_EDITOR_ENABLED) throw redirect({ to: "/settings" }); },
@@ -181,6 +181,8 @@ function WidgetsPage() {
             ))}
           </Card>
 
+          <CompanionControls document={profilesQuery.data} setDocument={profilesQuery.setData} profiles={profiles} setStatus={setStatus} t={t} />
+
           <Card className="space-y-3">
             <div className="text-sm font-semibold">{t("widgetProjection")}</div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -222,4 +224,36 @@ function WidgetsPage() {
       </div>
     </div>
   );
+}
+
+function CompanionControls({ document, setDocument, profiles, setStatus, t }: {
+  document: WidgetProfileDocument | null;
+  setDocument: (value: WidgetProfileDocument) => void;
+  profiles: WidgetProfile[];
+  setStatus: (value: string) => void;
+  t: (key: string) => string;
+}) {
+  const [state, setState] = useState<WidgetCompanionState | null>(null);
+  useEffect(() => { void getWidgetCompanionState().then((result) => { if (result.ok) setState(result.data); }); }, []);
+  const settings = document?.companion;
+  if (!settings) return null;
+  const update = async (patch: Parameters<typeof updateWidgetCompanionSettings>[0]) => {
+    const result = await updateWidgetCompanionSettings({ ...patch, expectedRevision: document.revision });
+    if (!result.ok) { setStatus(result.error.message); return; }
+    setDocument(result.data.document);
+    setState(result.data.state);
+  };
+  const toggleWindow = async () => {
+    const result = state?.isOpen ? await closeWidgetCompanion() : await openWidgetCompanion();
+    if (!result.ok) { setStatus(result.error.message); return; }
+    setState(result.data);
+  };
+  return <Card className="space-y-3" data-selector-name="widgets:companion-settings">
+    <div className="text-sm font-semibold">Windows 10/11 Companion</div>
+    <Field label={t("widgetProfiles")}><Picker value={settings.profileId} onChange={(profileId) => void update({ profileId })} selectorName="widgets:companion-profile">{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.isBuiltIn ? t(profile.name) : profile.name}</option>)}</Picker></Field>
+    <Field label={t("widgetDimension")}><Picker value={settings.family} onChange={(family) => void update({ family: family as "Compact" | "Medium" | "Large" | "Schedule" })} selectorName="widgets:companion-family">{["Compact", "Medium", "Large", "Schedule"].map((family) => <option key={family} value={family}>{semanticLabel(t, family)}</option>)}</Picker></Field>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.startWithWindows} onChange={(event) => void update({ startWithWindows: event.target.checked })} data-selector-name="widgets:companion-startup" />{t("widgetStartWithWindows")}</label>
+    <button type="button" disabled={!state?.supported} onClick={() => void toggleWindow()} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" data-selector-name="widgets:companion-toggle">{state?.isOpen ? t("widgetCloseCompanion") : t("widgetOpenCompanion")}</button>
+    {!state?.supported ? <p className="text-xs text-muted-foreground" role="status">{state?.error ?? "Windows Companion is unavailable on this platform."}</p> : null}
+  </Card>;
 }

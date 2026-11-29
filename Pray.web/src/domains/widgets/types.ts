@@ -57,6 +57,22 @@ export type WidgetProfileDocument = {
   revision: number;
   profiles: WidgetProfile[];
   assignments: WidgetInstanceAssignment[];
+  companion: WidgetCompanionSettings;
+};
+
+export type WidgetCompanionSettings = {
+  startWithWindows: boolean;
+  profileId: string;
+  family: "Compact" | "Medium" | "Large" | "Schedule";
+  left?: number;
+  top?: number;
+};
+
+export type WidgetCompanionState = {
+  supported: boolean;
+  isOpen: boolean;
+  settings: WidgetCompanionSettings;
+  error?: string;
 };
 
 export type WidgetHostCapabilities = {
