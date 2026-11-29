@@ -1,6 +1,10 @@
 namespace PrayAdFree.Core.Models;
 
-public sealed class AppSettings {
+/// <summary>
+/// The single persisted application model on every platform (native file store, browser IndexedDB).
+/// A record so updates use `settings with { ... }` and never silently drop fields.
+/// </summary>
+public sealed record AppSettings {
     public LocationSettings Location { get; init; } = new LocationSettings();
     public CalculationMethod Method { get; init; } = CalculationMethod.Auto;
     public Madhhab Madhhab { get; init; } = Madhhab.Shafi;

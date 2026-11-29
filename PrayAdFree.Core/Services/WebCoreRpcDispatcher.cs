@@ -10,7 +10,6 @@ public sealed class WebCoreRpcDispatcher {
     private readonly DailyPrayerSnapshotFactory _dailyFactory = new();
     private readonly FastingSnapshotFactory _fastingFactory = new();
     private readonly CalendarMonthPresenter _calendarPresenter = new();
-    private readonly TasbihProgressCalculator _tasbihCalculator = new();
     private readonly WebPrayerMonthFactory _prayerMonthFactory = new();
     private readonly IslamicOccasionCatalog _occasions = new();
     private readonly AppRevisionCoordinator _revisions;
@@ -18,16 +17,22 @@ public sealed class WebCoreRpcDispatcher {
     private readonly WidgetProjectionFactory _widgetProjectionFactory = new();
     private readonly WidgetLayoutResolver _widgetLayoutResolver = new();
     private WebState _state = WebState.Default();
+    // Shared model (same as native). Domains that moved off WebState read and write it through these.
+    private readonly SettingsService _settingsService = new(new InMemorySettingsStore());
+    private readonly TasbihService _tasbih;
 
-    public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null) {
+    public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
         _state = state ?? WebState.Default();
         _state.EnsureDefaults();
+        _settingsService.Save(settings ?? WebStateMigration.ToAppSettings(_state));
+        _tasbih = new TasbihService(_settingsService);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
         _state.WidgetProfiles = _widgets.Snapshot();
     }
 
     public WebState CaptureState() => _state;
+    public AppSettings CaptureSettings() => _settingsService.Load();
 
     private bool FollowsDeviceTimeZone() =>
         string.IsNullOrWhiteSpace(_state.LocationSource) || string.Equals(_state.LocationSource, "gps", StringComparison.OrdinalIgnoreCase);
@@ -85,17 +90,9 @@ public sealed class WebCoreRpcDispatcher {
             "qibla.setDisplayMode" => SetDisplayMode(GetString(payload, "mode", _state.ReadingMode)),
             "qibla.setVisualFilter" => SetVisualFilter(GetString(payload, "mode", _state.FilterMode)),
 
-            "tasbih.getSnapshot" => TasbihSnapshot(),
-            "tasbih.increment" => IncrementTasbih(),
-            "tasbih.reset" => ResetTasbih(),
-            "tasbih.selectPreset" => SelectTasbihPreset(GetString(payload, "id", _state.SelectedTasbihPresetId)),
-            "tasbih.addPreset" => AddTasbihPreset(GetString(payload, "name", T("newPresetName"))),
-            "tasbih.updatePreset" => UpdateTasbihPreset(payload),
-            "tasbih.removePreset" => RemoveTasbihPreset(payload),
-            "tasbih.addItem" => AddTasbihItem(payload),
-            "tasbih.updateItem" => UpdateTasbihItem(payload),
-            "tasbih.moveItem" => MoveTasbihItem(payload),
-            "tasbih.removeItem" => RemoveTasbihItem(payload),
+            "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
+            "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
+            "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, _state.Language),
 
             "alarm.getSnapshot" or "alarm.snooze" or "alarm.stop" => AlarmSnapshot(),
             "alarm.test" => NativeAction("testAlarm", ok: false),
@@ -420,50 +417,7 @@ public sealed class WebCoreRpcDispatcher {
         return QiblaSnapshot();
     }
 
-    private object TasbihSnapshot() {
-        var preset = _state.TasbihPresets.FirstOrDefault(item => item.Id == _state.SelectedTasbihPresetId) ?? _state.TasbihPresets[0];
-        var corePreset = ToCorePreset(preset);
-        var progress = _tasbihCalculator.BuildSnapshot(corePreset, _state.TasbihCount);
-        var total = _tasbihCalculator.GetTotalTarget(corePreset);
-        return new {
-            count = _state.TasbihCount,
-            currentPhrase = TranslateTasbihText(string.IsNullOrWhiteSpace(progress.CurrentText) ? preset.Items[0].Text : progress.CurrentText),
-            progressText = $"{Math.Min(_state.TasbihCount, total)} / {total}",
-            isPresetSelectionEnabled = _state.TasbihCount == 0,
-            selectedPresetId = preset.Id,
-            presets = _state.TasbihPresets.Select(item => new {
-                id = item.Id,
-                name = TranslateTasbihText(item.Name),
-                repeatMode = NormalizeTasbihRepeatMode(item.RepeatMode),
-                items = item.Items.Select(i => new {
-                    text = TranslateTasbihText(i.Text),
-                    targetCount = i.TargetCount
-                }).ToArray()
-            }).ToArray()
-        };
-    }
-
-    private object IncrementTasbih() {
-        var preset = _state.TasbihPresets.First(item => item.Id == _state.SelectedTasbihPresetId);
-        _state.TasbihCount = _tasbihCalculator.GetNextCount(ToCorePreset(preset), _state.TasbihCount);
-        return TasbihSnapshot();
-    }
-
-    private object ResetTasbih() {
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
     private object AlarmSnapshot() => WebAlarmSnapshotFactory.Inactive(_state.Language);
-
-    private object SelectTasbihPreset(string? id) {
-        var preset = _state.TasbihPresets.FirstOrDefault(item => item.Id == id)
-            ?? throw new ArgumentException($"Unknown Tasbih preset ID '{id ?? "<missing>"}'.", nameof(id));
-        if (_state.TasbihCount != 0) throw new InvalidOperationException("Reset Tasbih before changing presets.");
-        _state.SelectedTasbihPresetId = preset.Id;
-
-        return TasbihSnapshot();
-    }
 
     private object SettingsSnapshot(string? section) {
         return section switch {
@@ -672,117 +626,6 @@ public sealed class WebCoreRpcDispatcher {
         error
     };
 
-    private object AddTasbihPreset(string? name) {
-        var normalizedName = string.IsNullOrWhiteSpace(name) ? T("newPresetName") : name.Trim();
-        var idBase = Slug(normalizedName);
-        var id = idBase;
-        var suffix = 2;
-        while (_state.TasbihPresets.Any(item => item.Id == id)) {
-            id = $"{idBase}-{suffix++}";
-        }
-
-        _state.TasbihPresets.Add(new WebTasbihPreset(id, normalizedName, WebStateDefaults.DefaultTasbihRepeatMode, [new WebTasbihItem(WebStateDefaults.DefaultTasbihItemText, WebStateDefaults.DefaultTasbihTargetCount)]));
-        _state.SelectedTasbihPresetId = id;
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
-    private object UpdateTasbihPreset(JsonElement payload) {
-        var id = GetString(payload, "id", null);
-        var preset = _state.TasbihPresets.FirstOrDefault(item => item.Id == id);
-        if (preset is null) throw new ArgumentException($"Unknown Tasbih preset ID '{id ?? "<missing>"}'.");
-
-        var name = GetString(payload, "name", preset.Name) ?? preset.Name;
-        var repeatMode = NormalizeTasbihRepeatMode(GetString(payload, "repeatMode", preset.RepeatMode));
-        ReplaceTasbihPreset(preset, preset with { Name = string.IsNullOrWhiteSpace(name) ? preset.Name : name.Trim(), RepeatMode = repeatMode });
-        return TasbihSnapshot();
-    }
-
-    private object RemoveTasbihPreset(JsonElement payload) {
-        var id = GetString(payload, "id", null);
-        var preset = _state.TasbihPresets.FirstOrDefault(item => item.Id == id);
-        if (preset is null) throw new ArgumentException($"Unknown Tasbih preset ID '{id ?? "<missing>"}'.");
-        if (_state.TasbihPresets.Count <= 1) throw new InvalidOperationException("The last Tasbih preset cannot be removed.");
-
-        _state.TasbihPresets.Remove(preset);
-        if (_state.SelectedTasbihPresetId == id) {
-            _state.SelectedTasbihPresetId = _state.TasbihPresets[0].Id;
-        }
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
-    private object AddTasbihItem(JsonElement payload) {
-        var preset = FindTasbihPreset(payload);
-        if (preset is null) throw new ArgumentException("Unknown Tasbih preset ID.");
-
-        var text = GetString(payload, "text", null);
-        if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Tasbih item text is required.", "text");
-        var targetCount = GetInt(payload, "targetCount", WebStateDefaults.DefaultTasbihTargetCount);
-        if (targetCount <= 0) throw new ArgumentOutOfRangeException("targetCount", targetCount, "Tasbih target must be positive.");
-        preset.Items.Add(new WebTasbihItem(text.Trim(), targetCount));
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
-    private object UpdateTasbihItem(JsonElement payload) {
-        var preset = FindTasbihPreset(payload);
-        var index = GetInt(payload, "index", -1);
-        if (preset is null) throw new ArgumentException("Unknown Tasbih preset ID.");
-        if (index < 0 || index >= preset.Items.Count) throw new ArgumentOutOfRangeException(nameof(index), index, "Unknown Tasbih item index.");
-
-        var item = preset.Items[index];
-        var text = GetString(payload, "text", item.Text) ?? item.Text;
-        if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Tasbih item text cannot be empty.", "text");
-        var targetCount = GetInt(payload, "targetCount", item.TargetCount);
-        if (targetCount <= 0) throw new ArgumentOutOfRangeException("targetCount", targetCount, "Tasbih target must be positive.");
-        preset.Items[index] = item with { Text = text.Trim(), TargetCount = targetCount };
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
-    private object MoveTasbihItem(JsonElement payload) {
-        var preset = FindTasbihPreset(payload);
-        var index = GetInt(payload, "index", -1);
-        var direction = GetString(payload, "direction", "");
-        if (preset is null) throw new ArgumentException("Unknown Tasbih preset ID.");
-        if (index < 0 || index >= preset.Items.Count) throw new ArgumentOutOfRangeException(nameof(index), index, "Unknown Tasbih item index.");
-        if (direction is not ("up" or "down")) throw new ArgumentException($"Unknown Tasbih move direction '{direction}'.");
-
-        var target = direction == "up" ? index - 1 : direction == "down" ? index + 1 : index;
-        if (target < 0 || target >= preset.Items.Count || target == index) {
-            throw new InvalidOperationException("Tasbih item cannot move beyond the collection boundary.");
-        }
-
-        (preset.Items[index], preset.Items[target]) = (preset.Items[target], preset.Items[index]);
-        _state.TasbihCount = 0;
-        return TasbihSnapshot();
-    }
-
-    private object RemoveTasbihItem(JsonElement payload) {
-        var preset = FindTasbihPreset(payload);
-        var index = GetInt(payload, "index", -1);
-        if (preset is null) throw new ArgumentException("Unknown Tasbih preset ID.");
-        if (preset.Items.Count <= 1) throw new InvalidOperationException("The last Tasbih item cannot be removed.");
-        if (index < 0 || index >= preset.Items.Count) throw new ArgumentOutOfRangeException(nameof(index), index, "Unknown Tasbih item index.");
-        preset.Items.RemoveAt(index);
-        _state.TasbihCount = 0;
-
-        return TasbihSnapshot();
-    }
-
-    private WebTasbihPreset? FindTasbihPreset(JsonElement payload) {
-        var presetId = GetString(payload, "presetId", _state.SelectedTasbihPresetId);
-        return _state.TasbihPresets.FirstOrDefault(item => item.Id == presetId);
-    }
-
-    private void ReplaceTasbihPreset(WebTasbihPreset original, WebTasbihPreset replacement) {
-        var index = _state.TasbihPresets.IndexOf(original);
-        if (index >= 0) {
-            _state.TasbihPresets[index] = replacement;
-        }
-    }
-
     private object RemoteUrlSnapshot() => new {
         url = _state.RemoteWebUrl,
         manifestUrl = BuildManifestUrl(_state.RemoteWebUrl),
@@ -914,19 +757,6 @@ public sealed class WebCoreRpcDispatcher {
         return Enum.TryParse<TEnum>(value, true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
             : throw new InvalidDataException($"Saved Adhan setting '{value}' is not a valid {typeof(TEnum).Name}.");
-    }
-
-    private TasbihPresetSettings ToCorePreset(WebTasbihPreset preset) {
-        return new TasbihPresetSettings {
-            Name = preset.Name,
-            RepeatMode = preset.RepeatMode switch {
-                "Loop" or "Continue" => TasbihRepeatMode.RepeatContinue,
-                "Sequence" or "Reset" => TasbihRepeatMode.RepeatReset,
-                "None" => TasbihRepeatMode.None,
-                _ => throw new InvalidDataException($"Persisted Tasbih repeat mode '{preset.RepeatMode}' is invalid.")
-            },
-            Items = preset.Items.Select(item => new TasbihItemSettings { Text = item.Text, TargetCount = item.TargetCount }).ToList()
-        };
     }
 
     private string Format(DateTime value, AppSettings settings) {
@@ -1089,8 +919,7 @@ public sealed class WebCoreRpcDispatcher {
             var settings = BuildSettings();
             var day = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now));
             var tomorrow = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-            var preset = _state.TasbihPresets.FirstOrDefault(item => item.Id == _state.SelectedTasbihPresetId);
-            var item = preset?.Items.FirstOrDefault();
+            var tasbih = TasbihService.WidgetInput(_settingsService.Load().Tasbih);
             projection = _widgetProjectionFactory.Build(
                 day,
                 tomorrow,
@@ -1098,10 +927,10 @@ public sealed class WebCoreRpcDispatcher {
                 now,
                 language,
                 _state.LocationSource,
-                preset?.Name,
-                item?.Text,
-                _state.TasbihCount,
-                item?.TargetCount ?? 0);
+                tasbih.PresetName,
+                tasbih.ItemText,
+                tasbih.Count,
+                tasbih.Target);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
             projection = _widgetProjectionFactory.Error(exception.Message, _state.Language);
         }
@@ -1162,21 +991,6 @@ public sealed class WebCoreRpcDispatcher {
             ? value.GetString()!
             : throw new ArgumentException($"Invalid '{field}': expected a non-empty string.", field);
 
-    private string NormalizeTasbihRepeatMode(string? mode) => mode switch {
-        "Continue" or "Loop" => "Continue",
-        "Reset" or "Sequence" => "Reset",
-        "None" => "None",
-        _ => throw new ArgumentException($"Unknown Tasbih repeat mode '{mode ?? "<missing>"}'.")
-    };
-
-    private string Slug(string value) {
-        var chars = value.ToLowerInvariant()
-            .Select(ch => char.IsLetterOrDigit(ch) ? ch : '-')
-            .ToArray();
-        var slug = string.Join("-", new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
-        return string.IsNullOrWhiteSpace(slug) ? "preset" : slug;
-    }
-
     private string NormalizeRemoteUrl(string? value) {
         var candidate = string.IsNullOrWhiteSpace(value) ? WebStateDefaults.DefaultRemoteWebUrl : value.Trim();
         if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) || uri.Scheme != "https") {
@@ -1198,12 +1012,6 @@ public sealed class WebCoreRpcDispatcher {
 
     private string T(string key) {
         return WebCatalog.Translate(_state.Language, key);
-    }
-
-    private string TranslateTasbihText(string value) {
-        if (string.IsNullOrWhiteSpace(value)) return value;
-        var key = value.Trim();
-        return WebCatalog.Labels(_state.Language).TryGetValue(key, out var translated) ? translated : value;
     }
 
     private static object? CloneJsonValue(JsonElement value) =>
