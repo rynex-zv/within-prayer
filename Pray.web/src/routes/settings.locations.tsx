@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useState } from "react";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { SettingsHeader } from "@/components/SettingsHeader";
@@ -79,7 +80,7 @@ function LocationsPage() {
     if (!code) {
       void patch({
         ...data,
-        useGps: false,
+        ...MANUAL_LOCATION_EDIT,
         country: "",
         countryName: "",
         city: "",
@@ -94,7 +95,7 @@ function LocationsPage() {
       item.city.toLowerCase() === firstCity.toLowerCase());
     void patch({
       ...data,
-      useGps: false,
+      ...MANUAL_LOCATION_EDIT,
       country: code,
       countryName: nextCountry?.name ?? place?.country ?? data.countryName,
       city: firstCity,
@@ -106,7 +107,7 @@ function LocationsPage() {
     if (!city) {
       void patch({
         ...data,
-        useGps: false,
+        ...MANUAL_LOCATION_EDIT,
         city: "",
       });
       return;
@@ -117,7 +118,7 @@ function LocationsPage() {
       item.city.toLowerCase() === city.toLowerCase());
     void patch({
       ...data,
-      useGps: false,
+      ...MANUAL_LOCATION_EDIT,
       countryName: place?.country ?? data.countryName,
       city,
       latitude: place?.latitude ?? data.latitude,
@@ -190,8 +191,8 @@ function LocationsPage() {
           />
         ) : null}
         <div className="grid grid-cols-2 gap-3">
-          <CoordinateInput label={t("latitude")} selectorName="locations:latitude" value={data.latitude} onCommit={(latitude) => void patch({ ...data, useGps: false, latitude }, true)} />
-          <CoordinateInput label={t("longitude")} selectorName="locations:longitude" value={data.longitude} onCommit={(longitude) => void patch({ ...data, useGps: false, longitude }, true)} />
+          <CoordinateInput label={t("latitude")} selectorName="locations:latitude" value={data.latitude} onCommit={(latitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
+          <CoordinateInput label={t("longitude")} selectorName="locations:longitude" value={data.longitude} onCommit={(longitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, longitude }, true)} />
         </div>
       </SectionBlock>
 

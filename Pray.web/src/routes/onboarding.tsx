@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useEffect, useRef, useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
 import { executeCommand, nativeBackendReady, platformIntents, updateSettingsSection } from "@/client/applicationClient";
@@ -176,7 +177,7 @@ function OnboardingPage() {
     if (!countryCode) {
       void patchLocation({
         ...location,
-        useGps: false,
+        ...MANUAL_LOCATION_EDIT,
         country: "",
         countryName: "",
         city: "",
@@ -190,7 +191,7 @@ function OnboardingPage() {
       item.city.toLowerCase() === firstCity.toLowerCase());
     void patchLocation({
       ...location,
-      useGps: false,
+      ...MANUAL_LOCATION_EDIT,
       country: countryCode,
       countryName: country?.name ?? place?.country ?? location.countryName,
       city: firstCity,
@@ -204,7 +205,7 @@ function OnboardingPage() {
     if (!city) {
       void patchLocation({
         ...location,
-        useGps: false,
+        ...MANUAL_LOCATION_EDIT,
         city: "",
       });
       return;
@@ -214,7 +215,7 @@ function OnboardingPage() {
       item.city.toLowerCase() === city.toLowerCase());
     void patchLocation({
       ...location,
-      useGps: false,
+      ...MANUAL_LOCATION_EDIT,
       countryName: place?.country ?? location.countryName,
       city,
       latitude: place?.latitude ?? location.latitude,
@@ -406,8 +407,8 @@ function OnboardingPage() {
                   </select>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <CoordinateInput label={t("latitude")} value={data.location.latitude ?? 0} selectorName="onboarding:location:latitude" onCommit={(latitude) => void patchLocation({ ...data.location, useGps: false, latitude }, true)} />
-                  <CoordinateInput label={t("longitude")} value={data.location.longitude ?? 0} selectorName="onboarding:location:longitude" onCommit={(longitude) => void patchLocation({ ...data.location, useGps: false, longitude }, true)} />
+                  <CoordinateInput label={t("latitude")} value={data.location.latitude ?? 0} selectorName="onboarding:location:latitude" onCommit={(latitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
+                  <CoordinateInput label={t("longitude")} value={data.location.longitude ?? 0} selectorName="onboarding:location:longitude" onCommit={(longitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, longitude }, true)} />
                 </div>
               </div>
             ) : null}

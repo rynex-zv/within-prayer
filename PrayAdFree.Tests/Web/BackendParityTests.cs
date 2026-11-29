@@ -118,8 +118,9 @@ public sealed class BrowserTimeZoneParityTests {
 
     private static string StoredTimeZone(string stateJson) {
         using var document = System.Text.Json.JsonDocument.Parse(stateJson);
-        var state = Property(document.RootElement, "state");
-        return Property(state, "timeZoneId").GetString() ?? "";
+        // The location (and its zone) lives in the shared settings since Phase 3.
+        var settings = Property(document.RootElement, "settings");
+        return Property(Property(settings, "location"), "timeZoneId").GetString() ?? "";
     }
 
     private static System.Text.Json.JsonElement Property(System.Text.Json.JsonElement element, string name) {
