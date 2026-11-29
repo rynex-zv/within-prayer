@@ -53,6 +53,9 @@ export default defineConfig({
   ],
   root: 'src',
   base: process.env.PRAY_WEB_TARGET === 'phone' ? './' : '/',
+  // src/public only holds the installer feed (/downloads, ~1.7 GB of APK/EXE). The embedded phone bundle never
+  // ships it (build.mjs deleted it afterwards), so don't copy it at all: faster, and no EBUSY on locked installers.
+  publicDir: process.env.PRAY_WEB_TARGET === 'phone' ? false : 'public',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

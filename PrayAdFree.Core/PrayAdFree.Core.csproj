@@ -10,6 +10,8 @@
     <PackageReference Include="Adhan" Version="0.9.0" />
     <EmbeddedResource Include="..\PrayAdFree\Resources\Raw\i18n\*.json" Link="Resources\i18n\%(Filename)%(Extension)" LogicalName="PrayAdFree.Core.Resources.i18n.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\CalendarEvents\*.json" LogicalName="PrayAdFree.Core.Resources.CalendarEvents.%(Filename)%(Extension)" />
+    <!-- NOAA World Magnetic Model coefficients. Replace the file to move to a new model release. -->
+    <EmbeddedResource Include="Resources\Geomagnetic\WMM.COF" LogicalName="PrayAdFree.Core.Resources.Geomagnetic.WMM.COF" />
   </ItemGroup>
 
 </Project>

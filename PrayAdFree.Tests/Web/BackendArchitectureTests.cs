@@ -276,18 +276,25 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Qibla_arrow_is_device_relative_and_sensor_updates_are_smoothed_and_serialized() {
+    public void Qibla_arrow_is_device_relative_and_sensor_updates_are_smoothed_once_and_pushed() {
         var root = FindRepoRoot();
-        var service = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "QiblaApplicationService.cs"));
         var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "qibla.tsx"));
+        var math = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "headingMath.ts"));
+        var live = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "useLiveHeading.ts"));
+        var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
 
-        Assert.Contains("NeedleRotation = NormalizeHeading(Bearing - Heading)", service, StringComparison.Ordinal);
-        Assert.Contains("NormalizeDelta(normalized - current)", service, StringComparison.Ordinal);
-        Assert.Contains("headingRequestActive", route, StringComparison.Ordinal);
-        Assert.Contains("delta * 0.18", route, StringComparison.Ordinal);
-        Assert.Contains("screen?.orientation?.angle", route, StringComparison.Ordinal);
-        Assert.Contains("qibla.startSensor", route, StringComparison.Ordinal);
-        Assert.Contains("Compass.ReadingChanged", File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs")), StringComparison.Ordinal);
+        // Needle is relative to where the screen points; one time-based smoother with Core parameters.
+        Assert.Contains("normalizeDegrees(bearing - heading)", math, StringComparison.Ordinal);
+        Assert.Contains("1 - Math.exp(-dt / timeConstantMs)", math, StringComparison.Ordinal);
+        Assert.Contains("screen?.orientation?.angle", live, StringComparison.Ordinal);
+        // Native pushes samples; the page never polls or sends a heading per frame.
+        Assert.Contains("qibla.startSensor", live, StringComparison.Ordinal);
+        Assert.Contains("mauiwebber:sensor", live, StringComparison.Ordinal);
+        Assert.Contains("MauiWebberEventHub.PublishSensor", native, StringComparison.Ordinal);
+        Assert.Contains("Compass.ReadingChanged", native, StringComparison.Ordinal);
+        Assert.DoesNotContain("setInterval", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("qibla.updateHeading", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("qibla.updateHeading", live, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const args = new Set(process.argv.slice(2));
@@ -12,6 +13,42 @@ const devMode = args.has('--dev');
 const skipDotnet = String(process.env.PRAY_WEB_SKIP_DOTNET ?? "") == "1";
 const distDir = love ? '.lovable-dist' : phone ? 'dist-phone' : 'dist';
 const outDir = `../${distDir}`;
+
+// MSBuild runs this script once per Android runtime identifier, in parallel, and every run writes the same
+// output folder: one run's emptyOutDir deleted the other's files mid-build (EBUSY / "did not discover any
+// CSS"). Serialize runs per output folder; a run that had to wait reuses the output finished meanwhile.
+const buildStartedAt = Date.now();
+const buildLockPath = resolve(process.cwd(), `.${distDir.replace(/^\./, '')}.build.lock`);
+const buildStampPath = resolve(process.cwd(), distDir, '.build-complete');
+let waitedForParallelBuild = false;
+for (;;) {
+  try {
+    writeFileSync(buildLockPath, String(process.pid), { flag: 'wx' });
+    break;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    try {
+      if (Date.now() - statSync(buildLockPath).mtimeMs > 10 * 60_000) rmSync(buildLockPath, { force: true });
+    } catch {
+      // The lock disappeared between attempts; retry.
+    }
+    waitedForParallelBuild = true;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+}
+process.on('exit', () => rmSync(buildLockPath, { force: true }));
+if (waitedForParallelBuild) {
+  let completedAt = 0;
+  try {
+    completedAt = statSync(buildStampPath).mtimeMs;
+  } catch {
+    completedAt = 0;
+  }
+  if (completedAt >= buildStartedAt) {
+    console.log(`[build] ${distDir} was just built by a parallel run with the same inputs; reusing it.`);
+    process.exit(0);
+  }
+}
 
 const phoneBridgeBootstrap = `<script>
 (function(){
@@ -297,3 +334,4 @@ await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : []
 if (!love) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
 }
+writeFileSync(buildStampPath, new Date().toISOString());
