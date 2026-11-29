@@ -1,4 +1,5 @@
 import { mauiCall, type TransportError } from "@/native/mauiWebberClient";
+import { invalidateBrowserStateCache } from "@/native/browserAppBackend";
 import { applyAppEvent, getClientState, installBootstrap, installConfirmed, setRequest } from "./clientStore";
 
 export type AppError = { code: string; message: string; retryable: boolean; details?: unknown };
@@ -24,6 +25,21 @@ export interface AppClient {
 }
 
 const inFlightQueries = new Map<string, Promise<QueryResult<unknown>>>();
+
+// "Not modified" is only valid for projections that change exclusively through saved state. Today,
+// calendar, qibla, alarm and widget previews depend on the clock or live sensors, so a revision match
+// says nothing about freshness there.
+const REVISION_CACHEABLE_DOMAINS = new Set(["settings", "tasbih", "widgets", "onboarding"]);
+const TIME_DEPENDENT_METHODS = new Set(["widgets.getPreview"]);
+
+function revisionFor(query: { name: string; domain: string; projectionKey: string; payload?: unknown }): number | undefined {
+  if (!REVISION_CACHEABLE_DOMAINS.has(query.domain) || TIME_DEPENDENT_METHODS.has(query.name)) return undefined;
+  const current = getClientState();
+  if (current.confirmed[query.projectionKey] === undefined) return undefined;
+  // The cached projection must come from the same request payload (e.g. same settings section).
+  if (current.confirmedPayload[query.projectionKey] !== stableJson(query.payload)) return undefined;
+  return current.revisions.domains[query.domain];
+}
 const eventListeners = new Set<(event: AppEvent) => void>();
 
 class DefaultAppClient implements AppClient {
@@ -33,7 +49,12 @@ class DefaultAppClient implements AppClient {
     if (typeof window !== "undefined") {
       window.addEventListener("mauiwebber:app-event", (event) => this.acceptEvent((event as CustomEvent<AppEvent>).detail));
     }
-    if (this.broadcast) this.broadcast.onmessage = (message) => this.acceptEvent(message.data as AppEvent);
+    if (this.broadcast) this.broadcast.onmessage = (message) => {
+      // Another tab committed a change to the shared IndexedDB repository; drop this tab's in-memory
+      // copy so the next operation reads the committed state instead of overwriting it.
+      invalidateBrowserStateCache();
+      this.acceptEvent(message.data as AppEvent);
+    };
   }
 
   bootstrap<T>(request: Omit<AppQuery<T>, "name">): Promise<QueryResult<T>> {
@@ -41,10 +62,9 @@ class DefaultAppClient implements AppClient {
   }
 
   query<T>(query: AppQuery<T>): Promise<QueryResult<T>> {
-    const current = getClientState();
     const effectiveQuery = {
       ...query,
-      ifRevision: query.ifRevision ?? (current.confirmed[query.projectionKey] !== undefined ? current.revisions.domains[query.domain] : undefined),
+      ifRevision: query.ifRevision ?? revisionFor(query),
     };
     const key = queryIdentity(effectiveQuery.name, effectiveQuery.payload, effectiveQuery.ifRevision);
     let shared = inFlightQueries.get(key) as Promise<QueryResult<T>> | undefined;
@@ -107,7 +127,7 @@ class DefaultAppClient implements AppClient {
       installBootstrap(bootstrap.projections, bootstrap.revisions);
       revision = bootstrap.revisions.global;
     } else {
-      revision = installConfirmed(query.projectionKey, query.domain, response.data);
+      revision = installConfirmed(query.projectionKey, query.domain, response.data, stableJson(query.payload));
     }
     setRequest(requestKey, { status: "success", requestId, completedAt: Date.now() });
     return { ok: true, requestId, revision, data: response.data };
@@ -163,7 +183,7 @@ function queryIdentity(name: string, payload: unknown, revision?: number): strin
   return `${name}|${stableJson(payload)}|${revision ?? ""}`;
 }
 
-function stableJson(value: unknown): string {
+export function stableJson(value: unknown): string {
   if (value === undefined) return "";
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
