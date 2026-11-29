@@ -4,7 +4,7 @@ using PrayAdFree.Core.Contracts;
 namespace PrayAdFree.Core.Services;
 
 public static class WebContractExporter {
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 
     public static object Export() {
         return new {
@@ -83,6 +83,11 @@ public static class WebContractExporter {
         "widgets.getPreview",
         "widgets.getInstalledInstances",
         "widgets.assignProfile",
+        "widgets.companion.getState",
+        "widgets.companion.updateSettings",
+        "widgets.companion.open",
+        "widgets.companion.close",
+        "widgets.companion.beginDrag",
         "onboarding.getSnapshot",
         "onboarding.complete",
         "automation.writeReports",
@@ -102,7 +107,7 @@ public static class WebContractExporter {
         "app.bootstrap" or "app.getShellSnapshot" or "app.getLocalization" or "app.getLanguageObject" or
         "today.getSnapshot" or "calendar.getSnapshot" or "qibla.getSnapshot" or
         "tasbih.getSnapshot" or "alarm.getSnapshot" or "settings.getSnapshot" or
-        "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or
+        "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" => RpcOperationKind.Query,
         "alarm.test" or "notification.test" or
         "permissions.request" or "permissions.requestAll" or

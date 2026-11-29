@@ -142,6 +142,11 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<ApplicationOperationCoalescer>();
             builder.Services.AddSingleton(_ => new WidgetProfileService(
                 new JsonFileWidgetProfileRepository(WidgetStoragePaths.ProfilePath)));
+#if WINDOWS && PRAY_WIDGETS
+            builder.Services.AddSingleton<IWindowsWidgetCompanionService, WindowsWidgetCompanionService>();
+#else
+            builder.Services.AddSingleton<IWindowsWidgetCompanionService, NullWindowsWidgetCompanionService>();
+#endif
             builder.Services.AddHttpClient<PhotonGeoProvider>(client => {
                 client.BaseAddress = new Uri("https://photon.komoot.io/");
             });
@@ -164,6 +169,7 @@ namespace Pray_Ad_Free {
             });
             builder.Services.AddSingleton<INetworkPrivacyService, NetworkPrivacyService>();
             builder.Services.AddSingleton<IWindowsBackgroundModeService, WindowsBackgroundModeService>();
+            builder.Services.AddSingleton<IWindowsWidgetStartupRegistration, WindowsWidgetStartupRegistration>();
             builder.Services.AddSingleton<IAppLogger, AppLogger>();
             builder.Services.AddSingleton<IMauiWebberLogger, MauiWebberAppLogger>();
             builder.Services.AddSingleton<AlarmReminderCatalogService>();
@@ -234,6 +240,9 @@ namespace Pray_Ad_Free {
 
             builder.Services.AddTransient<HomePage>();
             builder.Services.AddTransient<TodayWebPage>();
+#if WINDOWS && PRAY_WIDGETS
+            builder.Services.AddTransient<WidgetCompanionPage>();
+#endif
             builder.Services.AddTransient<CalendarPage>();
             builder.Services.AddTransient<QiblaPage>();
             builder.Services.AddTransient<TasbihPage>();

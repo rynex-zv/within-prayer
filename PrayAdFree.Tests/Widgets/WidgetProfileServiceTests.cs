@@ -6,6 +6,61 @@ namespace PrayAdFree.Tests.Widgets;
 
 public sealed class WidgetProfileServiceTests {
     [Fact]
+    public void LegacyDocumentWithMissingCompanionAndNullEntriesMigratesWithoutCrashing() {
+        var legacy = new WidgetProfileDocument {
+            Profiles = [null!],
+            Assignments = [null!],
+            Companion = null!
+        };
+
+        var service = new WidgetProfileService(new InMemoryWidgetProfileRepository(legacy));
+        var migrated = service.Snapshot();
+
+        Assert.Equal(6, migrated.Profiles.Count);
+        Assert.Empty(migrated.Assignments);
+        Assert.Equal("default-next-prayer", migrated.Companion.ProfileId);
+        Assert.False(migrated.Companion.StartWithWindows);
+    }
+    [Fact]
+    public void CompanionSettingsPersistAtomicallyAndRejectInvalidDimensions() {
+        var repository = new InMemoryWidgetProfileRepository();
+        var service = new WidgetProfileService(repository);
+        var initial = service.Snapshot();
+
+        var updated = service.UpdateCompanion(new WidgetCompanionSettingsPatch {
+            ExpectedRevision = initial.Revision,
+            StartWithWindows = true,
+            ProfileId = "default-fasting",
+            Family = WidgetFamily.Schedule,
+            Left = 120,
+            Top = 80
+        });
+
+        Assert.True(updated.StartWithWindows);
+        Assert.Equal("default-fasting", updated.ProfileId);
+        Assert.Equal(WidgetFamily.Schedule, updated.Family);
+        Assert.Equal(120, updated.Left);
+        Assert.Equal(initial.Revision + 1, service.Snapshot().Revision);
+        Assert.Throws<ArgumentException>(() => service.UpdateCompanion(new WidgetCompanionSettingsPatch { Family = WidgetFamily.Inline }));
+    }
+
+    [Fact]
+    public void CompanionSettingsAreIdempotent() {
+        var service = new WidgetProfileService(new InMemoryWidgetProfileRepository());
+        var initial = service.Snapshot();
+        var settings = initial.Companion;
+
+        var confirmed = service.UpdateCompanion(new WidgetCompanionSettingsPatch {
+            ExpectedRevision = initial.Revision,
+            StartWithWindows = settings.StartWithWindows,
+            ProfileId = settings.ProfileId,
+            Family = settings.Family
+        });
+
+        Assert.Equal(settings, confirmed);
+        Assert.Equal(initial.Revision, service.Snapshot().Revision);
+    }
+    [Fact]
     public void Assigning_identical_instance_twice_does_not_rewrite_or_increment_revision() {
         var repository = new CountingWidgetRepository();
         var service = new WidgetProfileService(repository);

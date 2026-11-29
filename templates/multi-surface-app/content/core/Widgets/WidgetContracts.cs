@@ -51,3 +51,14 @@ public sealed record WidgetRenderTree(
     IReadOnlyList<WidgetRenderItem> Items,
     IReadOnlyList<string> Omitted,
     long? TargetUnixMilliseconds);
+
+public sealed record WidgetInstanceAssignment(string InstanceId, string ProfileId, string Platform, string Surface);
+
+public sealed record WidgetProfileDocument(
+    int SchemaVersion,
+    IReadOnlyList<WidgetProfile> Profiles,
+    IReadOnlyList<WidgetInstanceAssignment> Assignments);
+
+public interface IWidgetHostNotifier {
+    Task RefreshInstancesAsync(IReadOnlyList<string> instanceIds, CancellationToken cancellationToken = default);
+}
