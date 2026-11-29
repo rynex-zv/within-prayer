@@ -43,9 +43,6 @@ public sealed class NativeAppBackend {
     private DateTime _bootstrapCreatedUtc;
     private static readonly TimeSpan PreloadedBootstrapMaxAge = TimeSpan.FromSeconds(30);
     private DateTime _calendarMonth = DateTime.Today;
-    private bool _qiblaLoaded;
-    private string _qiblaDisplayMode = "compass";
-    private string _qiblaVisualFilter = "none";
     private bool _qiblaCompassSubscribed;
 
     public NativeAppBackend(
@@ -571,97 +568,71 @@ public sealed class NativeAppBackend {
             .Replace("Dhū al-Ḥijjah", "ذو الحجة", StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<object> GetQiblaAsync() {
-        if (!_qiblaLoaded) {
-            await _qibla.LoadAsync().ConfigureAwait(false);
-            _qiblaLoaded = true;
-        }
+    // ---- Qibla: the same Core projection as the browser backend (QiblaProjection) ----
+    // Location = the confirmed prayer location (no separate GPS request, never cached per process).
+    // Preferences are persisted. Live headings are streamed to the UI as magnetic samples and never stored;
+    // the UI converts them to true north with Core's WMM declination and applies Core's smoothing.
 
-        var state = string.Equals(_qiblaDisplayMode, "map", StringComparison.OrdinalIgnoreCase)
-            ? "map"
-            : _qibla.IsManualHeadingMode ? "manual" : "sensor";
-        var isAligned = Math.Abs(NormalizeAngle(_qibla.NeedleRotation)) <= 5;
-        if (isAligned && !string.Equals(state, "map", StringComparison.OrdinalIgnoreCase)) {
-            state = "aligned";
-        }
-
-        return new {
-            bearing = _qibla.Bearing,
-            heading = _qibla.Heading,
-            latitude = _qibla.Location?.Latitude ?? 0,
-            longitude = _qibla.Location?.Longitude ?? 0,
-            needleRotation = _qibla.NeedleRotation,
-            compassRotation = _qibla.CompassRotation,
-            directionLabel = _qibla.DirectionLabel,
-            locationTitle = _qibla.LocationTitle,
-            statusMessage = _qibla.StatusMessage,
-            selectedHeadingMode = _qibla.IsManualHeadingMode ? "manual" : "auto",
-            selectedReadingMode = _qiblaDisplayMode,
-            selectedFilterMode = _qiblaVisualFilter,
-            displayMode = string.Equals(_qiblaDisplayMode, "map", StringComparison.OrdinalIgnoreCase) ? "Map" : "Compass",
-            visualFilter = _qiblaVisualFilter switch {
-                "night" => "Night",
-                "contrast" => "Contrast",
-                _ => "None"
-            },
-            state,
-            isAligned,
-            headingModes = new[] {
-                new { id = "auto", label = T("QiblaHeadingMode_Auto") },
-                new { id = "manual", label = T("QiblaHeadingMode_Manual") }
-            },
-            readingModes = new[] {
-                new { id = "compass", label = T("QiblaModeCompass") },
-                new { id = "map", label = T("QiblaModeMap") }
-            },
-            filterModes = new[] {
-                new { id = "none", label = T("QiblaVisualFilter_None") },
-                new { id = "night", label = T("QiblaVisualFilter_Night") },
-                new { id = "contrast", label = T("QiblaVisualFilter_Contrast") }
-            },
-            labels = BuildLabels()
-        };
+    private object BuildQiblaSnapshot() {
+        var settings = _settingsService.Load();
+        var qibla = settings.Qibla;
+        return QiblaProjection.Build(new QiblaInputs(
+            ResolveLanguage(settings.Language),
+            settings.Location.Latitude,
+            settings.Location.Longitude,
+            settings.Location.City,
+            settings.Location.Country,
+            qibla.HeadingMode == QiblaHeadingMode.Manual ? "manual" : "auto",
+            qibla.ManualHeading,
+            qibla.DisplayMode,
+            qibla.VisualFilter,
+            qibla.ReadingMode.ToString(),
+            qibla.FilterMode.ToString(),
+            DateTime.UtcNow));
     }
 
-    private async Task<object> SetQiblaHeadingModeAsync(JsonElement payload) {
-        var mode = ReadString(payload, "mode");
-        var option = _qibla.HeadingModes.FirstOrDefault(item =>
-            string.Equals(mode, "manual", StringComparison.OrdinalIgnoreCase)
-                ? item.Value == QiblaHeadingMode.Manual
-                : item.Value == QiblaHeadingMode.Sensor);
-        if (option != null) {
-            _qibla.SelectedHeadingMode = option;
-        }
-
-        return await GetQiblaAsync().ConfigureAwait(false);
+    private object UpdateQibla(Func<QiblaPreferences, QiblaPreferences> change) {
+        var settings = _settingsService.Load();
+        var next = change(settings.Qibla);
+        if (!ReferenceEquals(next, settings.Qibla)) SaveSettings(CopySettings(settings, qibla: next));
+        return BuildQiblaSnapshot();
     }
 
-    private async Task<object> UpdateQiblaHeadingAsync(JsonElement payload) {
-        var heading = ReadDouble(payload, "heading");
-        _qibla.UpdateHeading(heading);
-        return await GetQiblaAsync().ConfigureAwait(false);
+    private Task<object> GetQiblaAsync() => Task.FromResult(BuildQiblaSnapshot());
+
+    private Task<object> SetQiblaHeadingModeAsync(JsonElement payload) {
+        var mode = AppInputContract.RequiredChoice(ReadString(payload, "mode"), "qibla.headingMode", QiblaProjection.HeadingModes);
+        return Task.FromResult(UpdateQibla(current => current.With(
+            headingMode: mode == "manual" ? QiblaHeadingMode.Manual : QiblaHeadingMode.Sensor)));
     }
+
+    /// <summary>Live headings are never persisted; kept for contract parity with the browser backend.</summary>
+    private Task<object> UpdateQiblaHeadingAsync(JsonElement _) => GetQiblaAsync();
 
     private object AdjustQiblaManualHeading(JsonElement payload) {
         var delta = ReadDouble(payload, "delta");
-        _qibla.AdjustManualHeading(delta);
-        return GetQiblaAsync().GetAwaiter().GetResult();
+        return UpdateQibla(current => current.HeadingMode == QiblaHeadingMode.Manual && double.IsFinite(delta)
+            ? current.With(manualHeading: QiblaProjection.Normalize(current.ManualHeading + delta))
+            : current);
     }
 
-    private async Task<object> CommitQiblaManualHeadingAsync() {
-        _qibla.CommitManualHeading();
-        return await GetQiblaAsync().ConfigureAwait(false);
+    private Task<object> CommitQiblaManualHeadingAsync() => GetQiblaAsync();
+
+    private Task<object> SetQiblaDisplayModeAsync(JsonElement payload) {
+        var mode = AppInputContract.RequiredChoice(ReadString(payload, "mode"), "qibla.displayMode", QiblaProjection.DisplayModes);
+        return Task.FromResult(UpdateQibla(current => current.With(displayMode: mode)));
     }
 
-    private async Task<object> SetQiblaDisplayModeAsync(JsonElement payload) {
-        _qiblaDisplayMode = AppInputContract.RequiredChoice(
-            ReadString(payload, "mode"), "qibla.displayMode", "compass", "map");
-        return await GetQiblaAsync().ConfigureAwait(false);
+    private Task<object> SetQiblaVisualFilterAsync(JsonElement payload) {
+        var mode = AppInputContract.RequiredChoice(ReadString(payload, "mode"), "qibla.visualFilter", QiblaProjection.VisualFilters);
+        return Task.FromResult(UpdateQibla(current => current.With(visualFilter: mode)));
     }
 
     private async Task<object> StartQiblaSensorAsync() {
         if (!Compass.IsSupported) {
-            throw new InvalidOperationException("A compass sensor is not available on this device.");
+            // Same outcome as a browser without a compass: the UI shows the "unsupported" state.
+            MauiWebberEventHub.PublishSensor(new { type = "qibla.sensor", status = "unsupported" });
+            return BuildQiblaSnapshot();
         }
 
         await MainThread.InvokeOnMainThreadAsync(() => {
@@ -670,10 +641,11 @@ public sealed class NativeAppBackend {
                 _qiblaCompassSubscribed = true;
             }
             if (!Compass.IsMonitoring) {
-                Compass.Start(SensorSpeed.UI, applyLowPassFilter: true);
+                // No platform low-pass filter: smoothing happens once, in the UI, with Core's parameters.
+                Compass.Start(SensorSpeed.Game, applyLowPassFilter: false);
             }
         });
-        return await GetQiblaAsync().ConfigureAwait(false);
+        return BuildQiblaSnapshot();
     }
 
     private async Task<object> StopQiblaSensorAsync() {
@@ -690,24 +662,15 @@ public sealed class NativeAppBackend {
     }
 
     private void OnQiblaCompassReadingChanged(object? sender, CompassChangedEventArgs args) {
-        var heading = args.Reading.HeadingMagneticNorth;
-#if ANDROID
-        if (_qibla.Location is { } location) {
-            var magneticField = new Android.Hardware.GeomagneticField(
-                (float)location.Latitude,
-                (float)location.Longitude,
-                0,
-                Java.Lang.JavaSystem.CurrentTimeMillis());
-            heading += magneticField.Declination;
-        }
-#endif
-        _qibla.UpdateHeading(heading);
-    }
-
-    private async Task<object> SetQiblaVisualFilterAsync(JsonElement payload) {
-        _qiblaVisualFilter = AppInputContract.RequiredChoice(
-            ReadString(payload, "mode"), "qibla.visualFilter", "none", "night", "contrast");
-        return await GetQiblaAsync().ConfigureAwait(false);
+        // Magnetic heading of the device's natural top edge. Declination (Core WMM) and screen rotation are
+        // applied by the UI for every platform, so they are never applied twice.
+        MauiWebberEventHub.PublishSensor(new {
+            type = "qibla.heading",
+            heading = args.Reading.HeadingMagneticNorth,
+            reference = "magnetic",
+            frame = "device",
+            accuracy = (double?)null
+        });
     }
 
     private object RunTasbihCommand(Action command) {
@@ -1387,13 +1350,9 @@ public sealed class NativeAppBackend {
     }
 
     private static QiblaPreferences PatchQibla(QiblaPreferences current, JsonElement payload) {
-        return new QiblaPreferences {
-            ReadingMode = ParseEnum(ReadString(payload, "qiblaReadingMode"), current.ReadingMode),
-            FilterMode = ParseEnum(ReadString(payload, "qiblaFilterMode"), current.FilterMode),
-            DirectionMode = current.DirectionMode,
-            HeadingMode = current.HeadingMode,
-            ManualHeading = current.ManualHeading
-        };
+        return current.With(
+            readingMode: ParseEnum(ReadString(payload, "qiblaReadingMode"), current.ReadingMode),
+            filterMode: ParseEnum(ReadString(payload, "qiblaFilterMode"), current.FilterMode));
     }
 
     private static AppSettings PatchAdhan(AppSettings settings, JsonElement payload) {

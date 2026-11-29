@@ -22,4 +22,9 @@
     <ProjectReference Include="..\PrayAdFree.Core\PrayAdFree.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- NOAA's official World Magnetic Model test values (see PrayAdFree.Core/Resources/Geomagnetic/README.md). -->
+    <None Include="Location\TestData\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
