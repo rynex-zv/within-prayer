@@ -22,6 +22,7 @@ public sealed record AppSettings {
     public string Language { get; init; } = "auto";
     public bool LanguageSelected { get; init; }
     public ThemeMode ThemeMode { get; init; } = ThemeMode.Auto;
-    public int AccentIndex { get; init; }
+    /// <summary>Default 6 = teal on every platform. Saved settings always contain the value, so existing installs keep theirs.</summary>
+    public int AccentIndex { get; init; } = 6;
     public bool OnboardingCompleted { get; init; }
 }
