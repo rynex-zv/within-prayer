@@ -8,7 +8,8 @@ namespace PrayAdFree.Core.Services;
 /// The shared <see cref="AppSettings"/> model (same as native). Domains move here from <see cref="WebState"/>
 /// one at a time; a missing value means the envelope predates the move and is migrated on restore.
 /// </param>
-public sealed record WebExecutionState(WebState State, AppRevision Revision, AppSettings? Settings = null);
+/// <param name="MigrationLevel">How many browser domains have been moved into <paramref name="Settings"/> (see <see cref="WebStateMigration"/>).</param>
+public sealed record WebExecutionState(WebState State, AppRevision Revision, AppSettings? Settings = null, int MigrationLevel = 0);
 public sealed record WebExecutionResult(object? Data, IReadOnlyList<AppEvent> Events, string State);
 
 /// <summary>Deterministic browser Core boundary: persisted state plus an operation produces data, events, and replacement state.</summary>
@@ -18,7 +19,7 @@ public static class WebCoreExecutionEngine {
         var dispatcher = new WebCoreRpcDispatcher(persisted.State, persisted.Revision, persisted.Settings);
         var data = dispatcher.Dispatch(method, payload);
         var events = dispatcher.DrainEvents();
-        var replacement = new WebExecutionState(dispatcher.CaptureState(), dispatcher.CaptureRevision(), dispatcher.CaptureSettings());
+        var replacement = new WebExecutionState(dispatcher.CaptureState(), dispatcher.CaptureRevision(), dispatcher.CaptureSettings(), WebStateMigration.CurrentLevel);
         return new WebExecutionResult(data, events, JsonSerializer.Serialize(replacement, CoreJsonContext.Default.WebExecutionState));
     }
 
@@ -29,7 +30,12 @@ public static class WebCoreExecutionEngine {
             if (envelope?.State is not null && envelope.Revision is not null) {
                 envelope.State.EnsureDefaults();
                 envelope.State.ValidatePersisted();
-                return envelope with { Settings = envelope.Settings ?? WebStateMigration.ToAppSettings(envelope.State) };
+                // Envelopes written before MigrationLevel existed but with Settings had only Tasbih migrated.
+                var level = envelope.Settings is null ? 0 : Math.Max(envelope.MigrationLevel, 1);
+                return envelope with {
+                    Settings = WebStateMigration.Apply(envelope.State, envelope.Settings ?? new AppSettings(), level),
+                    MigrationLevel = WebStateMigration.CurrentLevel
+                };
             }
 
             var legacy = JsonSerializer.Deserialize(stateJson, CoreJsonContext.Default.WebState);
@@ -46,21 +52,43 @@ public static class WebCoreExecutionEngine {
     }
 
     private static WebExecutionState Default() =>
-        new(WebState.Default(), new AppRevision(0, new Dictionary<string, long>(), 0), new AppSettings());
+        new(WebState.Default(), new AppRevision(0, new Dictionary<string, long>(), 0), new AppSettings(), WebStateMigration.CurrentLevel);
 }
 
-/// <summary>One-time conversion of browser-only <see cref="WebState"/> data into the shared <see cref="AppSettings"/>.</summary>
+/// <summary>
+/// One-time, per-domain conversion of browser-only <see cref="WebState"/> data into the shared <see cref="AppSettings"/>.
+/// Each level moves one domain; a persisted envelope records the level it reached so nothing migrates twice.
+/// </summary>
 public static class WebStateMigration {
-    public static AppSettings ToAppSettings(WebState state) => new() {
-        Tasbih = TasbihService.Normalize(new TasbihSettings {
-            Presets = state.TasbihPresets.Select(preset => new TasbihPresetSettings {
-                Id = preset.Id,
-                Name = preset.Name,
-                RepeatMode = TasbihService.FromWire(preset.RepeatMode),
-                Items = preset.Items.Select(item => new TasbihItemSettings { Text = item.Text, TargetCount = item.TargetCount }).ToList()
-            }).ToList(),
-            SelectedPresetIndex = Math.Max(0, state.TasbihPresets.FindIndex(preset => preset.Id == state.SelectedTasbihPresetId)),
-            Count = Math.Max(0, state.TasbihCount)
-        })
+    public const int CurrentLevel = 2;
+
+    public static AppSettings ToAppSettings(WebState state) => Apply(state, new AppSettings(), 0);
+
+    public static AppSettings Apply(WebState state, AppSettings settings, int fromLevel) {
+        if (fromLevel < 1) settings = settings with { Tasbih = MigrateTasbih(state) };
+        if (fromLevel < 2) settings = MigrateAppShell(state, settings);
+        return settings;
+    }
+
+    // Level 1: Tasbih.
+    private static TasbihSettings MigrateTasbih(WebState state) => TasbihService.Normalize(new TasbihSettings {
+        Presets = state.TasbihPresets.Select(preset => new TasbihPresetSettings {
+            Id = preset.Id,
+            Name = preset.Name,
+            RepeatMode = TasbihService.FromWire(preset.RepeatMode),
+            Items = preset.Items.Select(item => new TasbihItemSettings { Text = item.Text, TargetCount = item.TargetCount }).ToList()
+        }).ToList(),
+        SelectedPresetIndex = Math.Max(0, state.TasbihPresets.FindIndex(preset => preset.Id == state.SelectedTasbihPresetId)),
+        Count = Math.Max(0, state.TasbihCount)
+    });
+
+    // Level 2: language, theme, accent, text size, onboarding.
+    private static AppSettings MigrateAppShell(WebState state, AppSettings settings) => settings with {
+        Language = WebCatalog.IsSupportedLanguage(state.Language) ? state.Language : "auto",
+        LanguageSelected = WebCatalog.IsSupportedLanguage(state.Language),
+        ThemeMode = state.ThemeMode switch { "dark" => ThemeMode.Dark, "light" => ThemeMode.Light, _ => ThemeMode.Auto },
+        AccentIndex = WebCatalog.AccentColors.Contains(state.AccentColor) ? AppShellService.AccentIndex(state.AccentColor) : 6,
+        TextScale = state.TextSize is >= 75 and <= 150 ? state.TextSize : AppShellService.DefaultTextSize,
+        OnboardingCompleted = state.OnboardingCompleted
     };
 }

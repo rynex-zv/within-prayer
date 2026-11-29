@@ -18,14 +18,17 @@ public sealed class WebCoreRpcDispatcher {
     private readonly WidgetLayoutResolver _widgetLayoutResolver = new();
     private WebState _state = WebState.Default();
     // Shared model (same as native). Domains that moved off WebState read and write it through these.
-    private readonly SettingsService _settingsService = new(new InMemorySettingsStore());
+    private readonly InMemorySettingsRepository _settingsService;
     private readonly TasbihService _tasbih;
+    private readonly AppShellService _shell;
+    private string? _deviceLanguage;
 
     public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
         _state = state ?? WebState.Default();
         _state.EnsureDefaults();
-        _settingsService.Save(settings ?? WebStateMigration.ToAppSettings(_state));
+        _settingsService = new InMemorySettingsRepository(settings ?? WebStateMigration.ToAppSettings(_state));
         _tasbih = new TasbihService(_settingsService);
+        _shell = new AppShellService(_settingsService, () => _deviceLanguage);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
         _state.WidgetProfiles = _widgets.Snapshot();
@@ -50,7 +53,11 @@ public sealed class WebCoreRpcDispatcher {
         return 0;
     }
 
+    /// <summary>The effective UI language (shared settings; "auto" follows the browser language).</summary>
+    private string CurrentLanguage => _shell.Language();
+
     public object? Dispatch(string method, JsonElement payload) {
+        _deviceLanguage = ReadNestedString(payload, "_platform", "language") ?? _deviceLanguage;
         var platformTimeZone = ReadNestedString(payload, "_platform", "timeZoneId");
         // Same rule as the native host (LocationProvider/IpLocationService): only a device-derived (GPS or
         // legacy unspecified) location follows the device time zone. IP and manual locations keep the zone
@@ -66,11 +73,11 @@ public sealed class WebCoreRpcDispatcher {
         }
         var result = method switch {
             "app.bootstrap" => Bootstrap(),
-            "app.getShellSnapshot" => ShellSnapshot(),
+            "app.getShellSnapshot" => _shell.Shell(),
             "app.getLocalization" => Labels(),
-            "app.getLanguageObject" => LanguageObject(GetString(payload, "language", _state.Language)),
-            "app.setLanguage" => SetLanguage(GetString(payload, "language", _state.Language)),
-            "app.setTheme" => SetTheme(GetString(payload, "theme", _state.ThemeMode)),
+            "app.getLanguageObject" => _shell.LanguageObject(GetString(payload, "language", null)),
+            "app.setLanguage" => _shell.SetLanguage(GetString(payload, "language", null)),
+            "app.setTheme" => _shell.SetTheme(GetString(payload, "theme", null)),
 
             "today.getSnapshot" or "today.refresh" => TodaySnapshot(),
 
@@ -92,7 +99,7 @@ public sealed class WebCoreRpcDispatcher {
 
             "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
-            "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, _state.Language),
+            "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, CurrentLanguage),
 
             "alarm.getSnapshot" or "alarm.snooze" or "alarm.stop" => AlarmSnapshot(),
             "alarm.test" => NativeAction("testAlarm", ok: false),
@@ -126,7 +133,7 @@ public sealed class WebCoreRpcDispatcher {
             "widgets.companion.open" or "widgets.companion.close" or "widgets.companion.beginDrag" => throw new PlatformNotSupportedException("Windows Companion is unavailable in the browser."),
 
             "onboarding.getSnapshot" => OnboardingSnapshot(),
-            "onboarding.complete" => CompleteOnboarding(),
+            "onboarding.complete" => _shell.CompleteOnboarding(),
             "mauiWebber.getRemoteUrl" => RemoteUrlSnapshot(),
             "mauiWebber.setRemoteUrl" => SetRemoteUrl(GetString(payload, "url", _state.RemoteWebUrl)),
             "mauiWebber.pullRemote" => BrowserUnavailable(T("webRemotePullUnavailable")),
@@ -147,7 +154,7 @@ public sealed class WebCoreRpcDispatcher {
         revisions = _revisions.Snapshot(),
         startup = new { route = "/", intent = (string?)null },
         projections = new {
-            shell = ShellSnapshot(),
+            shell = _shell.Shell(),
             today = TodaySnapshot(),
             capabilities = new { platform = "browser", native = false, events = true }
         }
@@ -161,40 +168,6 @@ public sealed class WebCoreRpcDispatcher {
     private static string? ReadNestedString(JsonElement payload, string parent, string name) {
         return payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(parent, out var node) && node.ValueKind == JsonValueKind.Object &&
             node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-    }
-
-    private object ShellSnapshot() => new {
-        route = "/",
-        language = _state.Language,
-        isRtl = WebCatalog.IsRtl(_state.Language),
-        languageObject = LanguageObject(_state.Language),
-        languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name, direction = item.Direction }).ToArray(),
-        themeMode = _state.ThemeMode,
-        accentColor = _state.AccentColor,
-        textSize = _state.TextSize,
-        tabs = WebCatalog.LocalizedShellTabs(_state.Language),
-        labels = Labels(),
-        onboardingCompleted = _state.OnboardingCompleted
-    };
-
-    private object LanguageObject(string? language) {
-        var normalized = WebCatalog.NormalizeLanguage(language);
-        return new {
-            code = normalized,
-            direction = WebCatalog.IsRtl(normalized) ? "rtl" : "ltr",
-            labels = WebCatalog.Labels(normalized),
-            updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-        };
-    }
-
-    private object SetLanguage(string? language) {
-        _state.Language = WebCatalog.NormalizeLanguage(language);
-        return new { ok = true, languageObject = LanguageObject(_state.Language) };
-    }
-
-    private object SetTheme(string? theme) {
-        _state.ThemeMode = WebCatalog.NormalizeTheme(theme);
-        return new { ok = true };
     }
 
     private object TodaySnapshot() {
@@ -231,7 +204,7 @@ public sealed class WebCoreRpcDispatcher {
                 isImsakNext = false,
                 isIftarNext = false,
                 nextFastingCountdown = string.Empty,
-                isRtl = WebCatalog.IsRtl(_state.Language),
+                isRtl = WebCatalog.IsRtl(CurrentLanguage),
                 error = T("UnableToLoadPrayerTimes"),
                 todayTimings = Array.Empty<object>()
             };
@@ -278,7 +251,7 @@ public sealed class WebCoreRpcDispatcher {
             isImsakNext = fasting.IsImsakNext,
             isIftarNext = fasting.IsIftarNext,
             nextFastingCountdown = FormatDuration(fasting.Remaining),
-            isRtl = WebCatalog.IsRtl(_state.Language),
+            isRtl = WebCatalog.IsRtl(CurrentLanguage),
             todayTimings = snapshot.Entries.Select(entry => new {
                 id = entry.Prayer.ToString().ToLowerInvariant(),
                 time = Format(entry.AdjustedTime, settings),
@@ -290,7 +263,7 @@ public sealed class WebCoreRpcDispatcher {
         };
     }
 
-    private CultureInfo DisplayCulture() => CultureInfo.GetCultureInfo(_state.Language switch {
+    private CultureInfo DisplayCulture() => CultureInfo.GetCultureInfo(CurrentLanguage switch {
         "ar" => "ar-SA",
         "fr" => "fr-FR",
         "es" => "es-ES",
@@ -363,7 +336,7 @@ public sealed class WebCoreRpcDispatcher {
             statusMessage = "",
             days = daysPayload.ToArray(),
             madhhab = settings.Madhhab.ToString(),
-            isRtl = WebCatalog.IsRtl(_state.Language)
+            isRtl = WebCatalog.IsRtl(CurrentLanguage)
         };
     }
 
@@ -376,7 +349,7 @@ public sealed class WebCoreRpcDispatcher {
     }
 
     private object QiblaSnapshot() => QiblaProjection.Build(new QiblaInputs(
-        _state.Language,
+        CurrentLanguage,
         _state.Latitude,
         _state.Longitude,
         _state.City,
@@ -417,7 +390,7 @@ public sealed class WebCoreRpcDispatcher {
         return QiblaSnapshot();
     }
 
-    private object AlarmSnapshot() => WebAlarmSnapshotFactory.Inactive(_state.Language);
+    private object AlarmSnapshot() => WebAlarmSnapshotFactory.Inactive(CurrentLanguage);
 
     private object SettingsSnapshot(string? section) {
         return section switch {
@@ -433,20 +406,12 @@ public sealed class WebCoreRpcDispatcher {
                 vpnWarning = string.Equals(_state.LocationSource, "ip", StringComparison.OrdinalIgnoreCase),
                 qiblaReadingMode = _state.QiblaReadingMode,
                 qiblaFilterMode = _state.QiblaFilterMode,
-                qiblaReadingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaReadingModes, _state.Language),
-                qiblaFilterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaFilterModes, _state.Language),
+                qiblaReadingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaReadingModes, CurrentLanguage),
+                qiblaFilterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaFilterModes, CurrentLanguage),
                 countries = WebCatalog.Countries.Select(item => new { code = item.Code, name = item.Name, cities = item.Cities }).ToArray(),
                 places = WebCatalog.Places.Select(item => new { country = item.Country, countryCode = item.CountryCode, city = item.City, latitude = item.Latitude, longitude = item.Longitude }).ToArray()
             },
-            "theme" => new {
-                language = _state.Language,
-                themeMode = _state.ThemeMode,
-                accentColor = _state.AccentColor,
-                textSize = _state.TextSize,
-                diagnostics = new { bridgeReady = true, lastSync = T("webCoreLastSync") },
-                languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name }).ToArray(),
-                accentColors = WebCatalog.AccentColors
-            },
+            "theme" => _shell.ThemeSection(),
             "adhan" when !string.IsNullOrWhiteSpace(_state.AdhanSettingsJson) => BuildStoredAdhanProjection(),
             "adhan" => new {
                 calculationEngine = WebPrayerMonthFactory.EngineId,
@@ -526,21 +491,11 @@ public sealed class WebCoreRpcDispatcher {
         var field = GetString(payload, "field", "");
         var value = payload.TryGetProperty("value", out var valueElement) ? valueElement : default;
 
-        if (section == "theme" && field == "language") {
-            _state.Language = WebCatalog.NormalizeLanguage(RequiredStringValue(value, "value"));
-            return new { ok = true, section, field, value = _state.Language, languageObject = LanguageObject(_state.Language) };
+        if (section == "theme") {
+            return _shell.UpdateThemeField(field ?? "", value);
         }
 
-        if (section == "theme" && field == "themeMode") {
-            _state.ThemeMode = WebCatalog.NormalizeTheme(RequiredStringValue(value, "value"));
-        } else if (section == "theme" && field == "accentColor") {
-            _state.AccentColor = WebCatalog.NormalizeAccent(RequiredStringValue(value, "value"));
-        } else if (section == "theme" && field == "textSize") {
-            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var textSize)) {
-                throw new ArgumentException("Theme textSize requires an integer value.", "value");
-            }
-            _state.TextSize = WebCatalog.ClampTextSize(textSize);
-        } else if (section == "locations" && field == "value" && value.ValueKind == JsonValueKind.Object) {
+        if (section == "locations" && field == "value" && value.ValueKind == JsonValueKind.Object) {
             var previousCountryCode = _state.CountryCode;
             var previousCountry = _state.Country;
             var previousCity = _state.City;
@@ -654,12 +609,12 @@ public sealed class WebCoreRpcDispatcher {
     }
 
     private object OnboardingSnapshot() => new {
-        language = _state.Language,
-        isRtl = WebCatalog.IsRtl(_state.Language),
+        language = CurrentLanguage,
+        isRtl = WebCatalog.IsRtl(CurrentLanguage),
         permissions = PermissionItems(),
         labels = Labels(),
         location = SettingsSnapshot("locations"),
-        completed = _state.OnboardingCompleted
+        completed = _settingsService.Load().OnboardingCompleted
     };
 
     private object PermissionsSnapshot() => new {
@@ -671,14 +626,10 @@ public sealed class WebCoreRpcDispatcher {
         .Select(item => new { id = item.Id, isGranted = false, title = item.Title, role = item.Role, description = item.Description, fallback = item.Fallback, status = item.Status, action = item.Action })
         .ToArray();
 
-    private object CompleteOnboarding() {
-        _state.OnboardingCompleted = true;
-        return new { ok = true };
-    }
-
     private AppSettings BuildSettings() {
         var adhan = ReadStoredAdhanSettings();
-        return new AppSettings {
+        // Start from the shared settings; fields still owned by WebState are overlaid until their domain moves.
+        return _settingsService.Load() with {
             Location = new LocationSettings {
                 Mode = _state.UseGps ? LocationMode.Gps : LocationMode.Manual,
                 City = _state.City,
@@ -695,11 +646,7 @@ public sealed class WebCoreRpcDispatcher {
             Offsets = adhan.Offsets,
             FastingOffsets = adhan.FastingOffsets,
             ClockFormat = _state.ClockFormat == "24h" ? ClockFormat.TwentyFourHour : _state.ClockFormat == "12h" ? ClockFormat.TwelveHour : ClockFormat.Auto,
-            Language = _state.Language,
-            LanguageSelected = true,
-            ThemeMode = _state.ThemeMode switch { "light" => ThemeMode.Light, "dark" => ThemeMode.Dark, _ => ThemeMode.Auto },
-            TextScale = _state.TextSize,
-            OnboardingCompleted = _state.OnboardingCompleted
+            Language = CurrentLanguage
         };
     }
 
@@ -902,14 +849,14 @@ public sealed class WebCoreRpcDispatcher {
         var capabilitiesElement = RequiredPayloadObject(payload, "capabilities");
         var capabilities = JsonSerializer.Deserialize(capabilitiesElement, CoreJsonContext.Default.WidgetHostCapabilities)
             ?? throw new ArgumentException("Widget host capabilities are required.", "capabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "language", _state.Language)));
+        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "language", CurrentLanguage)));
     }
 
     private object? TryReadWidgetPreviewRequest(JsonElement payload, WidgetProfile profile) {
         if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("previewCapabilities", out var value) || value.ValueKind != JsonValueKind.Object) return null;
         var capabilities = JsonSerializer.Deserialize(value, CoreJsonContext.Default.WidgetHostCapabilities)
             ?? throw new ArgumentException("Widget preview capabilities are invalid.", "previewCapabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "previewLanguage", _state.Language)));
+        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "previewLanguage", CurrentLanguage)));
     }
 
     private object BuildWidgetPreview(WidgetProfile profile, WidgetHostCapabilities capabilities, string language) {
@@ -932,7 +879,7 @@ public sealed class WebCoreRpcDispatcher {
                 tasbih.Count,
                 tasbih.Target);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            projection = _widgetProjectionFactory.Error(exception.Message, _state.Language);
+            projection = _widgetProjectionFactory.Error(exception.Message, CurrentLanguage);
         }
         var renderTree = _widgetLayoutResolver.Resolve(profile, projection, capabilities);
         return new { profile, projection, renderTree };
@@ -1008,10 +955,10 @@ public sealed class WebCoreRpcDispatcher {
 
     private string BuildManifestUrl(string baseUrl) => new Uri(new Uri(baseUrl), "web.manifest.json").ToString();
 
-    private object Labels() => WebCatalog.Labels(_state.Language);
+    private object Labels() => WebCatalog.Labels(CurrentLanguage);
 
     private string T(string key) {
-        return WebCatalog.Translate(_state.Language, key);
+        return WebCatalog.Translate(CurrentLanguage, key);
     }
 
     private static object? CloneJsonValue(JsonElement value) =>

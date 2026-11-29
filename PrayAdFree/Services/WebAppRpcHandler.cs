@@ -31,6 +31,7 @@ public sealed class NativeAppBackend {
     private readonly ApplicationOperationCoalescer _operations;
     private readonly WidgetProfileService _widgets;
     private readonly TasbihService _tasbihService;
+    private readonly AppShellService _shell;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
@@ -70,6 +71,8 @@ public sealed class NativeAppBackend {
         _qibla = qibla;
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
+        // "auto" language follows the operating system UI language, like the browser follows navigator.language.
+        _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         _dataService = dataService;
         _permissionCenter = permissionCenter;
         _geoLookupService = geoLookupService;
@@ -159,11 +162,12 @@ public sealed class NativeAppBackend {
             // Same contract as the browser backend: the command result IS the refreshed snapshot.
             "today.refresh" => await _today.HandleAsync("today.refresh", default, cancellationToken).ConfigureAwait(false),
             "mauiWebber.trace" => new { ok = true },
-            "app.getShellSnapshot" => BuildShellSnapshot(),
-            "app.getLocalization" => BuildLabels(),
-            "app.getLanguageObject" => BuildLanguageObject(ReadString(payload, "language")),
-            "app.setLanguage" => SetLanguage(payload),
-            "app.setTheme" => SetTheme(payload),
+            // Same Core service as the browser backend; the host only applies its platform side effects.
+            "app.getShellSnapshot" => _shell.Shell(),
+            "app.getLocalization" => WebCatalog.Labels(_shell.Language()),
+            "app.getLanguageObject" => _shell.LanguageObject(ReadString(payload, "language")),
+            "app.setLanguage" => ApplyShellSideEffects(_shell.SetLanguage(ReadString(payload, "language"))),
+            "app.setTheme" => ApplyShellSideEffects(_shell.SetTheme(ReadString(payload, "theme") ?? ReadString(payload, "themeMode"))),
             "calendar.getSnapshot" => await GetCalendarAsync(payload).ConfigureAwait(false),
             "calendar.setMonth" => await SetCalendarMonthAsync(payload).ConfigureAwait(false),
             "calendar.today" => await MoveCalendarAsync(0, today: true).ConfigureAwait(false),
@@ -217,7 +221,7 @@ public sealed class NativeAppBackend {
             "widgets.companion.close" => await _windowsWidgetCompanion.CloseAsync(cancellationToken).ConfigureAwait(false),
             "widgets.companion.beginDrag" => new { accepted = await _windowsWidgetCompanion.BeginDragAsync(cancellationToken).ConfigureAwait(false) },
             "onboarding.getSnapshot" => await BuildOnboardingSnapshotAsync().ConfigureAwait(false),
-            "onboarding.complete" => CompleteOnboarding(),
+            "onboarding.complete" => _shell.CompleteOnboarding(),
             "automation.writeReports" => WriteAutomationReports(payload),
                 _ => throw new InvalidOperationException($"Unknown MauiWebber RPC method: {method}")
             });
@@ -267,30 +271,11 @@ public sealed class NativeAppBackend {
                 intent = alarm.IsActive ? "alarm" : (string?)null
             },
             projections = new {
-                shell = BuildBootstrapShellSnapshot(),
+                shell = _shell.Shell(),
                 today,
                 alarm = alarm.Snapshot,
                 capabilities = new { platform = DeviceInfo.Platform.ToString().ToLowerInvariant(), native = true, events = true }
             }
-        };
-    }
-
-    private object BuildBootstrapShellSnapshot() {
-        var settings = _settingsService.Load();
-        var language = ResolveLanguage(settings.Language);
-        return new {
-            route = "/",
-            language,
-            isRtl = string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase),
-            themeMode = ResolveTheme(settings.ThemeMode),
-            accentColor = AccentFromIndex(settings.AccentIndex),
-            textSize = settings.TextScale == 0 ? 100 : settings.TextScale,
-            languages = WebCatalog.Languages.Select(item => new {
-                code = item.Code,
-                name = item.Name,
-                direction = item.Direction
-            }).ToList(),
-            onboardingCompleted = settings.OnboardingCompleted
         };
     }
 
@@ -300,27 +285,6 @@ public sealed class NativeAppBackend {
         body?.Remove("_rpc");
         body?.Remove("_query");
         return body is null || body.Count == 0 ? method : $"{method}|{body.ToJsonString()}";
-    }
-
-    private object BuildShellSnapshot() {
-        var settings = _settingsService.Load();
-        var language = ResolveLanguage(settings.Language);
-        return new {
-            route = "/",
-            language,
-            isRtl = IsRtl(),
-            themeMode = ResolveTheme(settings.ThemeMode),
-            accentColor = AccentFromIndex(settings.AccentIndex),
-            textSize = settings.TextScale == 0 ? 100 : settings.TextScale,
-            languageObject = BuildLanguageObject(language),
-            languages = WebCatalog.Languages.Select(item => new {
-                code = item.Code,
-                name = item.Name,
-                direction = item.Direction
-            }).ToList(),
-            tabs = WebCatalog.LocalizedShellTabs(language),
-            onboardingCompleted = settings.OnboardingCompleted
-        };
     }
 
     private async Task<(object Snapshot, bool IsActive)> GetAlarmSnapshotStateAsync() {
@@ -373,44 +337,6 @@ public sealed class NativeAppBackend {
             ?? shell?.CurrentPage as MauiWebberPage
             ?? Application.Current?.Windows.FirstOrDefault()?.Page as MauiWebberPage;
         if (webPage != null) await webPage.NavigateToRouteAsync("/", TimeSpan.FromSeconds(3)).ConfigureAwait(false);
-    }
-
-    private static object BuildLanguageObject(string? language) {
-        var requested = ResolveLanguage(language ?? LocalizationManager.CurrentLanguage);
-        LocalizationManager.SetLanguage(requested);
-        return new {
-            code = requested,
-            direction = IsRtl() ? "rtl" : "ltr",
-            labels = BuildLabels(),
-            updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-        };
-    }
-
-    private static IReadOnlyDictionary<string, string> BuildLabels() {
-        return WebCatalog.Labels(ResolveLanguage(LocalizationManager.CurrentLanguage));
-    }
-
-    private object SetLanguage(JsonElement payload) {
-        var language = ReadString(payload, "language");
-        if (!string.IsNullOrWhiteSpace(language)) {
-            LocalizationManager.SetLanguage(language);
-            var settings = _settingsService.Load();
-            SaveSettings(CopySettings(
-                settings,
-                language: language,
-                languageSelected: true));
-        }
-
-        return BuildShellSnapshot();
-    }
-
-    private object SetTheme(JsonElement payload) {
-        var theme = ReadString(payload, "theme") ?? ReadString(payload, "themeMode");
-        var settings = _settingsService.Load();
-        var next = CopySettings(settings, themeMode: ParseThemeMode(theme, settings.ThemeMode));
-        SaveSettings(next);
-        ThemeManager.ApplyTheme(next);
-        return BuildShellSnapshot();
     }
 
     private async Task<object> GetCalendarAsync(JsonElement payload) {
@@ -671,7 +597,7 @@ public sealed class NativeAppBackend {
         var settings = _settingsService.Load();
         return section switch {
             "locations" => BuildLocationsSettings(settings),
-            "theme" => BuildThemeSettings(settings),
+            "theme" => _shell.ThemeSection(),
             "adhan" => BuildAdhanSettings(settings),
             "notifications" => BuildNotificationSettings(settings),
             "permissions" => await BuildPermissionsSettingsAsync().ConfigureAwait(false),
@@ -679,7 +605,7 @@ public sealed class NativeAppBackend {
             "about" => BuildAboutSettings(),
             null or "" => new {
                 locations = BuildLocationsSettings(settings),
-                theme = BuildThemeSettings(settings),
+                theme = _shell.ThemeSection(),
                 adhan = BuildAdhanSettings(settings),
                 notifications = BuildNotificationSettings(settings),
                 permissions = await BuildPermissionsSettingsAsync().ConfigureAwait(false),
@@ -716,23 +642,6 @@ public sealed class NativeAppBackend {
                 next,
                 location: PatchLocationConfirmed(next.Location, locations),
                 qibla: PatchQibla(next.Qibla, locations));
-        }
-
-        if (TryGetObject(payload, "theme", out var theme)) {
-            changedSection = "theme";
-            var language = ReadString(theme, "language");
-            var themeMode = ReadString(theme, "themeMode");
-            if (!string.IsNullOrWhiteSpace(language)) {
-                LocalizationManager.SetLanguage(language);
-            }
-
-            next = CopySettings(
-                next,
-                language: string.IsNullOrWhiteSpace(language) ? next.Language : language,
-                languageSelected: string.IsNullOrWhiteSpace(language) ? next.LanguageSelected : true,
-                themeMode: ParseThemeMode(themeMode, next.ThemeMode),
-                textScale: ReadInt(theme, "textSize", next.TextScale == 0 ? 100 : next.TextScale),
-                accentIndex: AccentToIndex(ReadString(theme, "accentColor"), next.AccentIndex));
         }
 
         if (TryGetObject(payload, "adhan", out var adhan)) {
@@ -775,20 +684,8 @@ public sealed class NativeAppBackend {
             return new { ok = false, section, field, error = "Missing value" };
         }
 
-        if (string.Equals(section, "theme", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(field, "value", StringComparison.OrdinalIgnoreCase)) {
-            var themeNode = new JsonObject {
-                [field] = JsonNode.Parse(value.GetRawText())
-            };
-            var root = new JsonObject {
-                ["theme"] = themeNode
-            };
-            var patchResult = await PatchSettingsAsync(JsonSerializer.SerializeToElement(root)).ConfigureAwait(false);
-            if (string.Equals(field, "language", StringComparison.OrdinalIgnoreCase)) {
-                return PreserveAfterCommit(patchResult, new { ok = true, section, field, value = value.GetString(), languageObject = BuildLanguageObject(value.GetString()) });
-            }
-
-            return PreserveAfterCommit(patchResult, new { ok = true, section, field, value });
+        if (string.Equals(section, "theme", StringComparison.Ordinal)) {
+            return ApplyShellSideEffects(_shell.UpdateThemeField(field, value));
         }
 
         var patchSection = PatchSectionName(section);
@@ -807,6 +704,14 @@ public sealed class NativeAppBackend {
         var projection = await PatchSettingsAsync(JsonSerializer.SerializeToElement(payloadNode)).ConfigureAwait(false);
         var calculated = string.Equals(section, "locations", StringComparison.OrdinalIgnoreCase) ? projection : null;
         return new { ok = true, section, field, value, calculated, projection };
+    }
+
+    /// <summary>Platform side effects after a shell/theme change: MAUI localization and native window theme.</summary>
+    private object ApplyShellSideEffects(object result) {
+        var settings = _settingsService.Load();
+        LocalizationManager.SetLanguage(_shell.ResolveLanguage(settings.Language));
+        ThemeManager.ApplyTheme(settings);
+        return result;
     }
 
     private static object PreserveAfterCommit(object? execution, object data) =>
@@ -1196,12 +1101,6 @@ public sealed class NativeAppBackend {
         var updated = CopySettings(settings, location: location);
         SaveSettings(updated);
         return new PlatformOperationCompletion(BuildLocationsSettings(updated), "settings.locations");
-    }
-
-    private object CompleteOnboarding() {
-        var settings = _settingsService.Load();
-        SaveSettings(CopySettings(settings, onboardingCompleted: true));
-        return BuildShellSnapshot();
     }
 
     private void SaveSettings(AppSettings settings) {
@@ -1660,21 +1559,6 @@ public sealed class NativeAppBackend {
         };
     }
 
-    private static object BuildThemeSettings(AppSettings settings) {
-        return new {
-            language = ResolveLanguage(settings.Language),
-            themeMode = ResolveTheme(settings.ThemeMode),
-            accentColor = AccentFromIndex(settings.AccentIndex),
-            textSize = settings.TextScale == 0 ? 100 : settings.TextScale,
-            diagnostics = new {
-                bridgeReady = true,
-                lastSync = DateTime.Now.ToString("t", CultureInfo.CurrentUICulture)
-            },
-            languages = LocalizationManager.GetAvailableLanguages().Select(item => new { code = item.Code, name = item.Name }).ToList(),
-            accentColors = new[] { "teal", "green", "blue", "amber", "rose" }
-        };
-    }
-
     private static object BuildAdhanSettings(AppSettings settings) {
         var selectedSound = string.IsNullOrWhiteSpace(settings.Notifications.SoundKey)
             ? "adhan_default"
@@ -2024,23 +1908,10 @@ public sealed class NativeAppBackend {
         return WebCatalog.Translate(ResolveLanguage(LocalizationManager.CurrentLanguage), key);
     }
 
-    private static bool IsRtl() {
-        return string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "ar", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(LocalizationManager.CurrentLanguage, "ar", StringComparison.OrdinalIgnoreCase);
-    }
-
     private static string ResolveLanguage(string language) {
         return string.IsNullOrWhiteSpace(language) || string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase)
             ? LocalizationManager.CurrentLanguage
             : language;
-    }
-
-    private static string ResolveTheme(ThemeMode theme) {
-        return theme switch {
-            ThemeMode.Dark => "dark",
-            ThemeMode.Light => "light",
-            _ => "system"
-        };
     }
 
     private object CreateWidgetProfile(JsonElement payload) {
@@ -2276,16 +2147,6 @@ public sealed class NativeAppBackend {
         throw new ArgumentException($"Invalid {typeof(TEnum).Name}: '{value}'.", typeof(TEnum).Name);
     }
 
-    private static ThemeMode ParseThemeMode(string? value, ThemeMode fallback) {
-        return value?.ToLowerInvariant() switch {
-            "system" or "auto" => ThemeMode.Auto,
-            "light" => ThemeMode.Light,
-            "dark" => ThemeMode.Dark,
-            null or "" => fallback,
-            _ => throw new ArgumentException($"Invalid theme mode: '{value}'.", nameof(value))
-        };
-    }
-
     private static ClockFormat ParseClockFormat(string? value, ClockFormat fallback) {
         return value?.ToLowerInvariant() switch {
             "12h" => ClockFormat.TwelveHour,
@@ -2302,29 +2163,6 @@ public sealed class NativeAppBackend {
             "notification" or "adhannotification" => MobilePrimaryAdhanType.AdhanNotification,
             null or "" => fallback,
             _ => throw new ArgumentException($"Invalid primary Adhan type: '{value}'.", nameof(value))
-        };
-    }
-
-    private static int AccentToIndex(string? value, int fallback) {
-        return value?.ToLowerInvariant() switch {
-            "amber" => 0,
-            "green" => 5,
-            "teal" => 6,
-            "blue" => 4,
-            "rose" => 12,
-            null or "" => fallback,
-            _ => throw new ArgumentException($"Invalid accent color: '{value}'.", nameof(value))
-        };
-    }
-
-    private static string AccentFromIndex(int index) {
-        return index switch {
-            0 => "amber",
-            4 => "blue",
-            5 => "green",
-            6 => "teal",
-            12 => "rose",
-            _ => "teal"
         };
     }
 
