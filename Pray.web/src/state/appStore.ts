@@ -224,9 +224,26 @@ export function resumeAppState(): Promise<void> {
 
 let locationRefreshPromise: Promise<boolean> | undefined;
 
+/**
+ * Background refresh (app start, resume, every 5 minutes). A place the user chose by hand is never replaced by
+ * an automatic GPS/IP result on any platform; only an explicit "Use GPS"/"Refresh" action changes it.
+ */
 export function refreshAutomaticLocation(): Promise<boolean> {
   if (locationRefreshPromise) return locationRefreshPromise;
-  locationRefreshPromise = refreshAppLocation("auto").finally(() => { locationRefreshPromise = undefined; });
+  locationRefreshPromise = (async () => {
+    const current = await appClient.query<{ locationSource?: string; latitude?: number; longitude?: number }>({
+      name: "settings.getSnapshot",
+      payload: { section: "locations" },
+      domain: "settings",
+      projectionKey: "settings.locations",
+      ifRevision: 0,
+    });
+    if (current.ok && current.data?.locationSource === "manual" && hasUsableCoordinates(current.data.latitude, current.data.longitude)) {
+      updateState({ locationRuntime: { ...state.locationRuntime, status: "ready", source: "manual", error: undefined } });
+      return true;
+    }
+    return refreshAppLocation("auto");
+  })().finally(() => { locationRefreshPromise = undefined; });
   return locationRefreshPromise;
 }
 

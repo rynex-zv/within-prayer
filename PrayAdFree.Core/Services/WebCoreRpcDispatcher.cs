@@ -21,6 +21,7 @@ public sealed class WebCoreRpcDispatcher {
     private readonly InMemorySettingsRepository _settingsService;
     private readonly TasbihService _tasbih;
     private readonly AppShellService _shell;
+    private readonly LocationService _location;
     private string? _deviceLanguage;
 
     public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
@@ -29,6 +30,7 @@ public sealed class WebCoreRpcDispatcher {
         _settingsService = new InMemorySettingsRepository(settings ?? WebStateMigration.ToAppSettings(_state));
         _tasbih = new TasbihService(_settingsService);
         _shell = new AppShellService(_settingsService, () => _deviceLanguage);
+        _location = new LocationService(_settingsService);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
         _state.WidgetProfiles = _widgets.Snapshot();
@@ -37,8 +39,10 @@ public sealed class WebCoreRpcDispatcher {
     public WebState CaptureState() => _state;
     public AppSettings CaptureSettings() => _settingsService.Load();
 
+    private LocationSettings Location => _settingsService.Load().Location;
+
     private bool FollowsDeviceTimeZone() =>
-        string.IsNullOrWhiteSpace(_state.LocationSource) || string.Equals(_state.LocationSource, "gps", StringComparison.OrdinalIgnoreCase);
+        string.IsNullOrWhiteSpace(Location.Source) || string.Equals(Location.Source, "gps", StringComparison.OrdinalIgnoreCase);
     public AppRevision CaptureRevision() => _revisions.Snapshot();
 
     private static readonly string[] HijriMonthNames = {
@@ -62,7 +66,11 @@ public sealed class WebCoreRpcDispatcher {
         // Same rule as the native host (LocationProvider/IpLocationService): only a device-derived (GPS or
         // legacy unspecified) location follows the device time zone. IP and manual locations keep the zone
         // stored with them, so a manual city is never recalculated in the browser's zone.
-        if (!string.IsNullOrWhiteSpace(platformTimeZone) && FollowsDeviceTimeZone()) _state.TimeZoneId = platformTimeZone;
+        if (!string.IsNullOrWhiteSpace(platformTimeZone) && FollowsDeviceTimeZone() &&
+            !string.Equals(Location.TimeZoneId, platformTimeZone, StringComparison.Ordinal)) {
+            var settings = _settingsService.Load();
+            _settingsService.Save(settings with { Location = settings.Location with { TimeZoneId = platformTimeZone } });
+        }
         var operationKind = WebContractExporter.Classify(method);
         var domain = ReadNestedString(payload, "_rpc", "domain") ?? method.Split('.')[0];
         var ifRevision = ReadNestedLong(payload, "_query", "ifRevision");
@@ -91,11 +99,11 @@ public sealed class WebCoreRpcDispatcher {
             "qibla.startSensor" => QiblaSnapshot(),
             "qibla.stopSensor" => new { stopped = true },
             "qibla.updateHeading" => SetHeading(GetDouble(payload, "heading", _state.Heading)),
-            "qibla.setHeadingMode" => SetHeadingMode(GetString(payload, "mode", _state.HeadingMode)),
+            "qibla.setHeadingMode" => SetHeadingMode(GetString(payload, "mode", null)),
             "qibla.adjustManualHeading" => AdjustManualHeading(GetDouble(payload, "delta", 0)),
             "qibla.commitManualHeading" => QiblaSnapshot(),
-            "qibla.setDisplayMode" => SetDisplayMode(GetString(payload, "mode", _state.ReadingMode)),
-            "qibla.setVisualFilter" => SetVisualFilter(GetString(payload, "mode", _state.FilterMode)),
+            "qibla.setDisplayMode" => SetDisplayMode(GetString(payload, "mode", null)),
+            "qibla.setVisualFilter" => SetVisualFilter(GetString(payload, "mode", null)),
 
             "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
@@ -348,19 +356,28 @@ public sealed class WebCoreRpcDispatcher {
         return CalendarSnapshot();
     }
 
-    private object QiblaSnapshot() => QiblaProjection.Build(new QiblaInputs(
-        CurrentLanguage,
-        _state.Latitude,
-        _state.Longitude,
-        _state.City,
-        _state.Country,
-        _state.HeadingMode,
-        _state.ManualHeading,
-        _state.ReadingMode,
-        _state.FilterMode,
-        _state.QiblaReadingMode,
-        _state.QiblaFilterMode,
-        DateTime.UtcNow));
+    private object QiblaSnapshot() {
+        var settings = _settingsService.Load();
+        return QiblaProjection.Build(new QiblaInputs(
+            CurrentLanguage,
+            settings.Location.Latitude,
+            settings.Location.Longitude,
+            settings.Location.City,
+            settings.Location.Country,
+            settings.Qibla.HeadingMode == QiblaHeadingMode.Manual ? "manual" : "auto",
+            settings.Qibla.ManualHeading,
+            settings.Qibla.DisplayMode,
+            settings.Qibla.VisualFilter,
+            settings.Qibla.ReadingMode.ToString(),
+            settings.Qibla.FilterMode.ToString(),
+            DateTime.UtcNow));
+    }
+
+    private object UpdateQibla(Func<QiblaPreferences, QiblaPreferences> change) {
+        var settings = _settingsService.Load();
+        _settingsService.Save(settings with { Qibla = change(settings.Qibla) });
+        return QiblaSnapshot();
+    }
 
     /// <summary>
     /// Live headings are a UI stream and are never persisted (a saved heading would be drawn as if live on
@@ -369,48 +386,30 @@ public sealed class WebCoreRpcDispatcher {
     private object SetHeading(double _) => QiblaSnapshot();
 
     private object SetHeadingMode(string? mode) {
-        _state.HeadingMode = AppInputContract.RequiredChoice(mode, "qibla.headingMode", QiblaProjection.HeadingModes);
-        return QiblaSnapshot();
+        var heading = AppInputContract.RequiredChoice(mode, "qibla.headingMode", QiblaProjection.HeadingModes);
+        return UpdateQibla(current => current.With(headingMode: heading == "manual" ? QiblaHeadingMode.Manual : QiblaHeadingMode.Sensor));
     }
 
-    private object AdjustManualHeading(double delta) {
-        if (_state.HeadingMode == "manual" && double.IsFinite(delta)) {
-            _state.ManualHeading = QiblaProjection.Normalize(_state.ManualHeading + delta);
-        }
-        return QiblaSnapshot();
-    }
+    private object AdjustManualHeading(double delta) =>
+        UpdateQibla(current => current.HeadingMode == QiblaHeadingMode.Manual && double.IsFinite(delta)
+            ? current.With(manualHeading: QiblaProjection.Normalize(current.ManualHeading + delta))
+            : current);
 
     private object SetDisplayMode(string? mode) {
-        _state.ReadingMode = AppInputContract.RequiredChoice(mode, "qibla.displayMode", "compass", "map");
-        return QiblaSnapshot();
+        var display = AppInputContract.RequiredChoice(mode, "qibla.displayMode", QiblaProjection.DisplayModes);
+        return UpdateQibla(current => current.With(displayMode: display));
     }
 
     private object SetVisualFilter(string? mode) {
-        _state.FilterMode = AppInputContract.RequiredChoice(mode, "qibla.visualFilter", "none", "night", "contrast");
-        return QiblaSnapshot();
+        var filter = AppInputContract.RequiredChoice(mode, "qibla.visualFilter", QiblaProjection.VisualFilters);
+        return UpdateQibla(current => current.With(visualFilter: filter));
     }
 
     private object AlarmSnapshot() => WebAlarmSnapshotFactory.Inactive(CurrentLanguage);
 
     private object SettingsSnapshot(string? section) {
         return section switch {
-            "locations" => new {
-                useGps = _state.UseGps,
-                latitude = _state.Latitude,
-                longitude = _state.Longitude,
-                timeZoneId = _state.TimeZoneId,
-                locationSource = _state.LocationSource,
-                country = _state.CountryCode,
-                countryName = _state.Country,
-                city = _state.City,
-                vpnWarning = string.Equals(_state.LocationSource, "ip", StringComparison.OrdinalIgnoreCase),
-                qiblaReadingMode = _state.QiblaReadingMode,
-                qiblaFilterMode = _state.QiblaFilterMode,
-                qiblaReadingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaReadingModes, CurrentLanguage),
-                qiblaFilterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaFilterModes, CurrentLanguage),
-                countries = WebCatalog.Countries.Select(item => new { code = item.Code, name = item.Name, cities = item.Cities }).ToArray(),
-                places = WebCatalog.Places.Select(item => new { country = item.Country, countryCode = item.CountryCode, city = item.City, latitude = item.Latitude, longitude = item.Longitude }).ToArray()
-            },
+            "locations" => _location.Snapshot(CurrentLanguage),
             "theme" => _shell.ThemeSection(),
             "adhan" when !string.IsNullOrWhiteSpace(_state.AdhanSettingsJson) => BuildStoredAdhanProjection(),
             "adhan" => new {
@@ -495,52 +494,11 @@ public sealed class WebCoreRpcDispatcher {
             return _shell.UpdateThemeField(field ?? "", value);
         }
 
-        if (section == "locations" && field == "value" && value.ValueKind == JsonValueKind.Object) {
-            var previousCountryCode = _state.CountryCode;
-            var previousCountry = _state.Country;
-            var previousCity = _state.City;
-            var previousLatitude = _state.Latitude;
-            var previousLongitude = _state.Longitude;
-            _state.UseGps = GetBool(value, "useGps", _state.UseGps);
-            _state.Latitude = GetDouble(value, "latitude", _state.Latitude);
-            _state.Longitude = GetDouble(value, "longitude", _state.Longitude);
-            _state.TimeZoneId = GetString(value, "timeZoneId", _state.TimeZoneId) ?? _state.TimeZoneId;
-            var incomingLocationSource = NormalizeLocationSource(GetString(value, "locationSource", null));
-            _state.QiblaReadingMode = AppInputContract.RequiredChoice(
-                GetString(value, "qiblaReadingMode", _state.QiblaReadingMode), "qiblaReadingMode", "Smooth", "Balanced", "Fast", "Raw");
-            _state.QiblaFilterMode = AppInputContract.RequiredChoice(
-                GetString(value, "qiblaFilterMode", _state.QiblaFilterMode), "qiblaFilterMode", "Off", "Normal", "Strict");
+        if (section == "locations" && field == "value") {
+            return _location.Update(value, CurrentLanguage);
+        }
 
-            var coordinatesChanged = Math.Abs(previousLatitude - _state.Latitude) > 0.000001 ||
-                Math.Abs(previousLongitude - _state.Longitude) > 0.000001;
-            var incomingCountryCode = CleanLocationText(GetString(value, "country", coordinatesChanged ? string.Empty : _state.CountryCode));
-            var incomingCountry = CleanLocationText(GetString(value, "countryName", coordinatesChanged ? string.Empty : _state.Country));
-            var incomingCity = CleanLocationText(GetString(value, "city", coordinatesChanged ? string.Empty : _state.City));
-            var locationTextChanged = IncomingLocationDiffersFromPrevious(incomingCountryCode, incomingCountry, incomingCity, previousCountryCode, previousCountry, previousCity);
-            if (!string.IsNullOrWhiteSpace(incomingLocationSource)) {
-                _state.LocationSource = incomingLocationSource;
-            } else if (coordinatesChanged || locationTextChanged || value.TryGetProperty("useGps", out _)) {
-                _state.LocationSource = _state.UseGps ? "gps" : "manual";
-            }
-
-            if (coordinatesChanged) {
-                if (locationTextChanged) {
-                    _state.CountryCode = incomingCountryCode;
-                    _state.Country = incomingCountry;
-                    _state.City = incomingCity;
-                    ClearCatalogLocationWhenCoordinatesDoNotMatch();
-                } else {
-                    _state.CountryCode = string.Empty;
-                    _state.Country = string.Empty;
-                    _state.City = string.Empty;
-                }
-            } else {
-                _state.CountryCode = incomingCountryCode;
-                _state.Country = incomingCountry;
-                _state.City = incomingCity;
-                ClearCatalogLocationWhenCoordinatesDoNotMatch();
-            }
-        } else if (section == "adhan" && field == "value" && value.ValueKind == JsonValueKind.Object) {
+        if (section == "adhan" && field == "value" && value.ValueKind == JsonValueKind.Object) {
             var candidate = value.GetRawText();
             var previous = _state.AdhanSettingsJson;
             _state.AdhanSettingsJson = candidate;
@@ -630,15 +588,6 @@ public sealed class WebCoreRpcDispatcher {
         var adhan = ReadStoredAdhanSettings();
         // Start from the shared settings; fields still owned by WebState are overlaid until their domain moves.
         return _settingsService.Load() with {
-            Location = new LocationSettings {
-                Mode = _state.UseGps ? LocationMode.Gps : LocationMode.Manual,
-                City = _state.City,
-                Country = _state.Country,
-                CountryCode = _state.CountryCode,
-                Latitude = _state.Latitude,
-                Longitude = _state.Longitude,
-                TimeZoneId = _state.TimeZoneId
-            },
             Method = adhan.Method,
             Madhhab = adhan.Madhhab,
             HighLatitudeRule = adhan.HighLatitudeRule,
@@ -739,50 +688,8 @@ public sealed class WebCoreRpcDispatcher {
         _ => id.ToString()
     };
 
-    private string LocationTitle() {
-        if (!string.IsNullOrWhiteSpace(_state.City) && !string.IsNullOrWhiteSpace(_state.Country)) return $"{_state.City}, {_state.Country}";
-        if (!string.IsNullOrWhiteSpace(_state.City)) return _state.City;
-        if (!string.IsNullOrWhiteSpace(_state.Country)) return _state.Country;
-        return $"{_state.Latitude.ToString("0.####", CultureInfo.InvariantCulture)}, {_state.Longitude.ToString("0.####", CultureInfo.InvariantCulture)}";
-    }
-
-    private static string CleanLocationText(string? value) => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
-
-    private static string NormalizeLocationSource(string? value) {
-        var source = CleanLocationText(value).ToLowerInvariant();
-        return source is "gps" or "ip" or "manual" ? source : string.Empty;
-    }
-
-    private void ClearCatalogLocationWhenCoordinatesDoNotMatch() {
-        var selected = WebCatalog.FindPlace(_state.CountryCode, _state.Country, _state.City);
-        if (selected is null) {
-            return;
-        }
-
-        var nearest = WebCatalog.FindNearestPlace(_state.Latitude, _state.Longitude, 50);
-        if (nearest is not null &&
-            string.Equals(nearest.CountryCode, selected.CountryCode, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(nearest.City, selected.City, StringComparison.OrdinalIgnoreCase)) {
-            return;
-        }
-
-        _state.CountryCode = string.Empty;
-        _state.Country = string.Empty;
-        _state.City = string.Empty;
-    }
-
-    private static bool IncomingLocationDiffersFromPrevious(
-        string countryCode,
-        string country,
-        string city,
-        string previousCountryCode,
-        string previousCountry,
-        string previousCity) {
-        if (string.IsNullOrWhiteSpace(countryCode) && string.IsNullOrWhiteSpace(country) && string.IsNullOrWhiteSpace(city)) return false;
-        return !string.Equals(countryCode, previousCountryCode, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(country, previousCountry, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(city, previousCity, StringComparison.OrdinalIgnoreCase);
-    }
+    private string LocationTitle() =>
+        QiblaProjection.LocationTitle(Location.City, Location.Country, Location.Latitude, Location.Longitude);
 
     private string DirectionLabel(double bearing) {
         string[] labels = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -873,7 +780,7 @@ public sealed class WebCoreRpcDispatcher {
                 settings,
                 now,
                 language,
-                _state.LocationSource,
+                LocationService.SourceOf(settings.Location),
                 tasbih.PresetName,
                 tasbih.ItemText,
                 tasbih.Count,

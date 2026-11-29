@@ -194,7 +194,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("5 * 60 * 1000", shell, StringComparison.Ordinal);
         Assert.Contains("IsLocationPermissionGrantedAsync", native, StringComparison.Ordinal);
         Assert.Contains("RefreshIpLocationAsync", native, StringComparison.Ordinal);
-        Assert.Contains("vpnWarning = locationSource == \"ip\"", native, StringComparison.Ordinal);
+        // The IP/VPN warning is part of the shared Locations projection used by both backends.
+        Assert.Contains("vpnWarning = source == \"ip\"", File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "LocationService.cs")), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -60,13 +60,14 @@ public static class WebCoreExecutionEngine {
 /// Each level moves one domain; a persisted envelope records the level it reached so nothing migrates twice.
 /// </summary>
 public static class WebStateMigration {
-    public const int CurrentLevel = 2;
+    public const int CurrentLevel = 3;
 
     public static AppSettings ToAppSettings(WebState state) => Apply(state, new AppSettings(), 0);
 
     public static AppSettings Apply(WebState state, AppSettings settings, int fromLevel) {
         if (fromLevel < 1) settings = settings with { Tasbih = MigrateTasbih(state) };
         if (fromLevel < 2) settings = MigrateAppShell(state, settings);
+        if (fromLevel < 3) settings = MigrateLocationAndQibla(state, settings);
         return settings;
     }
 
@@ -81,6 +82,27 @@ public static class WebStateMigration {
         SelectedPresetIndex = Math.Max(0, state.TasbihPresets.FindIndex(preset => preset.Id == state.SelectedTasbihPresetId)),
         Count = Math.Max(0, state.TasbihCount)
     });
+
+    // Level 3: confirmed location and Qibla preferences.
+    private static AppSettings MigrateLocationAndQibla(WebState state, AppSettings settings) => settings with {
+        Location = new LocationSettings {
+            Mode = state.UseGps ? LocationMode.Gps : LocationMode.Manual,
+            City = state.City,
+            Country = state.Country,
+            CountryCode = state.CountryCode,
+            Latitude = state.Latitude,
+            Longitude = state.Longitude,
+            TimeZoneId = state.TimeZoneId,
+            Source = state.LocationSource
+        },
+        Qibla = settings.Qibla.With(
+            headingMode: state.HeadingMode == "manual" ? QiblaHeadingMode.Manual : QiblaHeadingMode.Sensor,
+            manualHeading: QiblaProjection.Normalize(state.ManualHeading),
+            displayMode: state.ReadingMode == "map" ? "map" : "compass",
+            visualFilter: state.FilterMode is "night" or "contrast" ? state.FilterMode : "none",
+            readingMode: Enum.TryParse<QiblaReadingMode>(state.QiblaReadingMode, out var reading) ? reading : QiblaReadingMode.Balanced,
+            filterMode: Enum.TryParse<QiblaFilterMode>(state.QiblaFilterMode, out var filter) ? filter : QiblaFilterMode.Normal)
+    };
 
     // Level 2: language, theme, accent, text size, onboarding.
     private static AppSettings MigrateAppShell(WebState state, AppSettings settings) => settings with {
