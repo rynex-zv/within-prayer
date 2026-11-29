@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pray-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "Pray.web", "run", "dev"],
+      "port": 8080
+    }
+  ]
+}

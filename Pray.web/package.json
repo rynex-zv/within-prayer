@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 8080",
+    "dev": "node scripts/sync-dev-wasm.mjs && vite --host 0.0.0.0 --port 8080",
     "generate:contracts": "dotnet run --project ../tools/generate-web-contracts/GenerateWebContracts.csproj",
     "build": "node scripts/build.mjs",
     "build:phone": "node scripts/build.mjs --phone",
@@ -20,7 +20,8 @@
     "check:architecture": "node scripts/check-client-boundaries.mjs",
     "test:runtime-defects": "node --experimental-strip-types scripts/test-runtime-defects.mjs",
     "test:degraded-network": "node scripts/test-degraded-network.mjs",
-    "automation:web": "node scripts/run-automation.mjs"
+    "automation:web": "node scripts/run-automation.mjs",
+    "sync:wasm": "node scripts/sync-dev-wasm.mjs"
   },
   "dependencies": {
     "@fontsource/amiri": "^5.2.8",
