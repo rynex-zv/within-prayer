@@ -90,7 +90,8 @@ namespace Pray_Ad_Free.WinUI {
             RuntimeStabilityState.SetWindowsSafeStartupMode(_safeStartupMode);
             Trace($"WinUI.OnLaunched:start args='{args.Arguments ?? string.Empty}'");
             Trace($"WinUI.OnLaunched:safeStartupMode={_safeStartupMode}");
-            _hideOnLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled();
+            _hideOnLaunch = (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled()) ||
+                WindowsWidgetStartupRegistration.IsCompanionLaunch(args.Arguments);
             Trace($"WinUI.OnLaunched:hideOnLaunch={_hideOnLaunch}");
 
             try {

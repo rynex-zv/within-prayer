@@ -22,6 +22,7 @@ const INSPECTABLE_ROUTES = [
   "/settings/tasbih",
   "/settings/about",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets" as const] : []),
+  ...(WIDGET_EDITOR_ENABLED ? ["/widget-companion" as const] : []),
   "/onboarding",
   "/alarm",
 ] as const;
@@ -283,6 +284,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [navigate, pathname, shell.bootstrapStatus, shell.direction, shell.language]);
 
   const showTabs = TAB_ROUTES.includes(pathname);
+
+  if (pathname === "/widget-companion") {
+    return <>{shell.bootstrapStatus === "error" ? <div role="alert">{shell.bootstrapError}</div> : children}</>;
+  }
 
   return (
     <div className="min-h-screen w-full bg-background md:h-screen md:overflow-hidden md:bg-[radial-gradient(ellipse_at_top,_color-mix(in_oklab,var(--color-primary)_12%,transparent),transparent_60%),radial-gradient(ellipse_at_bottom_right,_color-mix(in_oklab,var(--color-primary)_8%,transparent),transparent_55%)] md:flex md:items-center md:justify-center md:py-6 md:px-6">
