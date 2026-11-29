@@ -16,7 +16,6 @@ public sealed class NativeAppBackend {
     private readonly TodayWebRpcHandler _today;
     private readonly ICalendarProjectionSource _calendar;
     private readonly IQiblaProjectionSource _qibla;
-    private readonly ITasbihProjectionSource _tasbih;
     private readonly ISettingsRepository _settingsService;
     private readonly PrayerDataService _dataService;
     private readonly IAppPermissionCenterService _permissionCenter;
@@ -31,6 +30,7 @@ public sealed class NativeAppBackend {
     private readonly ApplicationCoordinator _application;
     private readonly ApplicationOperationCoalescer _operations;
     private readonly WidgetProfileService _widgets;
+    private readonly TasbihService _tasbihService;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
@@ -49,7 +49,6 @@ public sealed class NativeAppBackend {
         TodayWebRpcHandler today,
         ICalendarProjectionSource calendar,
         IQiblaProjectionSource qibla,
-        ITasbihProjectionSource tasbih,
         ISettingsRepository settingsService,
         PrayerDataService dataService,
         IAppPermissionCenterService permissionCenter,
@@ -69,8 +68,8 @@ public sealed class NativeAppBackend {
         _today = today;
         _calendar = calendar;
         _qibla = qibla;
-        _tasbih = tasbih;
         _settingsService = settingsService;
+        _tasbihService = new TasbihService(settingsService);
         _dataService = dataService;
         _permissionCenter = permissionCenter;
         _geoLookupService = geoLookupService;
@@ -179,17 +178,11 @@ public sealed class NativeAppBackend {
             "qibla.commitManualHeading" => await CommitQiblaManualHeadingAsync().ConfigureAwait(false),
             "qibla.setDisplayMode" => await SetQiblaDisplayModeAsync(payload).ConfigureAwait(false),
             "qibla.setVisualFilter" => await SetQiblaVisualFilterAsync(payload).ConfigureAwait(false),
-            "tasbih.getSnapshot" => BuildTasbihSnapshot(),
-            "tasbih.increment" => RunTasbihCommand(_tasbih.Increment),
-            "tasbih.reset" => RunTasbihCommand(_tasbih.Reset),
-            "tasbih.selectPreset" => SelectTasbihPreset(payload),
-            "tasbih.addPreset" => PatchTasbihAndSnapshot("addTasbihPreset", payload),
-            "tasbih.updatePreset" => PatchTasbihAndSnapshot("updateTasbihPreset", payload),
-            "tasbih.removePreset" => PatchTasbihAndSnapshot("removeTasbihPreset", payload),
-            "tasbih.addItem" => PatchTasbihAndSnapshot("addTasbihItem", payload),
-            "tasbih.updateItem" => PatchTasbihAndSnapshot("updateTasbihItem", payload),
-            "tasbih.moveItem" => PatchTasbihAndSnapshot("moveTasbihItem", payload),
-            "tasbih.removeItem" => PatchTasbihAndSnapshot("removeTasbihItem", payload),
+            // Same Core domain service as the browser backend.
+            "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
+            "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
+            "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" =>
+                _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
             "alarm.getSnapshot" => await GetAlarmSnapshotAsync().ConfigureAwait(false),
             "alarm.snooze" => await SnoozeAlarmAsync(payload).ConfigureAwait(false),
             "alarm.stop" => await StopAlarmAsync().ConfigureAwait(false),
@@ -673,56 +666,6 @@ public sealed class NativeAppBackend {
         });
     }
 
-    private object RunTasbihCommand(Action command) {
-        command();
-        return BuildTasbihSnapshot();
-    }
-
-    private object SelectTasbihPreset(JsonElement payload) {
-        var id = ReadString(payload, "id");
-        var presetCount = _settingsService.Load().Tasbih.Presets.Count;
-        var index = AppInputContract.RequiredIndex(id, presetCount, "tasbih.presetId");
-        _tasbih.SelectPreset(index);
-
-        return BuildTasbihSnapshot();
-    }
-
-    private object BuildTasbihSnapshot() {
-        var settings = _settingsService.Load();
-        var presets = settings.Tasbih.Presets;
-        var selectedIndex = Math.Clamp(
-            settings.Tasbih.SelectedPresetIndex,
-            0,
-            Math.Max(0, presets.Count - 1));
-        var selectedPreset = presets.Count > 0 ? presets[selectedIndex] : null;
-        var selectedItem = selectedPreset?.Items.FirstOrDefault();
-        var count = _tasbih.Count;
-
-        return new {
-            count,
-            currentPhrase = LocalizeTasbihText(selectedItem?.Text ?? _tasbih.CurrentPhrase),
-            progressText = selectedItem is null
-                ? _tasbih.ProgressText
-                : $"{count} / {selectedItem.TargetCount}",
-            isPresetSelectionEnabled = presets.Count > 1,
-            selectedPresetId = selectedIndex.ToString(CultureInfo.InvariantCulture),
-            presets = presets.Select((preset, index) => new {
-                id = index.ToString(CultureInfo.InvariantCulture),
-                name = LocalizeTasbihText(preset.Name),
-                repeatMode = ToWebTasbihRepeatMode(preset.RepeatMode),
-                items = preset.Items.Select(item => new {
-                    text = LocalizeTasbihText(item.Text),
-                    targetCount = item.TargetCount
-                }).ToList()
-            }).ToList()
-        };
-    }
-
-    private static string LocalizeTasbihText(string value) =>
-        value.StartsWith("Tasbih_", StringComparison.Ordinal) || value.StartsWith("TasbihPreset_", StringComparison.Ordinal)
-            ? LocalizationManager.Translate(value)
-            : value;
-
     private async Task<object?> GetSettingsSnapshotAsync(JsonElement payload) {
         var section = ReadString(payload, "section");
         var settings = _settingsService.Load();
@@ -880,11 +823,6 @@ public sealed class NativeAppBackend {
             "alarmReminders" => "alarmReminders",
             _ => ""
         };
-    }
-
-    private object PatchTasbihAndSnapshot(string action, JsonElement payload) {
-        PatchTasbih(action, payload);
-        return BuildTasbihSnapshot();
     }
 
     private async Task<PlatformOperationCompletion> RequestAllPermissionsAsync() {
@@ -1459,127 +1397,6 @@ public sealed class NativeAppBackend {
         };
     }
 
-    private void PatchTasbih(string action, JsonElement payload) {
-        var settings = _settingsService.Load();
-        var presets = settings.Tasbih.Presets.Select(preset => new TasbihPresetSettings {
-            Name = preset.Name,
-            RepeatMode = preset.RepeatMode,
-            Items = preset.Items.Select(item => new TasbihItemSettings {
-                Text = item.Text,
-                TargetCount = item.TargetCount
-            }).ToList()
-        }).ToList();
-
-        var selectedIndex = Math.Clamp(settings.Tasbih.SelectedPresetIndex, 0, Math.Max(0, presets.Count - 1));
-        switch (action) {
-            case "addTasbihPreset":
-                presets.Add(new TasbihPresetSettings {
-                    Name = ReadString(payload, "name") ?? T("tasbih"),
-                    RepeatMode = TasbihRepeatMode.None,
-                    Items = new List<TasbihItemSettings> {
-                        new() { Text = WebStateDefaults.DefaultTasbihItemText, TargetCount = WebStateDefaults.DefaultTasbihTargetCount }
-                    }
-                });
-                selectedIndex = presets.Count - 1;
-                break;
-            case "updateTasbihPreset": {
-                var index = ReadIndex(payload, "id");
-                if (index < 0 || index >= presets.Count) {
-                    throw new ArgumentOutOfRangeException("id", index, "Unknown Tasbih preset index.");
-                }
-                presets[index] = new TasbihPresetSettings {
-                    Name = ReadString(payload, "name") ?? presets[index].Name,
-                    RepeatMode = ParseTasbihRepeatMode(ReadString(payload, "repeatMode"), presets[index].RepeatMode),
-                    Items = presets[index].Items
-                };
-                break;
-            }
-            case "removeTasbihPreset": {
-                var index = ReadIndex(payload, "id");
-                if (presets.Count <= 1) {
-                    throw new InvalidOperationException("The last Tasbih preset cannot be removed.");
-                }
-                if (index < 0 || index >= presets.Count) {
-                    throw new ArgumentOutOfRangeException("id", index, "Unknown Tasbih preset index.");
-                }
-                presets.RemoveAt(index);
-                selectedIndex = index < selectedIndex ? selectedIndex - 1 : Math.Min(selectedIndex, presets.Count - 1);
-                break;
-            }
-            case "addTasbihItem": {
-                var index = ReadIndex(payload, "presetId");
-                var text = ReadString(payload, "text");
-                if (index < 0 || index >= presets.Count) {
-                    throw new ArgumentOutOfRangeException("presetId", index, "Unknown Tasbih preset index.");
-                }
-                if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Tasbih item text is required.", "text");
-                presets[index].Items.Add(new TasbihItemSettings {
-                    Text = text,
-                    TargetCount = RequirePositive(ReadInt(payload, "targetCount", 33), "targetCount")
-                });
-                break;
-            }
-            case "updateTasbihItem": {
-                var presetIndex = ReadIndex(payload, "presetId");
-                var itemIndex = ReadInt(payload, "index", -1);
-                RequireTasbihItem(presets, presetIndex, itemIndex);
-                var item = presets[presetIndex].Items[itemIndex];
-                presets[presetIndex].Items[itemIndex] = new TasbihItemSettings {
-                    Text = ReadString(payload, "text") ?? item.Text,
-                    TargetCount = RequirePositive(ReadInt(payload, "targetCount", item.TargetCount), "targetCount")
-                };
-                break;
-            }
-            case "moveTasbihItem": {
-                var presetIndex = ReadIndex(payload, "presetId");
-                var itemIndex = ReadInt(payload, "index", -1);
-                var direction = ReadString(payload, "direction");
-                RequireTasbihItem(presets, presetIndex, itemIndex);
-                if (!string.Equals(direction, "up", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(direction, "down", StringComparison.OrdinalIgnoreCase)) {
-                    throw new ArgumentException($"Invalid Tasbih move direction: '{direction ?? "<missing>"}'.", "direction");
-                }
-                var target = string.Equals(direction, "up", StringComparison.OrdinalIgnoreCase) ? itemIndex - 1 : itemIndex + 1;
-                if (target < 0 || target >= presets[presetIndex].Items.Count) {
-                    throw new InvalidOperationException("Tasbih item cannot move beyond the collection boundary.");
-                }
-                (presets[presetIndex].Items[itemIndex], presets[presetIndex].Items[target]) =
-                    (presets[presetIndex].Items[target], presets[presetIndex].Items[itemIndex]);
-                break;
-            }
-            case "removeTasbihItem": {
-                var presetIndex = ReadIndex(payload, "presetId");
-                var itemIndex = ReadInt(payload, "index", -1);
-                RequireTasbihItem(presets, presetIndex, itemIndex);
-                if (presets[presetIndex].Items.Count <= 1) {
-                    throw new InvalidOperationException("The last item in a Tasbih preset cannot be removed.");
-                }
-                presets[presetIndex].Items.RemoveAt(itemIndex);
-                break;
-            }
-            default:
-                throw new ArgumentException($"Unknown Tasbih action: '{action}'.", nameof(action));
-        }
-
-        SaveSettings(CopySettings(settings, tasbih: new TasbihSettings {
-            Presets = presets,
-            SelectedPresetIndex = Math.Clamp(selectedIndex, 0, Math.Max(0, presets.Count - 1))
-        }));
-    }
-
-    private static void RequireTasbihItem(IReadOnlyList<TasbihPresetSettings> presets, int presetIndex, int itemIndex) {
-        if (presetIndex < 0 || presetIndex >= presets.Count) {
-            throw new ArgumentOutOfRangeException(nameof(presetIndex), presetIndex, "Unknown Tasbih preset index.");
-        }
-        if (itemIndex < 0 || itemIndex >= presets[presetIndex].Items.Count) {
-            throw new ArgumentOutOfRangeException(nameof(itemIndex), itemIndex, "Unknown Tasbih item index.");
-        }
-    }
-
-    private static int RequirePositive(int value, string field) => value > 0
-        ? value
-        : throw new ArgumentOutOfRangeException(field, value, $"{field} must be positive.");
-
     private static object WriteAutomationReports(JsonElement payload) {
 #if DEBUG && PRAY_AUTOMATION
         if (!AutomationRuntime.IsEnabled) {
@@ -1604,21 +1421,6 @@ public sealed class NativeAppBackend {
         var sanitized = new string(value.Select(character => invalid.Contains(character) ? '-' : character).ToArray());
         return string.IsNullOrWhiteSpace(sanitized) ? "automation" : sanitized;
     }
-
-    private static TasbihRepeatMode ParseTasbihRepeatMode(string? value, TasbihRepeatMode fallback) =>
-        value?.ToLowerInvariant() switch {
-            "continue" or "loop" or "repeatcontinue" => TasbihRepeatMode.RepeatContinue,
-            "reset" or "sequence" or "repeatreset" => TasbihRepeatMode.RepeatReset,
-            "none" => TasbihRepeatMode.None,
-            null or "" => fallback,
-            _ => throw new ArgumentException($"Invalid Tasbih repeat mode: '{value}'.", nameof(value))
-        };
-
-    private static string ToWebTasbihRepeatMode(TasbihRepeatMode value) => value switch {
-        TasbihRepeatMode.RepeatContinue => "Continue",
-        TasbihRepeatMode.RepeatReset => "Reset",
-        _ => "None"
-    };
 
     private static PrayerOffsets PatchOffsets(PrayerOffsets current, JsonElement payload) {
         return new PrayerOffsets {
@@ -2334,8 +2136,7 @@ public sealed class NativeAppBackend {
             var now = DateTime.Now;
             var today = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now));
             var tomorrow = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-            var selected = _tasbih.SelectedPreset;
-            var selectedItem = selected?.Items.FirstOrDefault();
+            var tasbih = TasbihService.WidgetInput(settings.Tasbih);
             projection = _widgetProjectionFactory.Build(
                 today,
                 tomorrow,
@@ -2343,10 +2144,10 @@ public sealed class NativeAppBackend {
                 now,
                 language,
                 settings.Location.Source,
-                selected?.Name,
-                selectedItem?.Text,
-                _tasbih.Count,
-                selectedItem?.TargetCount ?? 0);
+                tasbih.PresetName,
+                tasbih.ItemText,
+                tasbih.Count,
+                tasbih.Target);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
             projection = _widgetProjectionFactory.Error(exception.Message, ResolveLanguage(LocalizationManager.CurrentLanguage));
         }
@@ -2449,23 +2250,6 @@ public sealed class NativeAppBackend {
 
         property = default;
         return false;
-    }
-
-    private static int ReadIndex(JsonElement payload, string propertyName) {
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(propertyName, out var property)) {
-            return -1;
-        }
-
-        if (property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out var numericIndex)) {
-            return numericIndex;
-        }
-
-        if (property.ValueKind == JsonValueKind.String &&
-            int.TryParse(property.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var stringIndex)) {
-            return stringIndex;
-        }
-
-        throw new ArgumentException($"Invalid '{propertyName}': expected an integer index.", propertyName);
     }
 
     private static VibrationStrength ParseWebVibrationStrength(string? value, VibrationStrength fallback) => value switch {
