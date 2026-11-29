@@ -97,7 +97,7 @@ public sealed class BackendArchitectureTests {
         var engine = File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "WebCoreExecutionEngine.cs"));
         Assert.DoesNotContain("static readonly WebCoreRpcDispatcher", bridge, StringComparison.Ordinal);
         Assert.Contains("CallWithState", bridge, StringComparison.Ordinal);
-        Assert.Contains("new WebCoreRpcDispatcher(persisted.State, persisted.Revision)", engine, StringComparison.Ordinal);
+        Assert.Contains("new WebCoreRpcDispatcher(persisted.State, persisted.Revision, persisted.Settings)", engine, StringComparison.Ordinal);
         Assert.Contains("WebExecutionResult", engine, StringComparison.Ordinal);
     }
 
@@ -310,7 +310,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("Array.isArray(data.items)", permissions, StringComparison.Ordinal);
         Assert.Contains("data.showWindowsControls === true", notifications, StringComparison.Ordinal);
         Assert.Contains("DeviceInfo.Platform == DevicePlatform.WinUI", native, StringComparison.Ordinal);
-        Assert.Contains("TasbihPreset_", native, StringComparison.Ordinal);
+        // Preset names are i18n keys (TasbihPreset_*) translated by the shared Core Tasbih service.
+        Assert.Contains("TasbihPreset_", File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "TasbihService.cs")), StringComparison.Ordinal);
         Assert.Contains("grid-cols-1", tasbih, StringComparison.Ordinal);
     }
 
@@ -344,8 +345,11 @@ public sealed class BackendArchitectureTests {
             Assert.Contains("AppInputContract.RequiredChoice", source, StringComparison.Ordinal);
             Assert.Contains("Unknown settings section", source, StringComparison.Ordinal);
         }
-        Assert.Contains("AppInputContract.RequiredIndex", native, StringComparison.Ordinal);
-        Assert.Contains("Unknown Tasbih preset ID", browser, StringComparison.Ordinal);
+        // Tasbih validation lives once in Core and both backends route to it.
+        var tasbih = File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "TasbihService.cs"));
+        Assert.Contains("Unknown Tasbih preset ID", tasbih, StringComparison.Ordinal);
+        Assert.Contains("_tasbihService.Execute(", native, StringComparison.Ordinal);
+        Assert.Contains("_tasbih.Execute(", browser, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -108,27 +108,7 @@ public class TasbihApplicationService : ObservableApplicationService, ITasbihPro
     private void LoadPresets() {
         _settings = _dataService.LoadSettings();
         if (_settings.Tasbih.Presets.Count == 0) {
-            _settings = new AppSettings {
-                Location = _settings.Location,
-                Method = _settings.Method,
-                Madhhab = _settings.Madhhab,
-                HighLatitudeRule = _settings.HighLatitudeRule,
-                SunAngles = _settings.SunAngles,
-                Offsets = _settings.Offsets,
-                FastingOffsets = _settings.FastingOffsets,
-                FastingReminders = _settings.FastingReminders,
-                Notifications = _settings.Notifications,
-                AlarmReminders = _settings.AlarmReminders,
-                Qibla = _settings.Qibla,
-                ClockFormat = _settings.ClockFormat,
-                TextScale = _settings.TextScale,
-                Tasbih = PrayAdFree.Core.Services.TasbihDefaults.BuildDefaults(),
-                Language = _settings.Language,
-                LanguageSelected = _settings.LanguageSelected,
-                ThemeMode = _settings.ThemeMode,
-                AccentIndex = _settings.AccentIndex,
-                OnboardingCompleted = _settings.OnboardingCompleted
-            };
+            _settings = _settings with { Tasbih = PrayAdFree.Core.Services.TasbihDefaults.BuildDefaults() };
             _dataService.SaveSettings(_settings);
         }
 
@@ -186,30 +166,8 @@ public class TasbihApplicationService : ObservableApplicationService, ITasbihPro
             return;
         }
 
-        _settings = new AppSettings {
-            Location = _settings.Location,
-            Method = _settings.Method,
-            Madhhab = _settings.Madhhab,
-            HighLatitudeRule = _settings.HighLatitudeRule,
-            SunAngles = _settings.SunAngles,
-            Offsets = _settings.Offsets,
-            FastingOffsets = _settings.FastingOffsets,
-            FastingReminders = _settings.FastingReminders,
-            Notifications = _settings.Notifications,
-            AlarmReminders = _settings.AlarmReminders,
-            Qibla = _settings.Qibla,
-            ClockFormat = _settings.ClockFormat,
-            TextScale = _settings.TextScale,
-            Tasbih = new TasbihSettings {
-                Presets = _settings.Tasbih.Presets,
-                SelectedPresetIndex = index
-            },
-            Language = _settings.Language,
-            LanguageSelected = _settings.LanguageSelected,
-            ThemeMode = _settings.ThemeMode,
-            AccentIndex = _settings.AccentIndex,
-            OnboardingCompleted = _settings.OnboardingCompleted
-        };
+        // Switching presets restarts counting; preset IDs and every other setting are kept.
+        _settings = _settings with { Tasbih = _settings.Tasbih with { SelectedPresetIndex = index, Count = 0 } };
 
         _suppressReload = true;
         _dataService.SaveSettings(_settings);

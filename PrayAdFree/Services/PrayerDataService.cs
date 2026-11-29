@@ -41,10 +41,14 @@ public sealed class PrayerDataService {
         _settingsService.Save(settings);
     }
 
+    private Timer? _widgetRefreshDebounce;
+
     private void OnSettingsCommitted(object? sender, EventArgs args) {
         SettingsChanged?.Invoke(this, EventArgs.Empty);
 #if ANDROID
-        WidgetUpdateCoordinator.RequestImmediateRefresh("SettingsSaved");
+        // Coalesce bursts of saves (e.g. repeated Tasbih taps) into one widget redraw.
+        var debounce = _widgetRefreshDebounce ??= new Timer(_ => WidgetUpdateCoordinator.RequestImmediateRefresh("SettingsSaved"));
+        debounce.Change(TimeSpan.FromMilliseconds(750), Timeout.InfiniteTimeSpan);
 #endif
     }
 
