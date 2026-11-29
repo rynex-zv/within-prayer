@@ -799,10 +799,10 @@ public sealed class SettingsViewModel : ViewModelBase {
             PendingDeferredReminder = _settings.Notifications.PendingDeferredReminder
         };
 
-        var qibla = new QiblaPreferences {
-            ReadingMode = SelectedQiblaReadingMode?.Value ?? QiblaReadingMode.Balanced,
-            FilterMode = SelectedQiblaFilterMode?.Value ?? QiblaFilterMode.Normal
-        };
+        // Keep heading mode, manual heading, display mode and filter: this screen only edits smoothing.
+        var qibla = _settings.Qibla.With(
+            readingMode: SelectedQiblaReadingMode?.Value ?? QiblaReadingMode.Balanced,
+            filterMode: SelectedQiblaFilterMode?.Value ?? QiblaFilterMode.Normal);
 
         var tasbih = new TasbihSettings {
             Presets = TasbihPresets.Select(preset => new TasbihPresetSettings {

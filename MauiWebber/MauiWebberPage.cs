@@ -59,12 +59,14 @@ public class MauiWebberPage : ContentPage {
         _webView.Navigating += OnNavigating;
         _webView.Navigated += OnNavigated;
         MauiWebberEventHub.Published += OnApplicationEvent;
+        MauiWebberEventHub.SensorPublished += OnSensorEvent;
         Unloaded += OnPageUnloaded;
     }
 
     private void OnPageUnloaded(object? sender, EventArgs e) {
         _logger.Log("Page.Unloaded", $"ms={_stopwatch.ElapsedMilliseconds}");
         MauiWebberEventHub.Published -= OnApplicationEvent;
+        MauiWebberEventHub.SensorPublished -= OnSensorEvent;
 #if WINDOWS
         if (_windowsCoreWebView2 != null) {
             _windowsCoreWebView2.WebMessageReceived -= OnWindowsWebMessageReceived;
@@ -73,6 +75,32 @@ public class MauiWebberPage : ContentPage {
         _windowsCoreWebView2 = null;
         _windowsLayoutView = null;
 #endif
+    }
+
+    private object? _pendingSensorSample;
+    private int _sensorDispatchActive;
+
+    private void OnSensorEvent(object? sender, object value) {
+        Volatile.Write(ref _pendingSensorSample, value);
+        if (Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) != 0) return;
+        _ = DrainSensorSamplesAsync();
+    }
+
+    private async Task DrainSensorSamplesAsync() {
+        try {
+            while (Interlocked.Exchange(ref _pendingSensorSample, null) is { } sample) {
+                var json = JsonSerializer.Serialize(sample, JsonOptions);
+                var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:sensor',{{detail:{json}}}));";
+                await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
+            }
+        } catch (Exception ex) {
+            _logger.LogException(ex, "MauiWebber.SensorDispatch");
+        } finally {
+            Volatile.Write(ref _sensorDispatchActive, 0);
+            if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+                _ = DrainSensorSamplesAsync();
+            }
+        }
     }
 
     private void OnApplicationEvent(object? sender, object value) {

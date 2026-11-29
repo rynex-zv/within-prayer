@@ -378,49 +378,35 @@ public sealed class WebCoreRpcDispatcher {
         return CalendarSnapshot();
     }
 
-    private object QiblaSnapshot() {
-        var bearing = QiblaCalculator.CalculateBearing(_state.Latitude, _state.Longitude);
-        var heading = _state.HeadingMode == "manual" ? _state.ManualHeading : _state.Heading;
-        var needleRotation = NormalizeDegrees(bearing - heading);
-        var aligned = Math.Abs(needleRotation) < 5 || Math.Abs(needleRotation - 360) < 5;
-        var displayMode = WebCatalog.QiblaDisplayLabel(_state.Language, _state.ReadingMode);
+    private object QiblaSnapshot() => QiblaProjection.Build(new QiblaInputs(
+        _state.Language,
+        _state.Latitude,
+        _state.Longitude,
+        _state.City,
+        _state.Country,
+        _state.HeadingMode,
+        _state.ManualHeading,
+        _state.ReadingMode,
+        _state.FilterMode,
+        _state.QiblaReadingMode,
+        _state.QiblaFilterMode,
+        DateTime.UtcNow));
 
-        return new {
-            bearing,
-            heading,
-            latitude = _state.Latitude,
-            longitude = _state.Longitude,
-            needleRotation,
-            compassRotation = -heading,
-            directionLabel = DirectionLabel(bearing),
-            locationTitle = LocationTitle(),
-            statusMessage = aligned ? T("aligned") : "",
-            selectedHeadingMode = _state.HeadingMode,
-            selectedReadingMode = _state.ReadingMode,
-            selectedFilterMode = _state.FilterMode,
-            displayMode,
-            visualFilter = WebCatalog.QiblaFilterLabel(_state.Language, _state.FilterMode),
-            _state = _state.ReadingMode == "map" ? "map" : _state.HeadingMode == "manual" ? "manual" : aligned ? "aligned" : "sensor",
-            isAligned = aligned,
-            headingModes = WebCatalog.LocalizedOptions(WebCatalog.HeadingModes, _state.Language),
-            readingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaDisplayModes, _state.Language),
-            filterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaVisualFilters, _state.Language),
-            labels = Labels()
-        };
-    }
-
-    private object SetHeading(double heading) {
-        _state.Heading = NormalizeDegrees(heading);
-        return QiblaSnapshot();
-    }
+    /// <summary>
+    /// Live headings are a UI stream and are never persisted (a saved heading would be drawn as if live on
+    /// the next visit). Kept for contract compatibility; identical on the native backend.
+    /// </summary>
+    private object SetHeading(double _) => QiblaSnapshot();
 
     private object SetHeadingMode(string? mode) {
-        _state.HeadingMode = AppInputContract.RequiredChoice(mode, "qibla.headingMode", "auto", "manual");
+        _state.HeadingMode = AppInputContract.RequiredChoice(mode, "qibla.headingMode", QiblaProjection.HeadingModes);
         return QiblaSnapshot();
     }
 
     private object AdjustManualHeading(double delta) {
-        _state.ManualHeading = NormalizeDegrees(_state.ManualHeading + delta);
+        if (_state.HeadingMode == "manual" && double.IsFinite(delta)) {
+            _state.ManualHeading = QiblaProjection.Normalize(_state.ManualHeading + delta);
+        }
         return QiblaSnapshot();
     }
 

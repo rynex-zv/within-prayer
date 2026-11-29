@@ -245,13 +245,11 @@ public class QiblaApplicationService : ObservableApplicationService, IQiblaProje
             FastingReminders = settings.FastingReminders,
             Notifications = settings.Notifications,
             AlarmReminders = settings.AlarmReminders,
-            Qibla = new QiblaPreferences {
-                HeadingMode = SelectedHeadingMode?.Value ?? QiblaHeadingMode.Sensor,
-                ManualHeading = _manualHeading,
-                ReadingMode = SelectedReadingMode?.Value ?? QiblaReadingMode.Balanced,
-                FilterMode = SelectedFilterMode?.Value ?? QiblaFilterMode.Normal,
-                DirectionMode = settings.Qibla.DirectionMode
-            },
+            Qibla = settings.Qibla.With(
+                headingMode: SelectedHeadingMode?.Value ?? QiblaHeadingMode.Sensor,
+                manualHeading: _manualHeading,
+                readingMode: SelectedReadingMode?.Value ?? QiblaReadingMode.Balanced,
+                filterMode: SelectedFilterMode?.Value ?? QiblaFilterMode.Normal),
             ClockFormat = settings.ClockFormat,
             TextScale = settings.TextScale,
             Tasbih = settings.Tasbih,
