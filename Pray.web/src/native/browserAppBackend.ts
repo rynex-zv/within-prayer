@@ -245,5 +245,6 @@ function withPlatformContext(payload: unknown): Record<string, unknown> {
     : {};
   const timeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!timeZoneId) throw new Error("Browser time zone is unavailable; prayer calculation cannot continue safely.");
-  return { ...body, _platform: { timeZoneId } };
+  // `language` is only used by Core when the user has not chosen one ("auto"), mirroring the native device language.
+  return { ...body, _platform: { timeZoneId, language: navigator.language } };
 }
