@@ -5,7 +5,7 @@ public enum LocationMode {
     Manual
 }
 
-public sealed class LocationSettings {
+public sealed record LocationSettings {
     public LocationMode Mode { get; init; } = LocationMode.Gps;
     public string City { get; init; } = "";
     public string Country { get; init; } = "";

@@ -32,6 +32,7 @@ public sealed class NativeAppBackend {
     private readonly WidgetProfileService _widgets;
     private readonly TasbihService _tasbihService;
     private readonly AppShellService _shell;
+    private readonly LocationService _location;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
@@ -73,6 +74,9 @@ public sealed class NativeAppBackend {
         _tasbihService = new TasbihService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
+        // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
+        _location = new LocationService(settingsService, () => geoLookupService.GetKnownPlaces()
+            .Select(place => new WebPlaceOption(place.Country, place.CountryCode, place.City, place.Latitude, place.Longitude)));
         _dataService = dataService;
         _permissionCenter = permissionCenter;
         _geoLookupService = geoLookupService;
@@ -596,7 +600,7 @@ public sealed class NativeAppBackend {
         var section = ReadString(payload, "section");
         var settings = _settingsService.Load();
         return section switch {
-            "locations" => BuildLocationsSettings(settings),
+            "locations" => _location.Snapshot(_shell.Language()),
             "theme" => _shell.ThemeSection(),
             "adhan" => BuildAdhanSettings(settings),
             "notifications" => BuildNotificationSettings(settings),
@@ -604,7 +608,7 @@ public sealed class NativeAppBackend {
             "alarmReminders" => BuildAlarmReminderSettings(settings),
             "about" => BuildAboutSettings(),
             null or "" => new {
-                locations = BuildLocationsSettings(settings),
+                locations = _location.Snapshot(_shell.Language()),
                 theme = _shell.ThemeSection(),
                 adhan = BuildAdhanSettings(settings),
                 notifications = BuildNotificationSettings(settings),
@@ -635,14 +639,6 @@ public sealed class NativeAppBackend {
         var settings = _settingsService.Load();
         var next = settings;
         string? changedSection = null;
-
-        if (TryGetObject(payload, "locations", out var locations)) {
-            changedSection = "locations";
-            next = CopySettings(
-                next,
-                location: PatchLocationConfirmed(next.Location, locations),
-                qibla: PatchQibla(next.Qibla, locations));
-        }
 
         if (TryGetObject(payload, "adhan", out var adhan)) {
             changedSection = "adhan";
@@ -688,6 +684,12 @@ public sealed class NativeAppBackend {
             return ApplyShellSideEffects(_shell.UpdateThemeField(field, value));
         }
 
+        if (string.Equals(section, "locations", StringComparison.Ordinal) && string.Equals(field, "value", StringComparison.Ordinal)) {
+            var confirmed = _location.Update(value, _shell.Language());
+            ReconcileNotificationsInBackground("locations");
+            return confirmed;
+        }
+
         var patchSection = PatchSectionName(section);
         if (string.IsNullOrWhiteSpace(patchSection)) {
             return new { ok = false, section, field, value, error = $"Unsupported section: {section}" };
@@ -712,6 +714,19 @@ public sealed class NativeAppBackend {
         LocalizationManager.SetLanguage(_shell.ResolveLanguage(settings.Language));
         ThemeManager.ApplyTheme(settings);
         return result;
+    }
+
+    /// <summary>A changed location moves every prayer time: reschedule without holding the data call open.</summary>
+    private void ReconcileNotificationsInBackground(string section) {
+        _ = Task.Run(async () => {
+            try {
+                await _notificationBootstrapper
+                    .EnsureScheduledAsync($"WebSettings:{section}", requestPermissions: false, force: true)
+                    .ConfigureAwait(false);
+            } catch (Exception exception) {
+                _logger.LogException(exception, $"NativeAppBackend.Reconcile.{section}");
+            }
+        });
     }
 
     private static object PreserveAfterCommit(object? execution, object data) =>
@@ -1000,13 +1015,17 @@ public sealed class NativeAppBackend {
     private async Task<PlatformOperationCompletion> RefreshLocationAsync(JsonElement payload) {
         var settings = _settingsService.Load();
         var requestedSource = ReadString(payload, "source")?.Trim().ToLowerInvariant() ?? "auto";
+        // Shared rule: a background refresh never replaces a place the user chose by hand.
+        if (requestedSource == "auto" && !LocationService.AllowsAutomaticRefresh(settings.Location)) {
+            return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
+        }
         var locationPermissionGranted = await IsLocationPermissionGrantedAsync().ConfigureAwait(false);
         if (requestedSource == "gps" && !locationPermissionGranted) {
             throw new InvalidOperationException(T("webLocationPermissionDenied"));
         }
         var useGps = requestedSource == "gps" || (requestedSource == "auto" && locationPermissionGranted);
         if (AutomationRuntimeEnabled()) {
-            return new PlatformOperationCompletion(new { location = BuildLocationsSettings(settings), changed = false }, "settings.locations");
+            return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
         }
         if (!useGps) return await RefreshIpLocationAsync(settings).ConfigureAwait(false);
 
@@ -1033,7 +1052,7 @@ public sealed class NativeAppBackend {
 
             var changed = LocationChanged(settings.Location, updated.Location, "gps");
             if (changed) SaveSettings(updated);
-            return new PlatformOperationCompletion(new { location = BuildLocationsSettings(updated), changed }, "settings.locations");
+            return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed }, "settings.locations");
         } catch (OperationCanceledException) {
             throw new InvalidOperationException(T("webGpsTimedOut"));
         }
@@ -1057,7 +1076,7 @@ public sealed class NativeAppBackend {
         var changed = LocationChanged(settings.Location, location, "ip");
         var updated = changed ? CopySettings(settings, location: location) : settings;
         if (changed) SaveSettings(updated);
-        return new PlatformOperationCompletion(new { location = BuildLocationsSettings(updated), changed }, "settings.locations");
+        return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed }, "settings.locations");
     }
 
     private static Task<bool> IsLocationPermissionGrantedAsync() {
@@ -1087,109 +1106,29 @@ public sealed class NativeAppBackend {
 
         var reverse = await _geoLookupService.ReverseAsync(latitude, longitude, CancellationToken.None)
             .ConfigureAwait(false);
-        var location = new LocationSettings {
-            Mode = LocationMode.Manual,
-            City = string.IsNullOrWhiteSpace(reverse?.City) ? T("UnknownCity") : reverse.City,
-            Country = string.IsNullOrWhiteSpace(reverse?.Country) ? T("UnknownCountry") : reverse.Country,
-            CountryCode = reverse?.CountryCode ?? string.Empty,
-            Latitude = latitude,
-            Longitude = longitude,
-            TimeZoneId = settings.Location.TimeZoneId,
-            LastUpdatedUtc = DateTime.UtcNow,
-            Source = "manual"
-        };
-        var updated = CopySettings(settings, location: location);
-        SaveSettings(updated);
-        return new PlatformOperationCompletion(BuildLocationsSettings(updated), "settings.locations");
+        // The geocoded name goes through the same confirmation rules as a browser reverse-geocode.
+        var confirmation = JsonSerializer.SerializeToElement(new {
+            useGps = false,
+            latitude,
+            longitude,
+            country = reverse?.CountryCode ?? string.Empty,
+            countryName = string.IsNullOrWhiteSpace(reverse?.Country) ? T("UnknownCountry") : reverse.Country,
+            city = string.IsNullOrWhiteSpace(reverse?.City) ? T("UnknownCity") : reverse.City,
+            locationSource = "manual"
+        });
+        _location.Update(confirmation, _shell.Language());
+        ReconcileNotificationsInBackground("locations");
+        return new PlatformOperationCompletion(_location.Snapshot(_shell.Language()), "settings.locations");
     }
 
     private void SaveSettings(AppSettings settings) {
         _dataService.SaveSettings(settings);
     }
 
-    private LocationSettings PatchLocationConfirmed(LocationSettings current, JsonElement payload) {
-        var patched = PatchLocation(current, payload);
-        if (patched.Mode == LocationMode.Gps) {
-            return patched;
-        }
-
-        // The web projection sends the complete confirmed section. Coordinates
-        // being present does not mean that the user edited them; treating every
-        // country/city selection as a coordinate edit caused a needless remote
-        // reverse-geocode and then overwrote the selected place.
-        var latitudeChanged = payload.TryGetProperty("latitude", out _) &&
-                              Math.Abs(patched.Latitude - current.Latitude) > 0.000001;
-        var longitudeChanged = payload.TryGetProperty("longitude", out _) &&
-                               Math.Abs(patched.Longitude - current.Longitude) > 0.000001;
-        // Coordinate persistence is a local mutation. Reverse geocoding is an
-        // explicit external intent issued by the web route after confirmation,
-        // so it must never hold this same-device data call open.
-        if ((latitudeChanged || longitudeChanged) && HasUsableCoordinates(patched.Latitude, patched.Longitude)) return patched;
-
-        var placeChanged = payload.TryGetProperty("country", out _) ||
-                           payload.TryGetProperty("countryName", out _) ||
-                           payload.TryGetProperty("city", out _);
-        if (placeChanged) {
-            var known = FindKnownPlace(patched.CountryCode, patched.Country, patched.City);
-            if (known != null) {
-                return new LocationSettings {
-                    Mode = LocationMode.Manual,
-                    City = string.IsNullOrWhiteSpace(known.City) ? patched.City : known.City,
-                    Country = string.IsNullOrWhiteSpace(known.Country) ? patched.Country : known.Country,
-                    CountryCode = string.IsNullOrWhiteSpace(known.CountryCode) ? patched.CountryCode : known.CountryCode,
-                    Latitude = known.Latitude,
-                    Longitude = known.Longitude,
-                    TimeZoneId = patched.TimeZoneId,
-                    LastUpdatedUtc = DateTime.UtcNow,
-                    Source = "manual"
-                };
-            }
-        }
-
-        return patched;
-    }
-
-    private GeoLocationResult? FindKnownPlace(string? countryCode, string? country, string? city) {
-        return _geoLookupService.GetKnownPlaces().FirstOrDefault(item => {
-            // A stable ISO code wins over the localized display name
-            // (for example NL + "Nederland" versus catalog "Netherlands").
-            var countryMatches = !string.IsNullOrWhiteSpace(countryCode)
-                ? string.Equals(item.CountryCode, countryCode, StringComparison.OrdinalIgnoreCase)
-                : string.IsNullOrWhiteSpace(country) ||
-                  string.Equals(item.Country, country, StringComparison.OrdinalIgnoreCase) ||
-                  string.Equals(item.CountryCode, country, StringComparison.OrdinalIgnoreCase);
-            var cityMatches = string.IsNullOrWhiteSpace(city) ||
-                              string.Equals(item.City, city, StringComparison.OrdinalIgnoreCase);
-            return countryMatches && cityMatches;
-        });
-    }
-
     private static bool HasUsableCoordinates(double latitude, double longitude) {
         return Math.Abs(latitude) <= 90 &&
                Math.Abs(longitude) <= 180 &&
                (Math.Abs(latitude) > 0.000001 || Math.Abs(longitude) > 0.000001);
-    }
-
-    private static LocationSettings PatchLocation(LocationSettings current, JsonElement payload) {
-        var useGps = ReadBool(payload, "useGps", current.Mode == LocationMode.Gps);
-        var countryCode = ReadString(payload, "country") ?? current.CountryCode;
-        return new LocationSettings {
-            Mode = useGps ? LocationMode.Gps : LocationMode.Manual,
-            City = ReadString(payload, "city") ?? current.City,
-            Country = ReadString(payload, "countryName") ?? current.Country,
-            CountryCode = countryCode,
-            Latitude = ReadDouble(payload, "latitude", current.Latitude),
-            Longitude = ReadDouble(payload, "longitude", current.Longitude),
-            TimeZoneId = current.TimeZoneId,
-            LastUpdatedUtc = DateTime.UtcNow,
-            Source = useGps ? "gps" : ReadString(payload, "locationSource") ?? "manual"
-        };
-    }
-
-    private static QiblaPreferences PatchQibla(QiblaPreferences current, JsonElement payload) {
-        return current.With(
-            readingMode: ParseEnum(ReadString(payload, "qiblaReadingMode"), current.ReadingMode),
-            filterMode: ParseEnum(ReadString(payload, "qiblaFilterMode"), current.FilterMode));
     }
 
     private static AppSettings PatchAdhan(AppSettings settings, JsonElement payload) {
@@ -1449,114 +1388,6 @@ public sealed class NativeAppBackend {
 
     private static JsonElement BuildSectionPayload(string section) {
         return JsonSerializer.SerializeToElement(new { section });
-    }
-
-    private object BuildLocationsSettings(AppSettings settings) {
-        var knownPlaces = _geoLookupService.GetKnownPlaces()
-            .Where(item => !string.IsNullOrWhiteSpace(item.Country))
-            .Select(item => new {
-                country = string.IsNullOrWhiteSpace(item.Country) ? T("UnknownCountry") : item.Country.Trim(),
-                countryCode = string.IsNullOrWhiteSpace(item.CountryCode) ? item.Country.Trim() : item.CountryCode.Trim(),
-                city = string.IsNullOrWhiteSpace(item.City) ? T("UnknownCity") : item.City.Trim(),
-                latitude = item.Latitude,
-                longitude = item.Longitude
-            })
-            .ToList();
-
-        if (!string.IsNullOrWhiteSpace(settings.Location.Country) ||
-            !string.IsNullOrWhiteSpace(settings.Location.CountryCode) ||
-            !string.IsNullOrWhiteSpace(settings.Location.City)) {
-            var currentCountry = string.IsNullOrWhiteSpace(settings.Location.Country)
-                ? settings.Location.CountryCode
-                : settings.Location.Country;
-            currentCountry = string.IsNullOrWhiteSpace(currentCountry) ? T("UnknownCountry") : currentCountry.Trim();
-            var currentCountryCode = string.IsNullOrWhiteSpace(settings.Location.CountryCode)
-                ? currentCountry
-                : settings.Location.CountryCode;
-            var currentCity = string.IsNullOrWhiteSpace(settings.Location.City)
-                ? T("UnknownCity")
-                : settings.Location.City;
-            if (!knownPlaces.Any(item =>
-                    string.Equals(item.countryCode, currentCountryCode, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(item.city, currentCity, StringComparison.OrdinalIgnoreCase))) {
-                knownPlaces.Insert(0, new {
-                    country = currentCountry,
-                    countryCode = currentCountryCode.Trim(),
-                    city = currentCity.Trim(),
-                    latitude = settings.Location.Latitude,
-                    longitude = settings.Location.Longitude
-                });
-            }
-        }
-
-        var countries = knownPlaces
-            .GroupBy(item => string.IsNullOrWhiteSpace(item.countryCode) ? item.country : item.countryCode, StringComparer.OrdinalIgnoreCase)
-            .Select(group => {
-                var first = group.First();
-                return new {
-                    code = first.countryCode,
-                    name = first.country,
-                    cities = group
-                        .Where(item => !string.IsNullOrWhiteSpace(item.city))
-                        .GroupBy(item => item.city, StringComparer.OrdinalIgnoreCase)
-                        .Select(cityGroup => cityGroup.First().city)
-                        .ToList()
-                };
-            })
-            .ToList();
-
-        var countryCode = string.IsNullOrWhiteSpace(settings.Location.CountryCode)
-            ? countries.FirstOrDefault()?.code ?? ""
-            : settings.Location.CountryCode;
-        countryCode = countries.FirstOrDefault(item =>
-            string.Equals(item.code, countryCode, StringComparison.OrdinalIgnoreCase))?.code ?? countryCode;
-        var countryName = string.IsNullOrWhiteSpace(settings.Location.Country)
-            ? countries.FirstOrDefault()?.name ?? ""
-            : settings.Location.Country;
-        var city = string.IsNullOrWhiteSpace(settings.Location.City)
-            ? countries.FirstOrDefault()?.cities.FirstOrDefault() ?? ""
-            : settings.Location.City;
-        var latitude = settings.Location.Latitude;
-        var longitude = settings.Location.Longitude;
-        if (!HasUsableCoordinates(latitude, longitude)) {
-            var known = knownPlaces.FirstOrDefault(item =>
-                (string.Equals(item.countryCode, countryCode, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(item.country, countryName, StringComparison.OrdinalIgnoreCase)) &&
-                string.Equals(item.city, city, StringComparison.OrdinalIgnoreCase));
-            if (known != null) {
-                latitude = known.latitude;
-                longitude = known.longitude;
-            }
-        }
-
-        var locationSource = string.IsNullOrWhiteSpace(settings.Location.Source)
-            ? settings.Location.Mode == LocationMode.Gps ? "gps" : "manual"
-            : settings.Location.Source.ToLowerInvariant();
-        return new {
-            useGps = settings.Location.Mode == LocationMode.Gps,
-            latitude,
-            longitude,
-            country = countryCode,
-            countryName,
-            city,
-            locationSource,
-            vpnWarning = locationSource == "ip",
-            qiblaReadingMode = settings.Qibla.ReadingMode.ToString(),
-            qiblaFilterMode = settings.Qibla.FilterMode.ToString(),
-            qiblaReadingModes = new[] {
-                new { id = QiblaReadingMode.Smooth.ToString(), label = T("CompassReading_Smooth") },
-                new { id = QiblaReadingMode.Balanced.ToString(), label = T("CompassReading_Balanced") },
-                new { id = QiblaReadingMode.Fast.ToString(), label = T("CompassReading_Fast") },
-                new { id = QiblaReadingMode.Raw.ToString(), label = T("CompassReading_Raw") }
-            },
-            qiblaFilterModes = new[] {
-                new { id = QiblaFilterMode.Off.ToString(), label = T("CompassFilter_Off") },
-                new { id = QiblaFilterMode.Normal.ToString(), label = T("CompassFilter_Normal") },
-                new { id = QiblaFilterMode.Strict.ToString(), label = T("CompassFilter_Strict") }
-            },
-            countries,
-            places = knownPlaces
-        };
     }
 
     private static object BuildAdhanSettings(AppSettings settings) {
@@ -1900,7 +1731,7 @@ public sealed class NativeAppBackend {
             title = T("OnboardingLocationTitle"),
             subtitle = T("OnboardingManualLocationHint"),
             permissions = permissionSettings,
-            location = BuildLocationsSettings(settings)
+            location = _location.Snapshot(_shell.Language())
         };
     }
 
