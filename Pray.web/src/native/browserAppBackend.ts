@@ -63,6 +63,11 @@ export async function preloadBrowserBackend(): Promise<void> {
 
 export { getLastWasmCoreLoadError };
 
+/** Forces the next operation to re-read the committed repository (another tab may have written it). */
+export function invalidateBrowserStateCache(): void {
+  volatileState = undefined;
+}
+
 async function executeOperation<T>(method: string, payload?: unknown): Promise<BridgeResponse<T> | undefined> {
   let state = volatileState ?? await readRecord();
   const events: unknown[] = [];

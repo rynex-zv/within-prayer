@@ -4,7 +4,7 @@ import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
 import { DownloadCloud, RefreshCw, MapPin, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -12,6 +12,9 @@ import { Link } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
 import { useWebUpdate } from "@/hooks/useWebUpdate";
+
+// setTimeout overflows above 2^31-1 ms (~24.8 days).
+const MAX_TIMER_MS = 2_147_000_000;
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -58,10 +61,40 @@ function TodayPage() {
     });
   }, [data]);
 
+  // One timer per boundary (next prayer, local midnight) instead of a per-second check. Previously a
+  // snapshot whose next prayer was already past re-triggered today.refresh every second, and on native
+  // every refresh recalculated the month and rescheduled all notifications.
+  const boundaryRefreshing = useRef(false);
+  const runBoundaryRefresh = useCallback(async () => {
+    if (boundaryRefreshing.current) return;
+    boundaryRefreshing.current = true;
+    try {
+      await refresh();
+    } finally {
+      boundaryRefreshing.current = false;
+    }
+  }, [refresh]);
+
   useEffect(() => {
     if (!nextPrayerAt) return;
-    if (nextPrayerAt - now.getTime() <= 0) void refresh();
-  }, [nextPrayerAt, now, refresh]);
+    const delay = nextPrayerAt - Date.now();
+    if (delay > 0) {
+      const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(delay + 500, MAX_TIMER_MS));
+      return () => window.clearTimeout(timer);
+    }
+    // Already past the boundary: refresh once now, then at most once a minute while the backend keeps
+    // returning the same past boundary (e.g. offline or location unresolved).
+    void runBoundaryRefresh();
+    const retry = window.setInterval(() => { void runBoundaryRefresh(); }, 60_000);
+    return () => window.clearInterval(retry);
+  }, [nextPrayerAt, runBoundaryRefresh]);
+
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 1, 0);
+    const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(midnight.getTime() - Date.now(), MAX_TIMER_MS));
+    return () => window.clearTimeout(timer);
+  }, [data?.gregorianDate, runBoundaryRefresh]);
 
   if (!data) return <SkeletonToday />;
   const text = L;

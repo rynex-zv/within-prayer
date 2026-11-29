@@ -1,0 +1,160 @@
+using System.Text.RegularExpressions;
+using PrayAdFree.Core.Services;
+
+namespace PrayAdFree.Tests.Web;
+
+/// <summary>
+/// Phase 0 parity guard: the browser backend (Core WebCoreRpcDispatcher, run through WASM) and the
+/// native backend (MAUI NativeAppBackend) must expose the same RPC surface as the generated contract.
+/// A method that exists on one platform only is a cross-device inconsistency by definition.
+/// </summary>
+public sealed partial class BackendParityTests {
+    // Methods that are intentionally host-only. Keep this list short and justified.
+    private static readonly HashSet<string> NativeOnly = new(StringComparer.Ordinal) {
+        "mauiWebber.trace",          // bridge diagnostics, never sent to Core
+        "automation.writeReports",   // automation harness writes files on the device
+        "mauiWebber.clearSiteData",  // web clears its own caches in lib/siteDataReset.ts without an RPC
+    };
+
+    private static readonly HashSet<string> WebOnly = new(StringComparer.Ordinal) {
+    };
+
+    [Fact]
+    public void Every_contract_method_is_dispatched_by_the_browser_backend() {
+        var web = BrowserRoutedMethods();
+        var missing = ContractMethods().Where(method => !web.Contains(method) && !NativeOnly.Contains(method)).ToArray();
+        Assert.True(missing.Length == 0, $"Browser backend does not handle: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public void Every_contract_method_is_dispatched_by_the_native_backend() {
+        var native = NativeRoutedMethods();
+        var missing = ContractMethods().Where(method => !native.Contains(method) && !WebOnly.Contains(method)).ToArray();
+        Assert.True(missing.Length == 0, $"Native backend does not handle: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public void Neither_backend_dispatches_methods_outside_the_contract() {
+        var contract = ContractMethods().ToHashSet(StringComparer.Ordinal);
+        var web = ReadDispatchedMethods(Path.Combine("PrayAdFree.Core", "Services", "WebCoreRpcDispatcher.cs"));
+        var native = ReadDispatchedMethods(Path.Combine("PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        var extraWeb = web.Where(method => !contract.Contains(method) && !WebOnly.Contains(method)).ToArray();
+        var extraNative = native.Where(method => !contract.Contains(method) && !NativeOnly.Contains(method)).ToArray();
+        Assert.True(extraWeb.Length == 0, $"Browser backend handles uncontracted methods: {string.Join(", ", extraWeb)}");
+        Assert.True(extraNative.Length == 0, $"Native backend handles uncontracted methods: {string.Join(", ", extraNative)}");
+    }
+
+    [Fact]
+    public void Today_refresh_returns_a_fresh_snapshot_on_native_like_the_browser() {
+        // Browser: today.refresh => TodaySnapshot() (fresh). Native previously returned the stale snapshot
+        // and published the fresh one later as an event, so the two platforms diverged after every refresh.
+        var native = ReadRepoFile(Path.Combine("PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        Assert.DoesNotContain("AcknowledgeTodayRefreshAsync", native, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Browser_backend_does_not_replace_the_location_time_zone_with_the_device_time_zone() {
+        // Prayer times must be computed in the location's zone on every platform. Native always uses
+        // settings.Location.TimeZoneId; the browser must not overwrite it with Intl's zone on each call.
+        var web = ReadRepoFile(Path.Combine("PrayAdFree.Core", "Services", "WebCoreRpcDispatcher.cs"));
+        Assert.DoesNotMatch(new Regex(@"if \(!string\.IsNullOrWhiteSpace\(platformTimeZone\)\)\s*_state\.TimeZoneId\s*=\s*platformTimeZone;"), web);
+    }
+
+    private static IEnumerable<string> ContractMethods() =>
+        WebContractExporter.RpcContracts
+            .Where(item => item.Kind != PrayAdFree.Core.Contracts.RpcOperationKind.Obsolete)
+            .Select(item => item.Name);
+
+    /// <summary>Browser routing = browser platform adapter (capabilities) + Core dispatcher.</summary>
+    private static HashSet<string> BrowserRoutedMethods() {
+        var methods = ReadDispatchedMethods(Path.Combine("PrayAdFree.Core", "Services", "WebCoreRpcDispatcher.cs"));
+        var adapter = ReadRepoFile(Path.Combine("Pray.web", "src", "native", "webPlatformAdapter.ts"));
+        foreach (Match match in TsMethodEquals().Matches(adapter)) methods.Add(match.Groups[1].Value);
+        return methods;
+    }
+
+    /// <summary>Native routing = MauiWebber transport page (host updater/diagnostics) + NativeAppBackend.</summary>
+    private static HashSet<string> NativeRoutedMethods() {
+        var methods = ReadDispatchedMethods(Path.Combine("PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        var page = ReadRepoFile(Path.Combine("MauiWebber", "MauiWebberPage.cs"));
+        foreach (Match match in CsRequestMethodEquals().Matches(page)) methods.Add(match.Groups[1].Value);
+        return methods;
+    }
+
+    private static HashSet<string> ReadDispatchedMethods(string relativePath) {
+        var source = ReadRepoFile(relativePath);
+        var methods = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match match in DispatchArm().Matches(source)) {
+            foreach (Match name in QuotedMethod().Matches(match.Groups["names"].Value)) methods.Add(name.Groups[1].Value);
+        }
+        return methods;
+    }
+
+    private static string ReadRepoFile(string relativePath) =>
+        File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath));
+
+    // A switch-expression arm: one or more quoted method names joined by "or", followed by =>.
+    [GeneratedRegex(@"^\s*(?<names>""[a-zA-Z]+\.[a-zA-Z.]+""(?:\s+or\s+""[a-zA-Z]+\.[a-zA-Z.]+"")*)\s*=>", RegexOptions.Multiline)]
+    private static partial Regex DispatchArm();
+
+    [GeneratedRegex(@"""([a-zA-Z]+\.[a-zA-Z.]+)""")]
+    private static partial Regex QuotedMethod();
+
+    [GeneratedRegex(@"method === ""([a-zA-Z]+\.[a-zA-Z.]+)""")]
+    private static partial Regex TsMethodEquals();
+
+    [GeneratedRegex(@"string\.Equals\(request\.Method, ""([a-zA-Z]+\.[a-zA-Z.]+)""")]
+    private static partial Regex CsRequestMethodEquals();
+
+    private static string FindRepoRoot() {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "PrayAdFree.slnx"))) directory = directory.Parent;
+        return directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
+}
+
+public sealed class BrowserTimeZoneParityTests {
+    private static System.Text.Json.JsonElement Json(object value) => System.Text.Json.JsonSerializer.SerializeToElement(value);
+
+    private static string StoredTimeZone(string stateJson) {
+        using var document = System.Text.Json.JsonDocument.Parse(stateJson);
+        var state = Property(document.RootElement, "state");
+        return Property(state, "timeZoneId").GetString() ?? "";
+    }
+
+    private static System.Text.Json.JsonElement Property(System.Text.Json.JsonElement element, string name) {
+        foreach (var property in element.EnumerateObject()) {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)) return property.Value;
+        }
+        throw new KeyNotFoundException(name);
+    }
+
+    private static string WithLocation(string source, string timeZoneId) =>
+        WebCoreExecutionEngine.Execute(null, "settings.update", Json(new {
+            section = "locations",
+            field = "value",
+            value = new { latitude = 21.4225, longitude = 39.8262, timeZoneId, locationSource = source, useGps = source == "gps" },
+            _platform = new { timeZoneId },
+        })).State;
+
+    [Fact]
+    public void Manual_location_keeps_its_own_zone_when_the_browser_is_elsewhere() {
+        var state = WithLocation("manual", "Asia/Riyadh");
+        var next = WebCoreExecutionEngine.Execute(state, "today.getSnapshot", Json(new { _platform = new { timeZoneId = "Europe/Amsterdam" } }));
+        Assert.Equal("Asia/Riyadh", StoredTimeZone(next.State));
+    }
+
+    [Fact]
+    public void Ip_location_keeps_the_provider_zone() {
+        var state = WithLocation("ip", "Asia/Riyadh");
+        var next = WebCoreExecutionEngine.Execute(state, "today.getSnapshot", Json(new { _platform = new { timeZoneId = "Europe/Amsterdam" } }));
+        Assert.Equal("Asia/Riyadh", StoredTimeZone(next.State));
+    }
+
+    [Fact]
+    public void Gps_location_follows_the_device_zone_like_native() {
+        var state = WithLocation("gps", "Asia/Riyadh");
+        var next = WebCoreExecutionEngine.Execute(state, "today.getSnapshot", Json(new { _platform = new { timeZoneId = "Europe/Amsterdam" } }));
+        Assert.Equal("Europe/Amsterdam", StoredTimeZone(next.State));
+    }
+}

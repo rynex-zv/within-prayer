@@ -5,6 +5,8 @@ export type OptimisticOperation = { key: string; domain: string; value: unknown;
 
 export type ClientState = {
   confirmed: Record<string, unknown>;
+  /** Stable payload identity of the query that produced each confirmed projection. */
+  confirmedPayload: Record<string, string>;
   revisions: { global: number; domains: Record<string, number>; eventSequence: number };
   optimistic: Record<string, OptimisticOperation>;
   requests: Record<string, RequestState>;
@@ -13,6 +15,7 @@ export type ClientState = {
 
 const initialState: ClientState = {
   confirmed: {},
+  confirmedPayload: {},
   revisions: { global: 0, domains: {}, eventSequence: 0 },
   optimistic: {},
   requests: {},
@@ -29,15 +32,18 @@ export function useClientStore<T>(selector: (value: ClientState) => T): T {
   return useSyncExternalStore(subscribeClientState, () => selector(state), () => selector(state));
 }
 
-export function installConfirmed(key: string, domain: string, value: unknown): number {
-  const revision = state.revisions.global + 1;
-  state = {
-    ...state,
-    confirmed: { ...state.confirmed, [key]: value },
-    revisions: { ...state.revisions, global: revision, domains: { ...state.revisions.domains, [domain]: revision } },
-  };
+/**
+ * Stores a confirmed projection. Revisions are owned by the backend (Core/native AppRevisionCoordinator)
+ * and only ever change through bootstrap or sequenced events; inventing client-side revisions made the
+ * client drop real server events and send meaningless `ifRevision` values.
+ */
+export function installConfirmed(key: string, _domain: string, value: unknown, payloadKey?: string): number {
+  const confirmedPayload = payloadKey === undefined
+    ? state.confirmedPayload
+    : { ...state.confirmedPayload, [key]: payloadKey };
+  state = { ...state, confirmed: { ...state.confirmed, [key]: value }, confirmedPayload };
   emit();
-  return revision;
+  return state.revisions.global;
 }
 
 export function installBootstrap(
@@ -45,8 +51,12 @@ export function installBootstrap(
   revisions: { global: number; domains: Record<string, number>; eventSequence: number },
 ): void {
   const confirmed = { ...state.confirmed };
-  for (const [name, value] of Object.entries(projections)) confirmed[`${name}.snapshot`] = value;
-  state = { ...state, confirmed, revisions: { global: revisions.global, domains: { ...revisions.domains }, eventSequence: revisions.eventSequence } };
+  const confirmedPayload = { ...state.confirmedPayload };
+  for (const [name, value] of Object.entries(projections)) {
+    confirmed[`${name}.snapshot`] = value;
+    confirmedPayload[`${name}.snapshot`] = "";
+  }
+  state = { ...state, confirmed, confirmedPayload, revisions: { global: revisions.global, domains: { ...revisions.domains }, eventSequence: revisions.eventSequence } };
   emit();
 }
 
