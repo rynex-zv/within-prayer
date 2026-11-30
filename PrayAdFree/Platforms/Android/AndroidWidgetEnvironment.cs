@@ -54,6 +54,7 @@ internal static class AndroidWidgetEnvironment {
         }
 
         try {
+            now = LocationClock.Now(settings, now.ToUniversalTime()); // prayer times are in the location's clock
             var today = DateOnly.FromDateTime(now);
             var prayerFactory = new WebPrayerMonthFactory();
             PrayerDay todayDay = prayerFactory.BuildDay(settings, today);

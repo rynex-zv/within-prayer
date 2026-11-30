@@ -50,7 +50,7 @@ public sealed class WindowsWidgetProjectionPublisher : IWindowsWidgetProjectionP
 
             var settings = _settings.Load();
             var language = string.Equals(settings.Language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
-            var now = DateTime.Now;
+            var now = LocationClock.Now(settings, DateTime.UtcNow); // prayer times are in the location's clock
             WidgetProjection projection;
             try {
                 var today = _prayerFactory.BuildDay(settings, DateOnly.FromDateTime(now));

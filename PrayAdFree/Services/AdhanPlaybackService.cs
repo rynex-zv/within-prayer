@@ -1105,9 +1105,11 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     }
 #endif
 
-    private async Task<SnoozeWindow?> TryBuildSnoozeWindowAsync(DateTime now) {
+    private async Task<SnoozeWindow?> TryBuildSnoozeWindowAsync(DateTime deviceNow) {
         try {
             var settings = _settingsService.Load();
+            // Prayer times are in the location's clock; compare them with the location's "now".
+            var now = LocationClock.Now(settings, deviceNow.ToUniversalTime());
             var today = DateOnly.FromDateTime(now);
             var month = await _prayerTimesService
                 .GetMonthAsync(settings, now.Year, now.Month, CancellationToken.None)
