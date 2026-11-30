@@ -12,6 +12,7 @@
     <EmbeddedResource Include="Resources\CalendarEvents\*.json" LogicalName="PrayAdFree.Core.Resources.CalendarEvents.%(Filename)%(Extension)" />
     <!-- NOAA World Magnetic Model coefficients. Replace the file to move to a new model release. -->
     <EmbeddedResource Include="Resources\Geomagnetic\WMM.COF" LogicalName="PrayAdFree.Core.Resources.Geomagnetic.WMM.COF" />
+    <PackageReference Include="GeoTimeZone" Version="7.0.0" />
   </ItemGroup>
 
 </Project>
