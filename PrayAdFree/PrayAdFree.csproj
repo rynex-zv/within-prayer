@@ -186,7 +186,8 @@
 	<!-- MauiAsset globs are evaluated before BuildPhoneFrontend runs. When a frontend build changes the SET of
 	     web files (new chunk names, automation builds), the stale list made the embedded manifest reference files
 	     that were never copied, and the app failed to start. Re-collect the embedded web output after it is built. -->
-	<Target Name="RefreshEmbeddedWebAssets" AfterTargets="BuildPhoneFrontend" Condition="'$(BuildFrontend)' == 'true' and '$(SkipFrontendBuild)' != 'true'">
+	<!-- Unconditional: inner (per-RID) builds skip the frontend build but must still see the files on disk. -->
+	<Target Name="RefreshEmbeddedWebAssets" AfterTargets="BuildPhoneFrontend" BeforeTargets="PrepareForBuild">
 		<ItemGroup>
 			<_FreshEmbeddedWebAsset Include="Resources\Raw\web\**" />
 			<MauiAsset Remove="Resources\Raw\web\**" />
