@@ -66,15 +66,11 @@ public sealed class TasbihWidgetStateStore {
             Widgets = states.Values.OrderBy(item => item.AppWidgetId).ToList()
         };
         var json = JsonSerializer.Serialize(payload, CoreJsonContext.Default.TasbihWidgetStorePayload);
-        var tempPath = _path + ".tmp";
+        var tempPath = $"{_path}.{Guid.NewGuid():N}.tmp";
 
         try {
             File.WriteAllText(tempPath, json);
-            if (File.Exists(_path)) {
-                File.Delete(_path);
-            }
-
-            File.Move(tempPath, _path);
+            File.Move(tempPath, _path, overwrite: true); // never leaves the store file absent
         } finally {
             if (File.Exists(tempPath)) {
                 try {

@@ -39,7 +39,7 @@ export async function mauiCall<T = unknown>(
     if (backend.kind === "maui") {
       try {
         const res = await withBridgeTimeout(backend.bridge.call(method, correlatedPayload), timeoutMs, method, "maui");
-        logBridge("success", { callId, requestId, commandId, method, source: "maui", elapsedMs: elapsed(started), responseBytes: byteSize(res) });
+        logBridge("success", { callId, requestId, commandId, method, source: "maui", elapsedMs: elapsed(started), hostMs: hostMsOf(res), responseBytes: byteSize(res) });
         if (res && typeof res === "object" && "ok" in res) {
           return res as BridgeResponse<T>;
         }
@@ -222,6 +222,10 @@ let bridgeCallCounter = 0;
 function nextCallId(): number {
   bridgeCallCounter += 1;
   return bridgeCallCounter;
+}
+
+function hostMsOf(res: unknown): number | undefined {
+  return res && typeof res === "object" && typeof (res as { hostMs?: unknown }).hostMs === "number" ? (res as { hostMs: number }).hostMs : undefined;
 }
 
 function now(): number {
