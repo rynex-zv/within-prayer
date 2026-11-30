@@ -130,7 +130,7 @@ public sealed class WidgetRpcService {
         projections ??= new WidgetProjectionFactory();
         try {
             var day = months.BuildDay(settings, DateOnly.FromDateTime(locationNow));
-            var tomorrow = months.BuildDay(settings, DateOnly.FromDateTime(locationNow.AddDays(1)));
+            var tomorrow = months.TryBuildDay(settings, DateOnly.FromDateTime(locationNow.AddDays(1)));
             var tasbih = TasbihService.WidgetInput(settings.Tasbih);
             return projections.Build(day, tomorrow, settings, locationNow, language, LocationService.SourceOf(settings.Location),
                 tasbih.PresetName, tasbih.ItemText, tasbih.Count, tasbih.Target);

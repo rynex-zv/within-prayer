@@ -72,7 +72,8 @@ public sealed class PrayerScheduleService {
         var now = LocalNow(settings);
         try {
             var day = _months.BuildDay(settings, DateOnly.FromDateTime(now));
-            var tomorrow = _months.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
+            // Tomorrow may be a polar day (last sunrise before polar night): today's times still show.
+            var tomorrow = _months.TryBuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
             var snapshot = _daily.Build(day, tomorrow, settings, now);
             var fasting = _fasting.Build(day, tomorrow, settings, now);
             var next = snapshot.NextPrayerTime;
