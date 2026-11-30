@@ -63,6 +63,18 @@ for (const [alpha, beta, gamma] of [[10, 5, -3], [200, 35, 20], [300, -20, 50], 
   close(fromQuaternion.heading, fromEuler.heading, 1e-6, `quaternion vs euler ${alpha}/${beta}/${gamma}`);
 }
 
+// --- Tilting is not turning (Android native sends this quaternion) ---------------------------------
+// Bug report: tilting the phone forward/back moved the compass as if it were rotated. Facing 60°, every pitch
+// from flat to upright (and a moderate roll) must keep the heading at 60°, across the top-edge → camera switch.
+for (let beta = 0; beta <= 120; beta += 5) {
+  for (const gamma of [-30, 0, 30]) {
+    if (beta >= 70 && gamma !== 0) continue; // upright + rolled: the camera axis legitimately swings with roll
+    const sample = headingFromQuaternion(quaternionFromEuler(300, beta, gamma));
+    assert.ok(sample, `heading exists at pitch ${beta} roll ${gamma}`);
+    close(sample.heading, 60, 1.5, `pitch ${beta}° roll ${gamma}° keeps heading (axis ${sample.axis})`);
+  }
+}
+
 // --- Screen rotation and true north ------------------------------------------------------------------
 close(toScreenHeading({ heading: 10, axis: "top" }, 90), 100, 1e-9, "landscape adds the screen angle");
 close(toScreenHeading({ heading: 10, axis: "back" }, 90), 10, 1e-9, "camera direction ignores UI rotation");

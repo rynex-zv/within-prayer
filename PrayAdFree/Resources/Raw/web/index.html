@@ -79,6 +79,16 @@
     }]);
   });
 
+  // Android: the host hands over a MessagePort after each page load; replies then arrive as messages instead of
+  // evaluated script. Confirming the port switches the host over; without it the host keeps the script path.
+  window.addEventListener('message', function(event) {
+    if (event.data !== 'mauiwebber:port' || !event.ports || !event.ports[0]) return;
+    var port = event.ports[0];
+    port.onmessage = receiveResponse;
+    window.__mauiWebberPort = port;
+    port.postMessage('mauiwebber:port-ready');
+  });
+
   function receiveResponse(message) {
     var data = message && message.data;
     if (typeof data === 'string') {
