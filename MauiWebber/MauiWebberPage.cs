@@ -36,6 +36,11 @@ public class MauiWebberPage : ContentPage {
     private DateTimeOffset _lastShakeAt;
 #if ANDROID
     private AndroidMauiWebberBridge? _androidBridge;
+    // Direct response channel (API 23+): replies are posted as messages instead of being parsed and run as script
+    // with evaluateJavascript on the UI thread. Used only after the page confirms the port; until then, and on older
+    // Android versions, responses keep using evaluateJavascript.
+    private Android.Webkit.WebMessagePort? _androidPort;
+    private volatile bool _androidPortReady;
 #endif
 #if WINDOWS
     private CoreWebView2? _windowsCoreWebView2;
@@ -390,6 +395,9 @@ public class MauiWebberPage : ContentPage {
             try {
                 _logger.Log("Bridge.Inject.Start", $"ms={_stopwatch.ElapsedMilliseconds}");
                 await InjectBridgeAsync().ConfigureAwait(false);
+#if ANDROID
+                await MainThread.InvokeOnMainThreadAsync(EstablishAndroidChannel).ConfigureAwait(false);
+#endif
                 await NavigateToInitialRouteAsync().ConfigureAwait(false);
                 _logger.Log("Bridge.Inject.End", $"ms={_stopwatch.ElapsedMilliseconds}");
                 var diagnostics = await MainThread.InvokeOnMainThreadAsync(() =>
@@ -504,6 +512,37 @@ public class MauiWebberPage : ContentPage {
     }
 
 #if ANDROID
+    private void EstablishAndroidChannel() {
+        try {
+            _androidPortReady = false;
+            _androidPort?.Close();
+            _androidPort = null;
+            if (!OperatingSystem.IsAndroidVersionAtLeast(23) || _webView.Handler?.PlatformView is not AndroidWebView webView) return;
+            var ports = webView.CreateWebMessageChannel();
+            _androidPort = ports[0];
+            _androidPort.SetWebMessageCallback(new AndroidPortCallback(this));
+            // The page is a file:// document (origin "null"), so the target origin is the "*" wildcard.
+            webView.PostWebMessage(new Android.Webkit.WebMessage("mauiwebber:port", [ports[1]]), Android.Net.Uri.Parse("*")!);
+            _logger.Log("AndroidBridge.Port.Offered", $"ms={_stopwatch.ElapsedMilliseconds}");
+        } catch (Exception ex) {
+            _androidPortReady = false;
+            _logger.LogException(ex, "MauiWebber.AndroidBridge.Port");
+        }
+    }
+
+    private sealed class AndroidPortCallback(MauiWebberPage page) : Android.Webkit.WebMessagePort.WebMessageCallback {
+        public override void OnMessage(Android.Webkit.WebMessagePort? port, Android.Webkit.WebMessage? message) {
+            var data = message?.Data;
+            if (string.Equals(data, "mauiwebber:port-ready", StringComparison.Ordinal)) {
+                page._androidPortReady = true;
+                page._logger.Log("AndroidBridge.Port.Ready", $"ms={page._stopwatch.ElapsedMilliseconds}");
+                return;
+            }
+            // Requests may also arrive on the port.
+            if (!string.IsNullOrWhiteSpace(data)) _ = page.HandleRpcJsonAsync(data);
+        }
+    }
+
     private sealed class AndroidMauiWebberBridge : Java.Lang.Object {
         private readonly MauiWebberPage _page;
 
@@ -1043,6 +1082,25 @@ public class MauiWebberPage : ContentPage {
                 }).ConfigureAwait(false);
             }
 #else
+#if ANDROID
+            if (_androidPortReady && _androidPort is { } port) {
+                var json = JsonSerializer.Serialize(new { __mauiWebberResponse = true, id, response }, JsonOptions);
+                var sent = await MainThread.InvokeOnMainThreadAsync(() => {
+                    try {
+                        port.PostMessage(new Android.Webkit.WebMessage(json));
+                        return true;
+                    } catch (Exception ex) {
+                        _androidPortReady = false; // fall back to script delivery for this and later replies
+                        _logger.LogException(ex, "MauiWebber.AndroidBridge.PortPost");
+                        return false;
+                    }
+                }).ConfigureAwait(false);
+                if (sent) {
+                    if (Tracing) _logger.Log("Resolve.End", $"id={id};via=port;elapsed={_stopwatch.ElapsedMilliseconds - started}");
+                    return;
+                }
+            }
+#endif
             var script = $"window.mauiWebber&&window.mauiWebber.__resolve({JsonSerializer.Serialize(id)}, {JsonSerializer.Serialize(response, JsonOptions)});";
             await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
 #endif

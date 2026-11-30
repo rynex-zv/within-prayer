@@ -24,7 +24,7 @@ export type LiveHeading = { heading: number | null; status: LiveHeadingStatus; r
 
 type Sample = DeviceHeading & { reference: HeadingReference; accuracy: number | null };
 type SensorEventDetail =
-  | { type: "qibla.heading"; heading: number; reference?: HeadingReference; frame?: "device"; accuracy?: number | null }
+  | { type: "qibla.heading"; heading: number; quaternion?: number[]; reference?: HeadingReference; frame?: "device"; accuracy?: number | null }
   | { type: "qibla.sensor"; status: "unsupported" };
 
 type IosOrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
@@ -118,8 +118,16 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
           setStatus("unsupported");
           return;
         }
-        if (detail.type === "qibla.heading" && Number.isFinite(detail.heading)) {
-          accept({ heading: detail.heading, axis: "top", reference: detail.reference ?? "magnetic", accuracy: detail.accuracy ?? null });
+        if (detail.type !== "qibla.heading") return;
+        const reference = detail.reference ?? "magnetic";
+        const accuracy = detail.accuracy ?? null;
+        // Android sends its rotation vector: same tilt-compensated math as the browser sensor (top edge when
+        // flat or tilted, rear camera when upright). Windows/iOS send an OS tilt-compensated top-edge heading.
+        if (detail.quaternion) {
+          const sample = headingFromQuaternion(detail.quaternion);
+          if (sample) accept({ ...sample, reference, accuracy });
+        } else if (Number.isFinite(detail.heading)) {
+          accept({ heading: detail.heading, axis: "top", reference, accuracy });
         }
       };
       window.addEventListener("mauiwebber:sensor", onSensor);

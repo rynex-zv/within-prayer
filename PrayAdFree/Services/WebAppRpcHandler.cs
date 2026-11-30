@@ -42,6 +42,10 @@ public sealed class NativeAppBackend {
     private static readonly TimeSpan PreloadedBootstrapMaxAge = TimeSpan.FromSeconds(30);
     private DateTime? _calendarMonth;
     private bool _qiblaCompassSubscribed;
+#if ANDROID
+    // Tilt-correct rotation-vector source; MAUI Compass is only the fallback (see AndroidOrientationSource).
+    private readonly Lazy<AndroidOrientationSource> _androidOrientation = new(() => new AndroidOrientationSource());
+#endif
 
     public NativeAppBackend(
         TodayWebRpcHandler today,
@@ -394,6 +398,12 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<object> StartQiblaSensorAsync() {
+#if ANDROID
+        if (_androidOrientation.Value.IsSupported) {
+            await MainThread.InvokeOnMainThreadAsync(_androidOrientation.Value.Start);
+            return BuildQiblaSnapshot();
+        }
+#endif
         if (!Compass.IsSupported) {
             // Same outcome as a browser without a compass: the UI shows the "unsupported" state.
             MauiWebberEventHub.PublishSensor(new { type = "qibla.sensor", status = "unsupported" });
@@ -415,6 +425,9 @@ public sealed class NativeAppBackend {
 
     private async Task<object> StopQiblaSensorAsync() {
         await MainThread.InvokeOnMainThreadAsync(() => {
+#if ANDROID
+            if (_androidOrientation.IsValueCreated) _androidOrientation.Value.Stop();
+#endif
             if (_qiblaCompassSubscribed) {
                 Compass.ReadingChanged -= OnQiblaCompassReadingChanged;
                 _qiblaCompassSubscribed = false;
