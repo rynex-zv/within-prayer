@@ -151,7 +151,7 @@ function OnboardingPage() {
     if (requestingPermission) return false;
     setRequestingPermission("location");
     const permission = await platformIntents.requestPermission("location");
-    const refreshed = permission.ok && await refreshAutomaticLocation();
+    const refreshed = permission.ok && await refreshAutomaticLocation({ force: true });
     if (refreshed) {
       setGrantedPermissions((current) => new Set(current).add("location"));
       await refresh(true);

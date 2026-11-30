@@ -1,8 +1,8 @@
 {
-  "version": "558",
-  "displayVersion": "0.0.1.558",
-  "cacheVersion": "0.0.1.558",
-  "minimumSupportedVersion": "0.0.1.558",
+  "version": "561",
+  "displayVersion": "0.0.1.561",
+  "cacheVersion": "0.0.1.561",
+  "minimumSupportedVersion": "0.0.1.561",
   "contractVersion": 7,
   "target": "phone",
   "entry": "index.html",
@@ -61,7 +61,7 @@
     },
     {
       "path": "assets/chunk-main.js",
-      "sha256": "48df08fb90e7d7f10610ab811c5309673af83514501637e07334a439a9e67f76"
+      "sha256": "4adce82c55874345cc11a1f6534b7236f4860d370b1a3e27f0a6673f63b168d5"
     },
     {
       "path": "assets/chunk-runner.js",

@@ -223,13 +223,24 @@ export function resumeAppState(): Promise<void> {
 }
 
 let locationRefreshPromise: Promise<boolean> | undefined;
+// Same rule as the native host (PrayerDataService.GpsRefreshInterval): an automatic refresh runs at most every
+// 15 minutes. Navigating between screens used to start one each time, which got the IP service rate-limited (429).
+// A failed attempt may retry after a minute; user actions (permission grant, "Use GPS") pass `force`.
+const AUTOMATIC_LOCATION_REFRESH_MS = 15 * 60 * 1000;
+const FAILED_LOCATION_RETRY_MS = 60 * 1000;
+let lastAutomaticRefresh = { at: 0, ok: false };
 
 /**
  * Background refresh (app start, resume, every 5 minutes). A place the user chose by hand is never replaced by
  * an automatic GPS/IP result on any platform; only an explicit "Use GPS"/"Refresh" action changes it.
  */
-export function refreshAutomaticLocation(): Promise<boolean> {
+export function refreshAutomaticLocation(options?: { force?: boolean }): Promise<boolean> {
   if (locationRefreshPromise) return locationRefreshPromise;
+  const sinceLast = Date.now() - lastAutomaticRefresh.at;
+  if (!options?.force && lastAutomaticRefresh.at > 0 &&
+      sinceLast < (lastAutomaticRefresh.ok ? AUTOMATIC_LOCATION_REFRESH_MS : FAILED_LOCATION_RETRY_MS)) {
+    return Promise.resolve(lastAutomaticRefresh.ok);
+  }
   locationRefreshPromise = (async () => {
     const current = await appClient.query<{ locationSource?: string; latitude?: number; longitude?: number }>({
       name: "settings.getSnapshot",
@@ -243,7 +254,10 @@ export function refreshAutomaticLocation(): Promise<boolean> {
       return true;
     }
     return refreshAppLocation("auto");
-  })().finally(() => { locationRefreshPromise = undefined; });
+  })().then((ok) => {
+    lastAutomaticRefresh = { at: Date.now(), ok };
+    return ok;
+  }).finally(() => { locationRefreshPromise = undefined; });
   return locationRefreshPromise;
 }
 
@@ -299,7 +313,7 @@ function installPermissionWatcher() {
     lastLocationPermission = permissions.location;
     updateState({ locationRuntime: { ...state.locationRuntime, permissions } });
     if (previous !== undefined && previous !== permissions.location) {
-      void refreshAutomaticLocation();
+      void refreshAutomaticLocation({ force: true });
     }
   });
 }
