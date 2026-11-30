@@ -60,14 +60,7 @@ public sealed class PrayerScheduleService {
 
     /// <summary>"Now" at the location. Falls back to the device clock only if the zone cannot be resolved.</summary>
     public DateTime LocalNow(AppSettings settings) {
-        var utc = DateTime.SpecifyKind(_utcNow(), DateTimeKind.Utc);
-        try {
-            return string.IsNullOrWhiteSpace(settings.Location.TimeZoneId)
-                ? utc.ToLocalTime()
-                : TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(settings.Location.TimeZoneId));
-        } catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException) {
-            return utc.ToLocalTime();
-        }
+        return LocationClock.Now(settings, _utcNow());
     }
 
     // ---------------------------------------------------------------- Today
