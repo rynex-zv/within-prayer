@@ -267,7 +267,8 @@ public sealed class NativeAppBackend {
                 shell = _shell.Shell(),
                 today,
                 alarm = alarm.Snapshot,
-                capabilities = new { platform = DeviceInfo.Platform.ToString().ToLowerInvariant(), native = true, events = true }
+                // `automation` tells test drivers that writes go to the isolated automation data, never the user's settings.
+                capabilities = new { platform = DeviceInfo.Platform.ToString().ToLowerInvariant(), native = true, events = true, automation = AutomationRuntime.IsEnabled }
             }
         };
     }

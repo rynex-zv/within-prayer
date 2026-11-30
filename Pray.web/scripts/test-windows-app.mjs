@@ -51,6 +51,12 @@ try {
   page.on("requestfailed", (request) => consoleErrors.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? "?"})`));
 
   await page.waitForFunction(() => document.getElementById("app")?.childElementCount > 0, null, { timeout: 60_000 });
+  // This test taps Tasbih and changes the theme: only ever against the isolated automation data.
+  await page.waitForFunction(() => typeof window.prayerCompanion?.call === "function", null, { timeout: 60_000 });
+  const bootstrap = await page.evaluate(() => window.prayerCompanion.call("app.bootstrap", {}));
+  if (bootstrap?.projections?.capabilities?.automation !== true) {
+    throw new Error("Not an automation build (build with -p:PrayAutomation=true). Refusing to run: it would change the user's real settings.");
+  }
   await page.evaluate(() => {
     window.__e2eTimings = [];
     window.addEventListener("pray:rpc-timing", (event) => {
