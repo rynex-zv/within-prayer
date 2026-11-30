@@ -21,11 +21,29 @@ public sealed class WebPrayerMonthFactory {
             LocationKey = $"{settings.Location.Latitude:F4},{settings.Location.Longitude:F4}",
             MethodKey = $"{EngineId}-{ResolveMethod(settings)}-{settings.Madhhab}-{settings.HighLatitudeRule}",
             FetchedOnUtc = DateTime.UtcNow,
+            // Polar days have no prayer times; they are left out so the remaining days are still scheduled.
             Days = Enumerable.Range(1, DateTime.DaysInMonth(year, month))
-                .Select(day => BuildDay(settings, new DateOnly(year, month, day)))
+                .Select(day => TryBuildDay(settings, new DateOnly(year, month, day)))
+                .OfType<PrayerDay>()
                 .ToArray()
         };
     }
+
+    /// <summary>The day, or null when the sun does not rise or set there on that date (see <see cref="PrayerTimesUnavailableException"/>).</summary>
+    public PrayerDay? TryBuildDay(AppSettings settings, DateOnly date) {
+        try {
+            return BuildDay(settings, date);
+        } catch (PrayerTimesUnavailableException) {
+            return null;
+        }
+    }
+
+    /// <summary>A day without prayer times (only its date and Hijri date), for calendars that show polar days.</summary>
+    public PrayerDay UnavailableDay(AppSettings settings, DateOnly date) => new() {
+        Date = date,
+        TimeZoneId = ResolveTimeZone(settings.Location.TimeZoneId).Id,
+        Hijri = BuildHijri(date).Value
+    };
 
     public PrayerDay BuildDay(AppSettings settings, DateOnly date) {
         if (!IsValidCoordinate(settings.Location.Latitude, settings.Location.Longitude)) {
@@ -38,6 +56,11 @@ public sealed class WebPrayerMonthFactory {
             coordinates,
             new DateComponents(date.Year, date.Month, date.Day),
             parameters);
+        // The engine returns DateTime.MinValue when the sun never reaches the required angle (polar day/night).
+        if (calculated.Fajr == default || calculated.Sunrise == default || calculated.Dhuhr == default ||
+            calculated.Asr == default || calculated.Maghrib == default || calculated.Isha == default) {
+            throw new PrayerTimesUnavailableException(date);
+        }
         var timeZone = ResolveTimeZone(settings.Location.TimeZoneId);
         // Convert every astronomical instant independently. A single noon
         // offset is wrong on daylight-saving transition days: Fajr can occur
@@ -139,7 +162,7 @@ public sealed class WebPrayerMonthFactory {
         var utcDate = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var decimalHours = new SolarTime(utcDate, coordinates).HourAngle(-angleBelowHorizon, afterTransit: true);
         if (!double.IsFinite(decimalHours)) {
-            throw new InvalidOperationException($"The {angleBelowHorizon:0.##} degree Maghrib angle is not computable for this date and location.");
+            throw new PrayerTimesUnavailableException(date);
         }
 
         return utcDate.AddHours(decimalHours).Round(TimeSpan.FromMinutes(1));

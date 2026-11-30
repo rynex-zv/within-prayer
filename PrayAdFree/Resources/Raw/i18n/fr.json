@@ -1,4 +1,5 @@
 {
+  "PrayerTimesPolarUnavailable": "Le soleil ne se lève pas ou ne se couche pas ici à cette date : les heures de prière ne peuvent pas être calculées. Choisissez une ville à une latitude plus basse pour suivre ses horaires.",
   "about": "About",
   "appStorage": "Stockage de l’application",
   "backendRestoreHint": "Après l’effacement, l’application demandera de nouvelles données au serveur.",
