@@ -16,7 +16,9 @@ public sealed class WebState {
     public double Longitude { get; set; }
     public string TimeZoneId { get; set; } = "";
     public string LocationSource { get; set; } = "";
-    public DateTime SelectedMonth { get; set; } = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    // Unset = the current month at the LOCATION (same as native). Defaulting to the device's month showed the
+    // wrong month in the hours where the location's date differs from the device's (e.g. after midnight in Makkah).
+    public DateTime SelectedMonth { get; set; }
     public double Heading { get; set; }
     public double ManualHeading { get; set; }
     public string HeadingMode { get; set; } = "auto";

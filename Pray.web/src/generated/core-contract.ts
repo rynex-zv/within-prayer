@@ -42,6 +42,7 @@ export const coreContract = {
     "tasbih.moveItem",
     "tasbih.removeItem",
     "alarm.getSnapshot",
+    "alerts.getUpcoming",
     "alarm.snooze",
     "alarm.stop",
     "alarm.test",
@@ -254,6 +255,11 @@ export const coreContract = {
       "name": "alarm.getSnapshot",
       "kind": "query",
       "domain": "alarm"
+    },
+    {
+      "name": "alerts.getUpcoming",
+      "kind": "query",
+      "domain": "alerts"
     },
     {
       "name": "alarm.snooze",

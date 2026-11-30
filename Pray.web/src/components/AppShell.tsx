@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs } from "./BottomTabs";
 import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, useAppStore } from "@/state/appStore";
@@ -70,6 +71,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void bootstrapAppState().catch((error) => console.error("Application bootstrap failed", error));
   }, []);
+
+  // Browser only: prayer-time notification + adhan while the app is open (native hosts schedule with the OS).
+  useEffect(() => {
+    if (shell.bootstrapStatus !== "ready") return;
+    return startBrowserPrayerAlerts();
+  }, [shell.bootstrapStatus]);
 
   useEffect(() => {
     if (shell.bootstrapStatus !== "ready" || !["/", "/calendar", "/settings/locations"].includes(pathname)) return;

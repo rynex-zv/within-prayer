@@ -97,6 +97,7 @@ public sealed class WebCoreRpcDispatcher {
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, CurrentLanguage),
 
             "alarm.getSnapshot" or "alarm.snooze" or "alarm.stop" => AlarmSnapshot(),
+            "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, CurrentLanguage, new WebPrayerMonthFactory()),
             "alarm.test" => NativeAction("testAlarm", ok: false),
             "notification.test" => NativeAction("testNotification", ok: false),
             "permissions.request" => NativeAction("requestPermission", ok: true),

@@ -628,6 +628,7 @@
   "permissionGranted": "ممنوح",
   "permissionDenied": "مرفوض من إعدادات المتصفح",
   "permissionNotGranted": "غير ممنوح",
+  "permissionUnavailable": "غير متاح في المتصفح",
   "locationAddressUnavailable": "وصلت الإحداثيات، لكن تعذّر تحديد الدولة والمدينة. أعد محاولة GPS أو اختر IP أو أدخل الموقع يدوياً.",
   "widgets": "الأدوات المصغّرة",
   "widgetsSubtitle": "الملفات والمعاينات والأدوات المثبتة",
