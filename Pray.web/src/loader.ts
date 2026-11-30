@@ -19,10 +19,10 @@ let registrationPromise: Promise<ServiceWorkerRegistration | undefined> | undefi
 const listeners = new Set<(value: WebUpdateSnapshot) => void>();
 
 async function loadApplication(): Promise<void> {
-  if (isRemoteWeb) {
-    await initializeRemoteWebUpdate();
-  }
-  await import("./main");
+  // The version check only stages an update for later; it never gates this load. Fetch it alongside the main
+  // bundle instead of before it (the update API is installed synchronously, before main can subscribe).
+  const update = isRemoteWeb ? initializeRemoteWebUpdate() : Promise.resolve();
+  await Promise.all([update, import("./main")]);
 }
 
 async function initializeRemoteWebUpdate(): Promise<void> {

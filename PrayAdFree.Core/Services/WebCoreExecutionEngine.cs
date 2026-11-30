@@ -10,17 +10,39 @@ namespace PrayAdFree.Core.Services;
 /// </param>
 /// <param name="MigrationLevel">How many browser domains have been moved into <paramref name="Settings"/> (see <see cref="WebStateMigration"/>).</param>
 public sealed record WebExecutionState(WebState State, AppRevision Revision, AppSettings? Settings = null, int MigrationLevel = 0);
-public sealed record WebExecutionResult(object? Data, IReadOnlyList<AppEvent> Events, string State);
+/// <param name="StateChanged">False when the replacement state is identical to the input, so the host can skip persisting it.</param>
+public sealed record WebExecutionResult(object? Data, IReadOnlyList<AppEvent> Events, string State, bool StateChanged = true);
 
 /// <summary>Deterministic browser Core boundary: persisted state plus an operation produces data, events, and replacement state.</summary>
 public static class WebCoreExecutionEngine {
+    // Resident Core: the dispatcher that produced the last state stays in memory. When the host passes that exact
+    // state back (the normal case: one page, one repository), it is reused instead of deserializing, migrating and
+    // rebuilding every service on each call. Any other input (another tab wrote the repository, a test branches
+    // from an older state, the previous call failed) falls back to a full restore, so results never depend on it.
+    private static readonly Lock ResidentGate = new();
+    private static string? _residentState;
+    private static WebCoreRpcDispatcher? _resident;
+
     public static WebExecutionResult Execute(string? stateJson, string method, JsonElement payload) {
+        lock (ResidentGate) {
+            var dispatcher = _resident is not null && stateJson is not null && string.Equals(stateJson, _residentState, StringComparison.Ordinal)
+                ? _resident
+                : Create(stateJson);
+            _resident = null; // a failed dispatch may leave partial changes; only a completed call is reusable
+            var data = dispatcher.Dispatch(method, payload);
+            var events = dispatcher.DrainEvents();
+            var replacement = JsonSerializer.Serialize(
+                new WebExecutionState(dispatcher.CaptureState(), dispatcher.CaptureRevision(), dispatcher.CaptureSettings(), WebStateMigration.CurrentLevel),
+                CoreJsonContext.Default.WebExecutionState);
+            _resident = dispatcher;
+            _residentState = replacement;
+            return new WebExecutionResult(data, events, replacement, !string.Equals(replacement, stateJson, StringComparison.Ordinal));
+        }
+    }
+
+    private static WebCoreRpcDispatcher Create(string? stateJson) {
         var persisted = Restore(stateJson);
-        var dispatcher = new WebCoreRpcDispatcher(persisted.State, persisted.Revision, persisted.Settings);
-        var data = dispatcher.Dispatch(method, payload);
-        var events = dispatcher.DrainEvents();
-        var replacement = new WebExecutionState(dispatcher.CaptureState(), dispatcher.CaptureRevision(), dispatcher.CaptureSettings(), WebStateMigration.CurrentLevel);
-        return new WebExecutionResult(data, events, JsonSerializer.Serialize(replacement, CoreJsonContext.Default.WebExecutionState));
+        return new WebCoreRpcDispatcher(persisted.State, persisted.Revision, persisted.Settings);
     }
 
     private static WebExecutionState Restore(string? stateJson) {

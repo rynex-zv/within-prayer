@@ -22,7 +22,8 @@ public static partial class WebRpcBridge {
         try {
             using var payloadDocument = JsonDocument.Parse(string.IsNullOrWhiteSpace(payloadJson) ? "{}" : payloadJson);
             var result = WebCoreExecutionEngine.Execute(stateJson, method, payloadDocument.RootElement);
-            return JsonSerializer.Serialize(new { ok = true, data = result.Data, events = result.Events, state = result.State }, JsonOptions);
+            // An unchanged state is not sent back: the host keeps its copy, and the response stays small.
+            return JsonSerializer.Serialize(new { ok = true, data = result.Data, events = result.Events, state = result.StateChanged ? result.State : null }, JsonOptions);
         } catch (Exception ex) {
             return JsonSerializer.Serialize(new { ok = false, error = WebRpcErrorFormatter.Clean(ex.Message) }, JsonOptions);
         }
