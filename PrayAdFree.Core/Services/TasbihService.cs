@@ -71,13 +71,25 @@ public sealed class TasbihService {
             !string.IsNullOrWhiteSpace(value) && labels.TryGetValue(value.Trim(), out var translated) ? translated : value;
 
         var preset = Selected(tasbih);
-        var progress = _calculator.BuildSnapshot(preset, tasbih.Count);
         var total = _calculator.GetTotalTarget(preset);
+        object View(int count) {
+            var progress = _calculator.BuildSnapshot(preset, count);
+            return new {
+                count,
+                currentPhrase = Text(string.IsNullOrWhiteSpace(progress.CurrentText) ? preset.Items[0].Text : progress.CurrentText),
+                progressText = $"{Math.Min(count, total)} / {total}",
+                isPresetSelectionEnabled = count == 0
+            };
+        }
+        var progress = _calculator.BuildSnapshot(preset, tasbih.Count);
         return new {
             count = tasbih.Count,
             currentPhrase = Text(string.IsNullOrWhiteSpace(progress.CurrentText) ? preset.Items[0].Text : progress.CurrentText),
             progressText = $"{Math.Min(tasbih.Count, total)} / {total}",
             isPresetSelectionEnabled = tasbih.Count == 0,
+            // The screen after one more tap, computed by the same rule. The UI shows it the moment the user taps
+            // (no bridge wait) and the increment command confirms it; the rule stays in Core on every platform.
+            next = View(_calculator.GetNextCount(preset, tasbih.Count)),
             selectedPresetId = preset.Id,
             presets = tasbih.Presets.Select(item => new {
                 id = item.Id,

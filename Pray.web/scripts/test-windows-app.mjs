@@ -112,6 +112,27 @@ try {
   await go(page, "/tasbih");
   const after = Number((await page.locator("body").innerText()).match(/\n(\d+)\n/)?.[1] ?? -1);
   record("tasbih counts every fast tap and persists", after === before + 5, `${before} -> ${after}`);
+  // Perceived latency: tap -> new count painted (the UI must not wait for the bridge).
+  const paintMs = await page.evaluate(async () => {
+    const results = [];
+    for (let i = 0; i < 10; i++) {
+      const counter = document.querySelector('[data-selector-name="tasbih:increment"]');
+      const before = counter.getAttribute("aria-label");
+      const changed = new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (counter.getAttribute("aria-label") !== before) { observer.disconnect(); resolve(performance.now()); }
+        });
+        observer.observe(counter, { attributes: true, attributeFilter: ["aria-label"] });
+      });
+      const started = performance.now();
+      counter.click();
+      results.push((await changed) - started);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return results.sort((x, y) => x - y);
+  });
+  record("tasbih tap paints without waiting for the bridge", paintMs[Math.floor(paintMs.length / 2)] < 16,
+    `p50=${paintMs[Math.floor(paintMs.length / 2)].toFixed(1)}ms max=${paintMs.at(-1).toFixed(1)}ms`);
   await page.locator('[data-selector-name="tasbih:reset"]').click().catch(() => undefined);
   await shot(page, "06-tasbih");
 
