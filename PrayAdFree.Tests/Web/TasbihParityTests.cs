@@ -134,4 +134,18 @@ public sealed class TasbihParityTests {
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, "PrayAdFree.slnx"))) directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
     }
+
+    [Fact]
+    public void Precomputed_next_view_matches_the_actual_increment_through_targets_and_wraps() {
+        var service = new TasbihService(new SettingsService(new InMemorySettingsStore()));
+        var empty = System.Text.Json.JsonSerializer.SerializeToElement(new { });
+        var snapshot = System.Text.Json.JsonSerializer.SerializeToElement(service.Execute("tasbih.getSnapshot", empty, "en"));
+        for (var tap = 0; tap < 120; tap++) {
+            var predicted = snapshot.GetProperty("next");
+            snapshot = System.Text.Json.JsonSerializer.SerializeToElement(service.Execute("tasbih.increment", empty, "en"));
+            foreach (var field in new[] { "count", "currentPhrase", "progressText", "isPresetSelectionEnabled" }) {
+                Assert.Equal(predicted.GetProperty(field).ToString(), snapshot.GetProperty(field).ToString());
+            }
+        }
+    }
 }
