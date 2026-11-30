@@ -67,8 +67,7 @@ public static class WindowsStartupSafety {
     private static string BuildLogRoot() {
         try {
             if (OperatingSystem.IsWindows()) {
-                var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                var dir = Path.Combine(desktop, "PrayAdFreeLogs");
+                var dir = AppLogLocation.WindowsRoot();
                 Directory.CreateDirectory(dir);
                 return dir;
             }

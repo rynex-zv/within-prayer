@@ -23,13 +23,35 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
     internal const string ActionPresetNext = "com.rynex.prayer.widget.TASBIH_PRESET_NEXT";
     private const string ExtraAppWidgetId = "appWidgetId";
     private static readonly TasbihProgressCalculator ProgressCalculator = new();
+    // Taps arrive as separate broadcasts; one at a time so two fast taps cannot both read the same count.
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    /// <summary>
+    /// Broadcast receivers run on the main thread. Work (settings/localization file reads, state writes) runs in the
+    /// background while <see cref="BroadcastReceiver.GoAsync"/> keeps the receiver alive, instead of blocking the
+    /// main thread on async code (ANR risk).
+    /// </summary>
+    private void RunInBackground(Func<Task> work) {
+        var pending = GoAsync();
+        _ = Task.Run(async () => {
+            await Gate.WaitAsync().ConfigureAwait(false);
+            try {
+                await work().ConfigureAwait(false);
+            } catch (Exception exception) {
+                global::Android.Util.Log.Error("PrayAdFree.TasbihWidget", exception.ToString());
+            } finally {
+                Gate.Release();
+                pending?.Finish();
+            }
+        });
+    }
 
     public override void OnUpdate(Context? context, AppWidgetManager? appWidgetManager, int[]? appWidgetIds) {
         if (context == null || appWidgetManager == null || appWidgetIds == null) {
             return;
         }
 
-        UpdateWidgets(context, appWidgetManager, appWidgetIds);
+        RunInBackground(() => UpdateWidgetsAsync(context, appWidgetManager, appWidgetIds));
     }
 
     public override void OnEnabled(Context? context) {
@@ -43,7 +65,7 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         }
 
         var ids = manager.GetAppWidgetIds(new ComponentName(context, Java.Lang.Class.FromType(typeof(TasbihWidgetProvider)))) ?? [];
-        UpdateWidgets(context, manager, ids);
+        RunInBackground(() => UpdateWidgetsAsync(context, manager, ids));
     }
 
     public override void OnAppWidgetOptionsChanged(Context? context, AppWidgetManager? appWidgetManager, int appWidgetId, global::Android.OS.Bundle? newOptions) {
@@ -52,7 +74,7 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
             return;
         }
 
-        UpdateWidgets(context, appWidgetManager, [appWidgetId]);
+        RunInBackground(() => UpdateWidgetsAsync(context, appWidgetManager, [appWidgetId]));
     }
 
     public override void OnDeleted(Context? context, int[]? appWidgetIds) {
@@ -83,12 +105,13 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
             return;
         }
 
-        HandleAction(context, appWidgetId, intent.Action);
+        var action = intent.Action!;
+        RunInBackground(() => HandleActionAsync(context, appWidgetId, action));
     }
 
-    internal static void UpdateWidgets(Context context, AppWidgetManager manager, int[] appWidgetIds) {
+    internal static async Task UpdateWidgetsAsync(Context context, AppWidgetManager manager, int[] appWidgetIds) {
         var settings = AndroidWidgetEnvironment.LoadSettings();
-        AndroidWidgetEnvironment.InitializeLocalizationAsync(settings).GetAwaiter().GetResult();
+        await AndroidWidgetEnvironment.InitializeLocalizationAsync(settings).ConfigureAwait(false);
         var store = AndroidWidgetEnvironment.CreateTasbihStateStore();
 
         foreach (var appWidgetId in appWidgetIds) {
@@ -96,11 +119,11 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
             var state = EnsureState(store, settings, appWidgetId);
             var preset = ResolvePreset(settings, state.PresetIndex);
             var snapshot = ProgressCalculator.BuildSnapshot(preset, state.Count);
-            var language = string.Equals(settings.Language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
+            var language = AppShellService.ResolveLanguage(settings.Language, System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
             var projection = new WidgetProjection {
                 GeneratedAtUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 Language = language,
-                IsRtl = language == "ar",
+                IsRtl = WebCatalog.IsRtl(language),
                 Status = snapshot.IsEmpty ? "error" : "ready",
                 Error = snapshot.IsEmpty ? LocalizationManager.Translate("Tasbih_Empty") : "",
                 TasbihPresetName = TasbihTextResolver.Translate(preset?.Name ?? ""),
@@ -112,14 +135,14 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         }
     }
 
-    private static void HandleAction(Context context, int appWidgetId, string action) {
+    private static async Task HandleActionAsync(Context context, int appWidgetId, string action) {
         var manager = AppWidgetManager.GetInstance(context);
         if (manager == null) {
             return;
         }
 
         var settings = AndroidWidgetEnvironment.LoadSettings();
-        AndroidWidgetEnvironment.InitializeLocalizationAsync(settings).GetAwaiter().GetResult();
+        await AndroidWidgetEnvironment.InitializeLocalizationAsync(settings).ConfigureAwait(false);
         var store = AndroidWidgetEnvironment.CreateTasbihStateStore();
         var state = EnsureState(store, settings, appWidgetId);
         var preset = ResolvePreset(settings, state.PresetIndex);
@@ -153,7 +176,7 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         };
 
         store.Save(state);
-        UpdateWidgets(context, manager, [appWidgetId]);
+        await UpdateWidgetsAsync(context, manager, [appWidgetId]).ConfigureAwait(false);
     }
 
     private static TasbihWidgetState EnsureState(TasbihWidgetStateStore store, AppSettings settings, int appWidgetId) {
