@@ -60,7 +60,7 @@ public static class WebCoreExecutionEngine {
 /// Each level moves one domain; a persisted envelope records the level it reached so nothing migrates twice.
 /// </summary>
 public static class WebStateMigration {
-    public const int CurrentLevel = 3;
+    public const int CurrentLevel = 4;
 
     public static AppSettings ToAppSettings(WebState state) => Apply(state, new AppSettings(), 0);
 
@@ -68,6 +68,7 @@ public static class WebStateMigration {
         if (fromLevel < 1) settings = settings with { Tasbih = MigrateTasbih(state) };
         if (fromLevel < 2) settings = MigrateAppShell(state, settings);
         if (fromLevel < 3) settings = MigrateLocationAndQibla(state, settings);
+        if (fromLevel < 4) settings = MigratePrayerAlerts(state, settings);
         return settings;
     }
 
@@ -82,6 +83,31 @@ public static class WebStateMigration {
         SelectedPresetIndex = Math.Max(0, state.TasbihPresets.FindIndex(preset => preset.Id == state.SelectedTasbihPresetId)),
         Count = Math.Max(0, state.TasbihCount)
     });
+
+    // Level 4: Adhan / notification / alarm-reminder sections, stored by the browser as raw UI JSON. They are
+    // replayed through the same validated patch the UI uses today; a section that no longer validates keeps the
+    // defaults instead of blocking the app.
+    private static AppSettings MigratePrayerAlerts(WebState state, AppSettings settings) {
+        settings = ReplaySection(settings, "adhan", state.AdhanSettingsJson);
+        settings = ReplaySection(settings, "notifications", state.NotificationSettingsJson);
+        settings = ReplaySection(settings, "alarmReminders", state.AlarmRemindersSettingsJson);
+        try {
+            settings = settings with { ClockFormat = PrayerAlertSettingsService.ParseClockFormat(state.ClockFormat, settings.ClockFormat) };
+        } catch (ArgumentException) {
+            // Unknown legacy clock format: keep the default.
+        }
+        return settings;
+    }
+
+    private static AppSettings ReplaySection(AppSettings settings, string section, string? json) {
+        if (string.IsNullOrWhiteSpace(json)) return settings;
+        try {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            return PrayerAlertSettingsService.Apply(section, settings, document.RootElement);
+        } catch (Exception exception) when (exception is System.Text.Json.JsonException or ArgumentException or InvalidOperationException) {
+            return settings;
+        }
+    }
 
     // Level 3: confirmed location and Qibla preferences.
     private static AppSettings MigrateLocationAndQibla(WebState state, AppSettings settings) => settings with {

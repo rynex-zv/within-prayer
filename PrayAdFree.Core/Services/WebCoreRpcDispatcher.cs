@@ -22,6 +22,7 @@ public sealed class WebCoreRpcDispatcher {
     private readonly TasbihService _tasbih;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
+    private readonly PrayerAlertSettingsService _alerts;
     private string? _deviceLanguage;
 
     public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
@@ -31,6 +32,7 @@ public sealed class WebCoreRpcDispatcher {
         _tasbih = new TasbihService(_settingsService);
         _shell = new AppShellService(_settingsService, () => _deviceLanguage);
         _location = new LocationService(_settingsService);
+        _alerts = new PrayerAlertSettingsService(_settingsService, PrayerAlertPlatform.Browser);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
         _state.WidgetProfiles = _widgets.Snapshot();
@@ -182,7 +184,7 @@ public sealed class WebCoreRpcDispatcher {
         try {
             return BuildTodaySnapshot();
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            var adhan = ReadStoredAdhanSettings();
+            var adhan = _settingsService.Load();
             var selectedMethod = adhan.Method;
             return new {
                 locationTitle = LocationTitle(),
@@ -411,74 +413,8 @@ public sealed class WebCoreRpcDispatcher {
         return section switch {
             "locations" => _location.Snapshot(CurrentLanguage),
             "theme" => _shell.ThemeSection(),
-            "adhan" when !string.IsNullOrWhiteSpace(_state.AdhanSettingsJson) => BuildStoredAdhanProjection(),
-            "adhan" => new {
-                calculationEngine = WebPrayerMonthFactory.EngineId,
-                calculationEngines = new[] { new { id = WebPrayerMonthFactory.EngineId, label = T("calculationEngine_SharedCoreAdhan") } },
-                calculationMethods = CalculationMethodPresetCatalog.SupportedMethods
-                    .Select(method => new { id = method.ToString(), label = T($"method_{method}") }).ToArray(),
-                madhhabs = Enum.GetValues<Madhhab>()
-                    .Select(value => new { id = value.ToString(), label = T($"madhhab_{value}") }).ToArray(),
-                highLatitudeRules = Enum.GetValues<HighLatitudeRule>()
-                    .Select(value => new { id = value.ToString(), label = T($"highLatitude_{value}") }).ToArray(),
-                clockFormats = new[] {
-                    new { id = "auto", label = T("auto") },
-                    new { id = "12h", label = T("clock12h") },
-                    new { id = "24h", label = T("clock24h") }
-                },
-                defaults = WebCatalog.AdhanDefaults,
-                sounds = WebCatalog.DefaultAdhanSounds.Select(item => new { id = item.Id, label = item.Label, selected = item.Selected, isCustom = item.IsCustom, canPreview = item.CanPreview }).ToArray(),
-                volume = WebCatalog.AdhanDefaults.Volume,
-                calculationMethod = WebCatalog.AdhanDefaults.CalculationMethod,
-                madhhab = WebCatalog.AdhanDefaults.Madhhab,
-                highLatitudeRule = WebCatalog.AdhanDefaults.HighLatitudeRule,
-                fajrAngle = WebCatalog.AdhanDefaults.FajrAngle,
-                ishaAngle = WebCatalog.AdhanDefaults.IshaAngle,
-                isCustomMethod = false,
-                offsets = new { fajr = 0, sunrise = 0, dhuhr = 0, asr = 0, maghrib = 0, isha = 0, imsak = 0 },
-                clockFormat = _state.ClockFormat,
-                fasting = new { iftarDelay = 0, imsakAdvance = 10 },
-                imsakReminders = Array.Empty<object>(),
-                iftarReminders = Array.Empty<object>(),
-                vibrationOverrideOptions = new[] {
-                    new { id = "default", label = T("useGlobal") },
-                    new { id = "enabled", label = T("PermissionStatus_Enabled") },
-                    new { id = "none", label = T("PermissionStatus_Disabled") }
-                },
-                perPrayerOverrides = Array.Empty<object>()
-            },
-            "notifications" when !string.IsNullOrWhiteSpace(_state.NotificationSettingsJson) => ParseStoredProjection(_state.NotificationSettingsJson),
-            "notifications" => new {
-                enableAdhan = WebCatalog.NotificationDefaults.EnableAdhan,
-                mobilePrimaryAdhanType = WebCatalog.NotificationDefaults.MobilePrimaryAdhanType,
-                hideOnCloseWindows = WebCatalog.NotificationDefaults.HideOnCloseWindows,
-                runBackgroundServiceWindows = WebCatalog.NotificationDefaults.RunBackgroundServiceWindows,
-                vibration = WebCatalog.NotificationDefaults.Vibration,
-                vibrationStrength = WebCatalog.NotificationDefaults.VibrationStrength,
-                vibrationPattern = WebCatalog.NotificationDefaults.VibrationPattern,
-                minutesBefore = WebCatalog.NotificationDefaults.MinutesBefore,
-                reminderScope = "All",
-                reminderPrayer = "Fajr",
-                reminderScopes = new[] {
-                    new { id = "All", label = T("reminder_All") },
-                    new { id = "SpecificPrayer", label = T("Reminder_Specific") }
-                },
-                reminderPrayers = new[] { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" }
-                    .Select(id => new { id, label = T($"prayer_{id}") }).ToArray(),
-                reminderAlertTypes = new[] { "Adhan", "Notification", "Silent", "Alarm" }
-                    .Select(id => new { id, label = T($"reminderType_{id}") }).ToArray(),
-                reminderUnits = new[] { new { id = "minute", label = T("minutes") }, new { id = "hour", label = T("hours") } },
-                reminderDirections = new[] { new { id = "before", label = T("before") }, new { id = "after", label = T("after") } },
-                reminders = Array.Empty<object>(),
-                pendingDeferredReminder = (object?)null
-            },
+            "adhan" or "notifications" or "alarmReminders" => _alerts.Snapshot(section, CurrentLanguage),
             "permissions" => PermissionsSnapshot(),
-            "alarmReminders" when !string.IsNullOrWhiteSpace(_state.AlarmRemindersSettingsJson) => ParseStoredProjection(_state.AlarmRemindersSettingsJson),
-            "alarmReminders" => new {
-                builtIn = WebCatalog.BuiltInAlarmReminders.Select(item => new { id = item.Id, text = item.Text, enabled = item.Enabled }).ToArray(),
-                userRemindersEnabled = true,
-                userReminders = Array.Empty<object>()
-            },
             "about" => AboutSnapshot(),
             null or "" => new { locations = SettingsSnapshot("locations"), theme = SettingsSnapshot("theme"), adhan = SettingsSnapshot("adhan") },
             _ => throw new ArgumentException($"Unknown settings section '{section}'.", nameof(section))
@@ -498,33 +434,11 @@ public sealed class WebCoreRpcDispatcher {
             return _location.Update(value, CurrentLanguage);
         }
 
-        if (section == "adhan" && field == "value" && value.ValueKind == JsonValueKind.Object) {
-            var candidate = value.GetRawText();
-            var previous = _state.AdhanSettingsJson;
-            _state.AdhanSettingsJson = candidate;
-            try {
-                _ = ReadStoredAdhanSettings();
-            } finally {
-                _state.AdhanSettingsJson = previous;
-            }
-            _state.ClockFormat = GetString(value, "clockFormat", _state.ClockFormat) ?? _state.ClockFormat;
-            _state.AdhanSettingsJson = candidate;
-        } else if (section == "notifications" && field == "value" && value.ValueKind == JsonValueKind.Object) {
-            _state.NotificationSettingsJson = value.GetRawText();
-        } else if (section == "alarmReminders" && field == "value" && value.ValueKind == JsonValueKind.Object) {
-            _state.AlarmRemindersSettingsJson = value.GetRawText();
-        } else {
-            throw new ArgumentException($"Unsupported settings patch '{section}.{field}' or invalid value shape.");
+        if (PrayerAlertSettingsService.Handles(section ?? "")) {
+            return _alerts.Update(section!, field ?? "value", value, CurrentLanguage);
         }
 
-        return new {
-            ok = true,
-            section,
-            field,
-            value = CloneJsonValue(value),
-            calculated = section == "locations" ? SettingsSnapshot("locations") : null,
-            projection = SettingsSnapshot(section)
-        };
+        throw new ArgumentException($"Unsupported settings patch '{section}.{field}' or invalid value shape.");
     }
 
     private object NativeAction(string action, bool ok) {
@@ -584,76 +498,8 @@ public sealed class WebCoreRpcDispatcher {
         .Select(item => new { id = item.Id, isGranted = false, title = item.Title, role = item.Role, description = item.Description, fallback = item.Fallback, status = item.Status, action = item.Action })
         .ToArray();
 
-    private AppSettings BuildSettings() {
-        var adhan = ReadStoredAdhanSettings();
-        // Start from the shared settings; fields still owned by WebState are overlaid until their domain moves.
-        return _settingsService.Load() with {
-            Method = adhan.Method,
-            Madhhab = adhan.Madhhab,
-            HighLatitudeRule = adhan.HighLatitudeRule,
-            SunAngles = adhan.SunAngles,
-            Offsets = adhan.Offsets,
-            FastingOffsets = adhan.FastingOffsets,
-            ClockFormat = _state.ClockFormat == "24h" ? ClockFormat.TwentyFourHour : _state.ClockFormat == "12h" ? ClockFormat.TwelveHour : ClockFormat.Auto,
-            Language = CurrentLanguage
-        };
-    }
-
-    private (CalculationMethod Method, Madhhab Madhhab, HighLatitudeRule HighLatitudeRule, SunAngleSettings SunAngles, PrayerOffsets Offsets, FastingOffsets FastingOffsets) ReadStoredAdhanSettings() {
-        var defaults = (
-            Method: CalculationMethod.Auto,
-            Madhhab: Madhhab.Shafi,
-            HighLatitudeRule: HighLatitudeRule.MiddleOfTheNight,
-            SunAngles: new SunAngleSettings(),
-            Offsets: PrayerOffsets.Default,
-            FastingOffsets: new FastingOffsets { ImsakAdvanceMinutes = 10 });
-        if (string.IsNullOrWhiteSpace(_state.AdhanSettingsJson)) return defaults;
-
-        try {
-            using var document = JsonDocument.Parse(_state.AdhanSettingsJson);
-            var root = document.RootElement;
-            var method = ParseEnumValue(GetString(root, "calculationMethod", null), defaults.Method);
-            var madhhab = ParseEnumValue(GetString(root, "madhhab", null), defaults.Madhhab);
-            var highLatitude = ParseEnumValue(GetString(root, "highLatitudeRule", null), defaults.HighLatitudeRule);
-            var offsets = root.TryGetProperty("offsets", out var offsetValue) && offsetValue.ValueKind == JsonValueKind.Object
-                ? new PrayerOffsets {
-                    Fajr = (int)GetDouble(offsetValue, "fajr", 0),
-                    Sunrise = (int)GetDouble(offsetValue, "sunrise", 0),
-                    Dhuhr = (int)GetDouble(offsetValue, "dhuhr", 0),
-                    Asr = (int)GetDouble(offsetValue, "asr", 0),
-                    Maghrib = (int)GetDouble(offsetValue, "maghrib", 0),
-                    Isha = (int)GetDouble(offsetValue, "isha", 0),
-                    Imsak = (int)GetDouble(offsetValue, "imsak", 0)
-                }
-                : defaults.Offsets;
-            var fasting = root.TryGetProperty("fasting", out var fastingValue) && fastingValue.ValueKind == JsonValueKind.Object
-                ? new FastingOffsets {
-                    IftarDelayMinutes = (int)GetDouble(fastingValue, "iftarDelay", 0),
-                    ImsakAdvanceMinutes = (int)GetDouble(fastingValue, "imsakAdvance", 10)
-                }
-                : defaults.FastingOffsets;
-            return (
-                method,
-                madhhab,
-                highLatitude,
-                new SunAngleSettings {
-                    Fajr = GetDouble(root, "fajrAngle", 18),
-                    Isha = GetDouble(root, "ishaAngle", 17)
-                },
-                offsets,
-                fasting);
-        } catch (JsonException exception) {
-            throw new InvalidDataException(
-                "Saved Adhan settings are corrupt. Prayer times were not recalculated with defaults.", exception);
-        }
-    }
-
-    private static TEnum ParseEnumValue<TEnum>(string? value, TEnum fallback) where TEnum : struct, Enum {
-        if (string.IsNullOrWhiteSpace(value)) return fallback;
-        return Enum.TryParse<TEnum>(value, true, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed
-            : throw new InvalidDataException($"Saved Adhan setting '{value}' is not a valid {typeof(TEnum).Name}.");
-    }
+    /// <summary>Prayer calculation input: the shared settings with the effective UI language.</summary>
+    private AppSettings BuildSettings() => _settingsService.Load() with { Language = CurrentLanguage };
 
     private string Format(DateTime value, AppSettings settings) {
         return settings.ClockFormat switch {
@@ -870,60 +716,5 @@ public sealed class WebCoreRpcDispatcher {
 
     private static object? CloneJsonValue(JsonElement value) =>
         value.ValueKind == JsonValueKind.Undefined ? null : value.Clone();
-
-    private static JsonElement ParseStoredProjection(string json) {
-        using var document = JsonDocument.Parse(json);
-        return document.RootElement.Clone();
-    }
-
-    private JsonElement BuildStoredAdhanProjection() {
-        var projection = JsonNode.Parse(_state.AdhanSettingsJson) as JsonObject ?? new JsonObject();
-        projection["calculationEngine"] = WebPrayerMonthFactory.EngineId;
-        projection["calculationEngines"] = new JsonArray(new JsonObject {
-            ["id"] = WebPrayerMonthFactory.EngineId,
-            ["label"] = T("calculationEngine_SharedCoreAdhan")
-        });
-        projection["calculationMethods"] = new JsonArray(CalculationMethodPresetCatalog.SupportedMethods
-            .Select(method => (JsonNode)new JsonObject {
-                ["id"] = method.ToString(),
-                ["label"] = T($"method_{method}")
-            }).ToArray());
-        projection["madhhabs"] = new JsonArray(Enum.GetValues<Madhhab>()
-            .Select(value => (JsonNode)new JsonObject {
-                ["id"] = value.ToString(),
-                ["label"] = T($"madhhab_{value}")
-            }).ToArray());
-        projection["highLatitudeRules"] = new JsonArray(Enum.GetValues<HighLatitudeRule>()
-            .Select(value => (JsonNode)new JsonObject {
-                ["id"] = value.ToString(),
-                ["label"] = T($"highLatitude_{value}")
-            }).ToArray());
-        projection["clockFormats"] = new JsonArray(
-            new JsonObject { ["id"] = "auto", ["label"] = T("auto") },
-            new JsonObject { ["id"] = "12h", ["label"] = T("clock12h") },
-            new JsonObject { ["id"] = "24h", ["label"] = T("clock24h") });
-        projection["vibrationOverrideOptions"] = new JsonArray(
-            new JsonObject { ["id"] = "default", ["label"] = T("useGlobal") },
-            new JsonObject { ["id"] = "enabled", ["label"] = T("PermissionStatus_Enabled") },
-            new JsonObject { ["id"] = "none", ["label"] = T("PermissionStatus_Disabled") });
-        if (projection["sounds"] is not JsonArray sounds || sounds.Count == 0) {
-            projection["sounds"] = new JsonArray(new JsonObject {
-                ["id"] = "adhan_default",
-                ["label"] = "Default",
-                ["selected"] = true,
-                ["isCustom"] = false,
-                ["canPreview"] = true
-            });
-        } else {
-            var hasSelected = false;
-            foreach (var item in sounds.OfType<JsonObject>()) {
-                var isCustom = item["isCustom"]?.GetValue<bool>() ?? false;
-                if (!isCustom) item["canPreview"] = true;
-                hasSelected |= item["selected"]?.GetValue<bool>() ?? false;
-            }
-            if (!hasSelected && sounds[0] is JsonObject first) first["selected"] = true;
-        }
-        return ParseStoredProjection(projection.ToJsonString());
-    }
 
 }

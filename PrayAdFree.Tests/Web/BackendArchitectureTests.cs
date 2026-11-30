@@ -128,8 +128,12 @@ public sealed class BackendArchitectureTests {
         Assert.DoesNotContain("ResolveAfterNavigationFailureAsync", host, StringComparison.Ordinal);
         Assert.Contains("WebView.ReleaseBlocker", host, StringComparison.Ordinal);
         Assert.Contains("EnsureCoreWebView2Async", host, StringComparison.Ordinal);
-        Assert.Contains("--force-renderer-accessibility", host, StringComparison.Ordinal);
-        Assert.DoesNotContain("--force-renderer-accessibility=complete", host, StringComparison.Ordinal);
+        // Browser arguments live in one helper (accessibility always; Debug-only opt-in CDP port for E2E tests).
+        var webView2 = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberWebView2.cs"));
+        Assert.Contains("MauiWebberWebView2.BrowserArguments()", host, StringComparison.Ordinal);
+        Assert.Contains("--force-renderer-accessibility", webView2, StringComparison.Ordinal);
+        Assert.DoesNotContain("--force-renderer-accessibility=complete", webView2, StringComparison.Ordinal);
+        Assert.Contains("#if DEBUG", webView2, StringComparison.Ordinal);
         Assert.DoesNotContain("CreateCoreWebView2ControllerAsync", host, StringComparison.Ordinal);
         Assert.DoesNotContain("CoreWebView2ControllerWindowReference.CreateFromWindowHandle", host, StringComparison.Ordinal);
         Assert.DoesNotContain("windowsWebView.Opacity = 0", host, StringComparison.Ordinal);
@@ -272,7 +276,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("PromptForCustomAdhanSoundNameAsync", backend, StringComparison.Ordinal);
         Assert.Contains("CustomAdhanNamePrompt", backend, StringComparison.Ordinal);
         Assert.Contains("Name = customName.Trim()", backend, StringComparison.Ordinal);
-        Assert.Contains("new PlatformOperationCompletion(BuildAdhanSettings(updated), \"settings.adhan\")", backend, StringComparison.Ordinal);
+        // The confirmed projection now comes from the shared Core service.
+        Assert.Contains("new PlatformOperationCompletion(_alerts.Snapshot(\"adhan\", _shell.Language()), \"settings.adhan\")", backend, StringComparison.Ordinal);
         Assert.Contains("Array.isArray(payload?.sounds)", route, StringComparison.Ordinal);
     }
 

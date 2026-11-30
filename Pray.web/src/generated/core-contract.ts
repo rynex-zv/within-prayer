@@ -157,12 +157,12 @@ export const coreContract = {
     },
     {
       "name": "qibla.startSensor",
-      "kind": "command",
+      "kind": "query",
       "domain": "qibla"
     },
     {
       "name": "qibla.stopSensor",
-      "kind": "command",
+      "kind": "query",
       "domain": "qibla"
     },
     {

@@ -62,6 +62,7 @@ function TasbihRing({
   const startY = useRef(0);
   const dragDistanceRef = useRef(0);
   const busyRef = useRef(false);
+  const pendingTaps = useRef(0);
   const ignoreNextClick = useRef(false);
 
   const size = 280;
@@ -71,11 +72,16 @@ function TasbihRing({
   const dragStep = 32;
   const swipeThreshold = 22;
 
+  // Every tap counts: taps that arrive while one is in flight are queued and sent in order (previously dropped).
   const incrementOnce = async () => {
+    pendingTaps.current += 1;
     if (busyRef.current) return;
     busyRef.current = true;
     try {
-      await onIncrement();
+      while (pendingTaps.current > 0) {
+        pendingTaps.current -= 1;
+        await onIncrement();
+      }
     } finally {
       busyRef.current = false;
     }
