@@ -55,7 +55,7 @@ try {
     window.__e2eTimings = [];
     window.addEventListener("pray:rpc-timing", (event) => {
       const detail = event.detail ?? {};
-      if (detail.event === "success" && typeof detail.elapsedMs === "number") window.__e2eTimings.push({ method: detail.method, ms: detail.elapsedMs });
+      if (detail.event === "success" && typeof detail.elapsedMs === "number") window.__e2eTimings.push({ method: detail.method, ms: detail.elapsedMs, hostMs: detail.hostMs });
       if (detail.event === "failure" || detail.event === "error") window.__e2eErrors = [...(window.__e2eErrors ?? []), `${detail.method} ${detail.errorCode ?? detail.error ?? ""}`];
     });
   });
@@ -144,6 +144,11 @@ try {
   const sorted = rpcTimings.map((item) => item.ms).sort((a, b) => a - b);
   const pct = (p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : NaN);
   record("bridge calls observed", sorted.length > 0, `n=${sorted.length} p50=${pct(50)}ms p90=${pct(90)}ms max=${sorted.at(-1)}ms`);
+  // Split each round trip into host handler time and everything else (serialization, transport, thread hops).
+  const split = rpcTimings.filter((item) => typeof item.hostMs === "number");
+  const quantile = (values, q) => values.length ? Math.round(values.sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))]) : "n/a";
+  console.log(`  host handler p50=${quantile(split.map((i) => i.hostMs), 0.5)}ms p90=${quantile(split.map((i) => i.hostMs), 0.9)}ms; transport p50=${quantile(split.map((i) => i.ms - i.hostMs), 0.5)}ms p90=${quantile(split.map((i) => i.ms - i.hostMs), 0.9)}ms`);
+  for (const item of rpcTimings) console.log(`    ${item.method} total=${Math.round(item.ms)} host=${item.hostMs ?? "?"}`);
   record("no console or bridge errors", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" || "));
 } catch (error) {
   record("run completed", false, error instanceof Error ? error.message : String(error));

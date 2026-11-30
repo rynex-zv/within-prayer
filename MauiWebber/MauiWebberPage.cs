@@ -628,7 +628,7 @@ public class MauiWebberPage : ContentPage {
         if (isFirstTodaySnapshot) {
             _logger.Log("Today.GetSnapshot.First.End", $"ms={_stopwatch.ElapsedMilliseconds};elapsed={rpcElapsed}");
         }
-        await ResolveAsync(request.Id, new MauiWebberRpcResponse { Ok = true, Data = data }).ConfigureAwait(false);
+        await ResolveAsync(request.Id, new MauiWebberRpcResponse { Ok = true, Data = data, HostMs = rpcElapsed }).ConfigureAwait(false);
     }
 
     private static bool IsInteractiveOperation(string method) =>
