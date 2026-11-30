@@ -110,6 +110,26 @@ public sealed class AppShellService {
         };
     }
 
+    /// <summary>Onboarding for every platform; only the permission list is supplied by the host.</summary>
+    public object Onboarding(object permissions, object location) {
+        var settings = _settings.Load();
+        var language = ResolveLanguage(settings.Language);
+        string T(string key) => WebCatalog.Translate(language, key);
+        return new {
+            language,
+            isRtl = WebCatalog.IsRtl(language),
+            languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name }).ToArray(),
+            steps = new[] { T("language"), T("PermissionsTitle"), T("Location") },
+            step = "location",
+            title = T("OnboardingLocationTitle"),
+            subtitle = T("OnboardingManualLocationHint"),
+            labels = WebCatalog.Labels(language),
+            permissions,
+            location,
+            completed = settings.OnboardingCompleted
+        };
+    }
+
     public object SetLanguage(string? language) {
         var code = WebCatalog.NormalizeLanguage(language);
         Save(settings => settings with { Language = code, LanguageSelected = true });

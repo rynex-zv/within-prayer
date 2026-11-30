@@ -7,11 +7,8 @@ using PrayAdFree.Core.Contracts;
 namespace PrayAdFree.Core.Services;
 
 public sealed class WebCoreRpcDispatcher {
-    private readonly WebPrayerMonthFactory _prayerMonthFactory = new();
     private readonly AppRevisionCoordinator _revisions;
     private readonly WidgetProfileService _widgets;
-    private readonly WidgetProjectionFactory _widgetProjectionFactory = new();
-    private readonly WidgetLayoutResolver _widgetLayoutResolver = new();
     private WebState _state = WebState.Default();
     // Shared model (same as native). Domains that moved off WebState read and write it through these.
     private readonly InMemorySettingsRepository _settingsService;
@@ -20,6 +17,7 @@ public sealed class WebCoreRpcDispatcher {
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
     private readonly PrayerScheduleService _schedule;
+    private readonly WidgetRpcService _widgetRpc;
     private string? _deviceLanguage;
 
     public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
@@ -36,6 +34,7 @@ public sealed class WebCoreRpcDispatcher {
             month => _state.SelectedMonth = month);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
+        _widgetRpc = new WidgetRpcService(_widgets, _settingsService, () => CurrentLanguage, _schedule, _ => PersistWidgetProfiles());
         _state.WidgetProfiles = _widgets.Snapshot();
     }
 
@@ -115,15 +114,10 @@ public sealed class WebCoreRpcDispatcher {
             "settings.getSnapshot" => SettingsSnapshot(GetString(payload, "section", "")),
             "settings.update" => SetSettingsField(payload),
 
-            "widgets.getCatalog" => WidgetProfileService.Catalog,
-            "widgets.getProfiles" => _widgets.Snapshot(),
-            "widgets.createProfile" => CreateWidgetProfile(payload),
-            "widgets.updateProfile" => UpdateWidgetProfile(payload),
-            "widgets.duplicateProfile" => DuplicateWidgetProfile(payload),
-            "widgets.deleteProfile" => DeleteWidgetProfile(payload),
-            "widgets.getPreview" => WidgetPreview(payload),
-            "widgets.getInstalledInstances" => _widgets.Snapshot().Assignments,
-            "widgets.assignProfile" => AssignWidgetProfile(payload),
+            // Same Core widget service as the native host.
+            "widgets.getCatalog" or "widgets.getProfiles" or "widgets.createProfile" or "widgets.updateProfile" or
+            "widgets.duplicateProfile" or "widgets.deleteProfile" or "widgets.getPreview" or "widgets.getInstalledInstances" or
+            "widgets.assignProfile" => _widgetRpc.Execute(method, payload),
             "widgets.companion.getState" => new { supported = false, isOpen = false, settings = _widgets.Snapshot().Companion, error = "Windows Companion is unavailable in the browser." },
             "widgets.companion.updateSettings" => UpdateWidgetCompanionSettings(payload),
             "widgets.companion.open" or "widgets.companion.close" or "widgets.companion.beginDrag" => throw new PlatformNotSupportedException("Windows Companion is unavailable in the browser."),
@@ -295,14 +289,7 @@ public sealed class WebCoreRpcDispatcher {
         return RemoteUrlSnapshot();
     }
 
-    private object OnboardingSnapshot() => new {
-        language = CurrentLanguage,
-        isRtl = WebCatalog.IsRtl(CurrentLanguage),
-        permissions = PermissionItems(),
-        labels = Labels(),
-        location = SettingsSnapshot("locations"),
-        completed = _settingsService.Load().OnboardingCompleted
-    };
+    private object OnboardingSnapshot() => _shell.Onboarding(PermissionItems(), _location.Snapshot(CurrentLanguage));
 
     private object PermissionsSnapshot() => new {
         alarmMode = new { title = T("webExactAlarms"), status = T("webExactAlarmsUnavailable"), description = T("webExactAlarmsDescription") },
@@ -324,119 +311,12 @@ public sealed class WebCoreRpcDispatcher {
         return labels[(int)Math.Round(NormalizeDegrees(bearing) / 45d) % labels.Length];
     }
 
-    private object CreateWidgetProfile(JsonElement payload) {
-        var templateName = RequiredPayloadString(payload, "template");
-        if (!Enum.TryParse<WidgetTemplateKind>(templateName, true, out var template)) {
-            throw new ArgumentException($"Unknown widget template '{templateName}'.", "template");
-        }
-        var profile = _widgets.Create(template, GetString(payload, "name", null));
-        PersistWidgetProfiles();
-        var preview = TryReadWidgetPreviewRequest(payload, profile);
-        return new { profile, document = _widgets.Snapshot(), preview };
-    }
-
-    private object UpdateWidgetProfile(JsonElement payload) {
-        var id = RequiredPayloadString(payload, "id");
-        var patchElement = RequiredPayloadObject(payload, "patch");
-        var patch = JsonSerializer.Deserialize(patchElement, CoreJsonContext.Default.WidgetProfilePatch)
-            ?? throw new ArgumentException("Widget profile patch is required.", "patch");
-        var profile = _widgets.Update(id, patch);
-        PersistWidgetProfiles();
-        var preview = TryReadWidgetPreviewRequest(payload, profile);
-        return new { profile, document = _widgets.Snapshot(), preview };
-    }
-
-    private object DuplicateWidgetProfile(JsonElement payload) {
-        var profile = _widgets.Duplicate(RequiredPayloadString(payload, "id"), GetString(payload, "name", null));
-        PersistWidgetProfiles();
-        return new { profile, document = _widgets.Snapshot() };
-    }
-
-    private object DeleteWidgetProfile(JsonElement payload) {
-        var document = _widgets.Delete(RequiredPayloadString(payload, "id"));
-        PersistWidgetProfiles();
-        return new { document };
-    }
-
-    private object AssignWidgetProfile(JsonElement payload) {
-        var assignmentElement = RequiredPayloadObject(payload, "assignment");
-        var assignment = JsonSerializer.Deserialize(assignmentElement, CoreJsonContext.Default.WidgetInstanceAssignment)
-            ?? throw new ArgumentException("Widget assignment is required.", "assignment");
-        var confirmed = _widgets.Assign(assignment);
-        PersistWidgetProfiles();
-        return new { assignment = confirmed, document = _widgets.Snapshot() };
-    }
-
     private object UpdateWidgetCompanionSettings(JsonElement payload) {
-        if (!payload.TryGetProperty("patch", out var patchElement)) throw new ArgumentException("Widget companion settings patch is required.");
-        var patch = JsonSerializer.Deserialize(patchElement, CoreJsonContext.Default.WidgetCompanionSettingsPatch)
-            ?? throw new ArgumentException("Widget companion settings patch is invalid.");
-        var settings = _widgets.UpdateCompanion(patch);
-        PersistWidgetProfiles();
+        var settings = _widgetRpc.UpdateCompanion(payload);
         return new { settings, document = _widgets.Snapshot(), state = new { supported = false, isOpen = false, settings, error = "Windows Companion is unavailable in the browser." } };
     }
 
-    private object WidgetPreview(JsonElement payload) {
-        var profile = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("profile", out var profileElement) && profileElement.ValueKind == JsonValueKind.Object
-            ? _widgets.ValidatePreview(JsonSerializer.Deserialize(profileElement, CoreJsonContext.Default.WidgetProfile)
-                ?? throw new ArgumentException("Widget preview profile is required.", "profile"))
-            : _widgets.Find(RequiredPayloadString(payload, "profileId"));
-        var capabilitiesElement = RequiredPayloadObject(payload, "capabilities");
-        var capabilities = JsonSerializer.Deserialize(capabilitiesElement, CoreJsonContext.Default.WidgetHostCapabilities)
-            ?? throw new ArgumentException("Widget host capabilities are required.", "capabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "language", CurrentLanguage)));
-    }
-
-    private object? TryReadWidgetPreviewRequest(JsonElement payload, WidgetProfile profile) {
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("previewCapabilities", out var value) || value.ValueKind != JsonValueKind.Object) return null;
-        var capabilities = JsonSerializer.Deserialize(value, CoreJsonContext.Default.WidgetHostCapabilities)
-            ?? throw new ArgumentException("Widget preview capabilities are invalid.", "previewCapabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(GetString(payload, "previewLanguage", CurrentLanguage)));
-    }
-
-    private object BuildWidgetPreview(WidgetProfile profile, WidgetHostCapabilities capabilities, string language) {
-        WidgetProjection projection;
-        try {
-            var settings = BuildSettings();
-            var now = _schedule.LocalNow(settings);
-            var day = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now));
-            var tomorrow = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-            var tasbih = TasbihService.WidgetInput(_settingsService.Load().Tasbih);
-            projection = _widgetProjectionFactory.Build(
-                day,
-                tomorrow,
-                settings,
-                now,
-                language,
-                LocationService.SourceOf(settings.Location),
-                tasbih.PresetName,
-                tasbih.ItemText,
-                tasbih.Count,
-                tasbih.Target);
-        } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            projection = _widgetProjectionFactory.Error(exception.Message, CurrentLanguage);
-        }
-        var renderTree = _widgetLayoutResolver.Resolve(profile, projection, capabilities);
-        return new { profile, projection, renderTree };
-    }
-
     private void PersistWidgetProfiles() => _state.WidgetProfiles = _widgets.Snapshot();
-
-    private static string NormalizeWidgetLanguage(string? language) => language switch {
-        "ar" => "ar",
-        "en" or null or "" => "en",
-        _ => throw new ArgumentException($"Unsupported widget preview language '{language}'.", "language")
-    };
-
-    private static string RequiredPayloadString(JsonElement payload, string property) =>
-        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(property, out var value)
-            ? RequiredStringValue(value, property)
-            : throw new ArgumentException($"Missing '{property}'.", property);
-
-    private static JsonElement RequiredPayloadObject(JsonElement payload, string property) =>
-        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Object
-            ? value
-            : throw new ArgumentException($"Invalid '{property}': expected an object.", property);
 
     private double NormalizeDegrees(double value) {
         var normalized = value % 360d;
