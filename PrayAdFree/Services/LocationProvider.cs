@@ -1,3 +1,4 @@
+using PrayAdFree.Core.Services;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Devices.Sensors;
 using PrayAdFree.Core.Models;
@@ -47,7 +48,8 @@ public sealed class LocationProvider : ILocationProvider {
                 City = city,
                 Country = country,
                 CountryCode = reverse?.CountryCode ?? "",
-                TimeZoneId = TimeZoneInfo.Local.Id,
+                // The place's own zone (Core rule), not the device's.
+                TimeZoneId = CoordinateTimeZone.For(location.Latitude, location.Longitude) ?? TimeZoneInfo.Local.Id,
                 LastUpdatedUtc = DateTime.UtcNow,
                 Source = "gps"
             };
@@ -74,7 +76,7 @@ public sealed class LocationProvider : ILocationProvider {
                         CountryCode = current.CountryCode,
                         Latitude = result.Latitude,
                         Longitude = result.Longitude,
-                        TimeZoneId = TimeZoneInfo.Local.Id,
+                        TimeZoneId = CoordinateTimeZone.For(result.Latitude, result.Longitude) ?? TimeZoneInfo.Local.Id,
                         LastUpdatedUtc = DateTime.UtcNow,
                         Source = string.IsNullOrWhiteSpace(current.Source) ? "manual" : current.Source
                     };

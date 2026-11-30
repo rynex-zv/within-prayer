@@ -153,9 +153,27 @@ public sealed class BrowserTimeZoneParityTests {
     }
 
     [Fact]
-    public void Gps_location_follows_the_device_zone_like_native() {
-        var state = WithLocation("gps", "Asia/Riyadh");
+    public void Gps_location_uses_the_zone_of_its_coordinates_not_the_device() {
+        // A GPS point in Makkah keeps Makkah's clock even when the device (or a VPN-reported place) says otherwise.
+        var state = WithLocation("gps", "Europe/Amsterdam");
         var next = WebCoreExecutionEngine.Execute(state, "today.getSnapshot", Json(new { _platform = new { timeZoneId = "Europe/Amsterdam" } }));
-        Assert.Equal("Europe/Amsterdam", StoredTimeZone(next.State));
+        Assert.Equal("Asia/Riyadh", StoredTimeZone(next.State));
+    }
+
+    [Fact]
+    public void Vpn_location_in_new_york_shows_new_york_prayer_times() {
+        // Regression: Edge with a US VPN reported New York as "GPS"; Fajr was shown as 11:39 (European clock).
+        var state = WebCoreExecutionEngine.Execute(null, "settings.update", Json(new {
+            section = "locations", field = "value",
+            value = new { latitude = 40.7128, longitude = -74.006, country = "US", countryName = "United States", city = "New York",
+                locationSource = "gps", useGps = true, timeZoneId = "Europe/Berlin" },
+            _platform = new { timeZoneId = "Europe/Berlin" },
+        })).State;
+        Assert.Equal("America/New_York", StoredTimeZone(state));
+        var today = System.Text.Json.JsonSerializer.SerializeToElement(
+            WebCoreExecutionEngine.Execute(state, "today.getSnapshot", Json(new { _platform = new { timeZoneId = "Europe/Berlin" } })).Data);
+        var fajr = today.GetProperty("todayTimings").EnumerateArray().First(item => item.GetProperty("id").GetString() == "fajr").GetProperty("time").GetString()!;
+        var hour = int.Parse(fajr.Split(':')[0]);
+        Assert.InRange(hour, 4, 7); // New York Fajr is around 05:30-06:00, never 11:xx
     }
 }
