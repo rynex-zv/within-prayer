@@ -55,6 +55,19 @@ public sealed class PolarDayTests {
     }
 
     [Fact]
+    public void The_last_day_with_a_sunrise_still_shows_its_times() {
+        var factory = new WebPrayerMonthFactory();
+        var lastLight = Enumerable.Range(1, 30).Select(day => new DateOnly(2026, 11, day))
+            .Last(date => factory.TryBuildDay(Tromso(), date) is not null && factory.TryBuildDay(Tromso(), date.AddDays(1)) is null);
+        var noon = lastLight.ToDateTime(new TimeOnly(10, 0), DateTimeKind.Utc);
+        var today = JsonSerializer.SerializeToElement(Service(Tromso(), noon).Today());
+        Assert.Equal("", today.GetProperty("statusMessage").GetString());
+        Assert.NotEmpty(today.GetProperty("todayTimings").EnumerateArray());
+        var widget = WidgetRpcService.BuildProjection(Tromso(), LocationClock.Now(Tromso(), noon), "en");
+        Assert.NotEqual("error", widget.Status);
+    }
+
+    [Fact]
     public void Ordinary_latitudes_are_unchanged() {
         var amsterdam = Tromso() with { Location = Tromso().Location with { City = "Amsterdam", CountryCode = "NL", Latitude = 52.3676, Longitude = 4.9041, TimeZoneId = "Europe/Amsterdam" } };
         var month = new WebPrayerMonthFactory().BuildMonth(amsterdam, 2026, 6);
