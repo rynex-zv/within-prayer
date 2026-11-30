@@ -120,7 +120,9 @@ public sealed class PrayerScheduleService {
                 nextPrayerDayId = "today",
                 countdown = string.Empty,
                 nextPrayerAt = (long?)null,
-                statusMessage = exception.Message,
+                statusMessage = exception is PrayerTimesUnavailableException
+                    ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey)
+                    : exception.Message,
                 calculation = Calculation(settings, language),
                 imsakTime = string.Empty,
                 iftarTime = string.Empty,
@@ -179,8 +181,22 @@ public sealed class PrayerScheduleService {
         var selected = SelectedMonth(settings);
         var today = DateOnly.FromDateTime(LocalNow(settings));
         var culture = DisplayCulture(language);
-        var month = _months.BuildMonth(settings, selected.Year, selected.Month);
+        // Every calendar day is shown; a polar day (no sunrise/sunset) keeps its dates and shows no times.
+        var unavailable = new HashSet<DateOnly>();
+        var month = new PrayerMonth {
+            Year = selected.Year,
+            Month = selected.Month,
+            Days = Enumerable.Range(1, DateTime.DaysInMonth(selected.Year, selected.Month))
+                .Select(dayNumber => {
+                    var date = new DateOnly(selected.Year, selected.Month, dayNumber);
+                    if (_months.TryBuildDay(settings, date) is { } day) return day;
+                    unavailable.Add(date);
+                    return _months.UnavailableDay(settings, date);
+                })
+                .ToArray()
+        };
         var rows = _calendar.BuildRows(month, settings, CultureInfo.InvariantCulture);
+        string Time(CalendarDayRow row, string value) => unavailable.Contains(row.SourceDate) ? "—" : value;
         var occasions = _occasions.ForMadhhab(settings.Madhhab)
             .GroupBy(item => (item.HijriMonth, item.HijriDay))
             .ToDictionary(group => group.Key, group => group.First());
@@ -201,12 +217,12 @@ public sealed class PrayerScheduleService {
                 hijriMonth,
                 hijriMonthName = HijriMonthLabel(hijriMonth, hijri.Month, language),
                 hijriYear,
-                fajr = row.Fajr,
-                sunrise = row.Sunrise,
-                dhuhr = row.Dhuhr,
-                asr = row.Asr,
-                maghrib = row.Maghrib,
-                isha = row.Isha,
+                fajr = Time(row, row.Fajr),
+                sunrise = Time(row, row.Sunrise),
+                dhuhr = Time(row, row.Dhuhr),
+                asr = Time(row, row.Asr),
+                maghrib = Time(row, row.Maghrib),
+                isha = Time(row, row.Isha),
                 isToday = row.SourceDate == today,
                 occasionKey = occasion?.LabelKey,
                 occasionColor = occasion?.Color,
@@ -227,7 +243,7 @@ public sealed class PrayerScheduleService {
             yearNumber = selected.Year,
             monthNumber = selected.Month,
             hijriMonthLabel,
-            statusMessage = "",
+            statusMessage = unavailable.Count > 0 ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey) : "",
             days,
             madhhab = settings.Madhhab.ToString(),
             isRtl = WebCatalog.IsRtl(language)

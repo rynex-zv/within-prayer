@@ -135,7 +135,9 @@ public sealed class WidgetRpcService {
             return projections.Build(day, tomorrow, settings, locationNow, language, LocationService.SourceOf(settings.Location),
                 tasbih.PresetName, tasbih.ItemText, tasbih.Count, tasbih.Target);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            return projections.Error(exception.Message, language);
+            return projections.Error(exception is PrayerTimesUnavailableException
+                ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey)
+                : exception.Message, language);
         }
     }
 
