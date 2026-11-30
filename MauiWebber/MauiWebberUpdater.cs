@@ -301,6 +301,18 @@ public sealed class MauiWebberUpdater {
             await using var target = File.Create(targetPath);
             await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
         }
+
+        // Version files are deliberately not in the manifest (the browser must never cache them), but the embedded
+        // app reads them for its About screen. Without them every native start logged a 404 and showed no version.
+        foreach (var versionFile in new[] { "version.web.json", "version.web.info" }) {
+            try {
+                await using var source = await FileSystem.OpenAppPackageFileAsync($"{_options.EmbeddedRoot.TrimEnd('/', '\\')}/{versionFile}").ConfigureAwait(false);
+                await using var target = File.Create(Path.Combine(embedded, versionFile));
+                await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+            } catch (FileNotFoundException) {
+                // Older bundles without version metadata: the UI falls back gracefully.
+            }
+        }
     }
 
     private async Task<MauiWebberManifest> LoadEmbeddedManifestAsync(CancellationToken cancellationToken) {

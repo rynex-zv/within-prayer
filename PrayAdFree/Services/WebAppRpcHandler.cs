@@ -33,6 +33,7 @@ public sealed class NativeAppBackend {
     private readonly TasbihService _tasbihService;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
+    private readonly PrayerAlertSettingsService _alerts;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
@@ -75,6 +76,8 @@ public sealed class NativeAppBackend {
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
+        _alerts = new PrayerAlertSettingsService(settingsService, new PrayerAlertPlatform(
+            NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound));
         _location = new LocationService(settingsService, () => geoLookupService.GetKnownPlaces()
             .Select(place => new WebPlaceOption(place.Country, place.CountryCode, place.City, place.Latitude, place.Longitude)));
         _dataService = dataService;
@@ -602,18 +605,17 @@ public sealed class NativeAppBackend {
         return section switch {
             "locations" => _location.Snapshot(_shell.Language()),
             "theme" => _shell.ThemeSection(),
-            "adhan" => BuildAdhanSettings(settings),
-            "notifications" => BuildNotificationSettings(settings),
+            "adhan" or "notifications" => _alerts.Snapshot(section, _shell.Language()),
             "permissions" => await BuildPermissionsSettingsAsync().ConfigureAwait(false),
-            "alarmReminders" => BuildAlarmReminderSettings(settings),
+            "alarmReminders" => _alerts.Snapshot(section, _shell.Language()),
             "about" => BuildAboutSettings(),
             null or "" => new {
                 locations = _location.Snapshot(_shell.Language()),
                 theme = _shell.ThemeSection(),
-                adhan = BuildAdhanSettings(settings),
-                notifications = BuildNotificationSettings(settings),
+                adhan = _alerts.Snapshot("adhan", _shell.Language()),
+                notifications = _alerts.Snapshot("notifications", _shell.Language()),
                 permissions = await BuildPermissionsSettingsAsync().ConfigureAwait(false),
-                alarmReminders = BuildAlarmReminderSettings(settings)
+                alarmReminders = _alerts.Snapshot("alarmReminders", _shell.Language())
             },
             _ => throw new ArgumentException($"Unknown settings section '{section}'.", nameof(section))
         };
@@ -635,44 +637,6 @@ public sealed class NativeAppBackend {
         defaultRemoteWebUrl = WebCatalog.AboutInfo.RemoteWebUrl
     };
 
-    private async Task<object?> PatchSettingsAsync(JsonElement payload) {
-        var settings = _settingsService.Load();
-        var next = settings;
-        string? changedSection = null;
-
-        if (TryGetObject(payload, "adhan", out var adhan)) {
-            changedSection = "adhan";
-            next = PatchAdhan(next, adhan);
-        }
-
-        if (TryGetObject(payload, "notifications", out var notifications)) {
-            changedSection = "notifications";
-            next = CopySettings(next, notifications: PatchNotifications(next.Notifications, notifications));
-        }
-
-        if (TryGetObject(payload, "alarmReminders", out var alarmReminders)) {
-            changedSection = "alarmReminders";
-            next = CopySettings(next, alarmReminders: PatchAlarmReminders(next.AlarmReminders, alarmReminders));
-        }
-
-        SaveSettings(next);
-        ThemeManager.ApplyTheme(next);
-        var snapshot = changedSection == null
-            ? await GetSettingsSnapshotAsync(payload).ConfigureAwait(false)
-            : await GetSettingsSnapshotAsync(BuildSectionPayload(changedSection)).ConfigureAwait(false);
-        if (changedSection is not ("notifications" or "adhan" or "locations")) return snapshot;
-        _ = Task.Run(async () => {
-            try {
-                await _notificationBootstrapper
-                    .EnsureScheduledAsync($"WebSettings:{changedSection}", requestPermissions: false, force: true)
-                    .ConfigureAwait(false);
-            } catch (Exception exception) {
-                _logger.LogException(exception, $"NativeAppBackend.Reconcile.{changedSection}");
-            }
-        });
-        return snapshot;
-    }
-
     private async Task<object> SetSettingsFieldAsync(JsonElement payload) {
         var section = ReadString(payload, "section") ?? "";
         var field = ReadString(payload, "field") ?? "";
@@ -690,22 +654,14 @@ public sealed class NativeAppBackend {
             return confirmed;
         }
 
-        var patchSection = PatchSectionName(section);
-        if (string.IsNullOrWhiteSpace(patchSection)) {
-            return new { ok = false, section, field, value, error = $"Unsupported section: {section}" };
+        if (PrayerAlertSettingsService.Handles(section)) {
+            var result = _alerts.Update(section, field, value, _shell.Language());
+            if (section is "adhan" or "notifications") ReconcileNotificationsInBackground(section);
+            return result;
         }
 
-        var sectionNode = string.Equals(field, "value", StringComparison.OrdinalIgnoreCase)
-            ? JsonNode.Parse(value.GetRawText())
-            : new JsonObject {
-                [field] = JsonNode.Parse(value.GetRawText())
-            };
-        var payloadNode = new JsonObject {
-            [patchSection] = sectionNode
-        };
-        var projection = await PatchSettingsAsync(JsonSerializer.SerializeToElement(payloadNode)).ConfigureAwait(false);
-        var calculated = string.Equals(section, "locations", StringComparison.OrdinalIgnoreCase) ? projection : null;
-        return new { ok = true, section, field, value, calculated, projection };
+        // Same contract as the browser backend: an unknown section is an error, not a silent ok=false.
+        throw new ArgumentException($"Unsupported settings patch '{section}.{field}' or invalid value shape.");
     }
 
     /// <summary>Platform side effects after a shell/theme change: MAUI localization and native window theme.</summary>
@@ -715,6 +671,12 @@ public sealed class NativeAppBackend {
         ThemeManager.ApplyTheme(settings);
         return result;
     }
+
+    private static string NativePlatformName() =>
+        DeviceInfo.Platform == DevicePlatform.WinUI ? "windows"
+        : DeviceInfo.Platform == DevicePlatform.Android ? "android"
+        : DeviceInfo.Platform == DevicePlatform.iOS ? "ios"
+        : DeviceInfo.Platform.ToString().ToLowerInvariant();
 
     /// <summary>A changed location moves every prayer time: reschedule without holding the data call open.</summary>
     private void ReconcileNotificationsInBackground(string section) {
@@ -727,22 +689,6 @@ public sealed class NativeAppBackend {
                 _logger.LogException(exception, $"NativeAppBackend.Reconcile.{section}");
             }
         });
-    }
-
-    private static object PreserveAfterCommit(object? execution, object data) =>
-        execution is ApplicationCommandExecution coordinated
-            ? new ApplicationCommandExecution(data, coordinated.AfterCommit)
-            : data;
-
-    private static string PatchSectionName(string section) {
-        return section switch {
-            "locations" => "locations",
-            "theme" => "theme",
-            "adhan" => "adhan",
-            "notifications" => "notifications",
-            "alarmReminders" => "alarmReminders",
-            _ => ""
-        };
     }
 
     private async Task<PlatformOperationCompletion> RequestAllPermissionsAsync() {
@@ -823,7 +769,7 @@ public sealed class NativeAppBackend {
 
     private async Task<PlatformOperationCompletion> ImportCustomAdhanSoundAsync() {
         if (AutomationRuntimeEnabled()) {
-            return new PlatformOperationCompletion(BuildAdhanSettings(_settingsService.Load()), "settings.adhan");
+            return new PlatformOperationCompletion(_alerts.Snapshot("adhan", _shell.Language()), "settings.adhan");
         }
 
         var pick = await FilePicker.Default.PickAsync(new PickOptions {
@@ -872,7 +818,7 @@ public sealed class NativeAppBackend {
             var notifications = CopyNotifications(settings.Notifications, soundKey: key, customSounds: sounds);
             var updated = CopySettings(settings, notifications: notifications);
             SaveSettings(updated);
-            return new PlatformOperationCompletion(BuildAdhanSettings(updated), "settings.adhan");
+            return new PlatformOperationCompletion(_alerts.Snapshot("adhan", _shell.Language()), "settings.adhan");
         } catch {
             if (!string.IsNullOrWhiteSpace(targetPath) && File.Exists(targetPath)) File.Delete(targetPath);
             throw;
@@ -924,7 +870,7 @@ public sealed class NativeAppBackend {
         SaveSettings(updated);
         var path = Path.Combine(AdhanSoundLibrary.GetCustomSoundsDirectory(), existing.FileName);
         if (File.Exists(path)) File.Delete(path);
-        return BuildAdhanSettings(updated);
+        return _alerts.Snapshot("adhan", _shell.Language());
     }
 
     private static async Task<PlatformOperationCompletion> OpenEmailAsync(JsonElement payload) {
@@ -1131,110 +1077,6 @@ public sealed class NativeAppBackend {
                (Math.Abs(latitude) > 0.000001 || Math.Abs(longitude) > 0.000001);
     }
 
-    private static AppSettings PatchAdhan(AppSettings settings, JsonElement payload) {
-        var selectedSound = ReadSelectedSound(payload) ?? settings.Notifications.SoundKey;
-        var notifications = new NotificationSettings {
-            EnableAdhan = settings.Notifications.EnableAdhan,
-            MobilePrimaryAdhanType = settings.Notifications.MobilePrimaryAdhanType,
-            EnableVibration = settings.Notifications.EnableVibration,
-            HideOnCloseOnWindows = settings.Notifications.HideOnCloseOnWindows,
-            RunBackgroundServiceOnWindows = settings.Notifications.RunBackgroundServiceOnWindows,
-            MinutesBefore = settings.Notifications.MinutesBefore,
-            AdhanVolume = Math.Clamp(ReadInt(payload, "volume", (int)Math.Round(settings.Notifications.AdhanVolume * 100)) / 100.0, 0, 1),
-            SoundKey = selectedSound,
-            CustomSounds = settings.Notifications.CustomSounds,
-            PrayerOverrides = PatchPrayerOverrides(settings.Notifications.PrayerOverrides, payload),
-            VibrationStrength = settings.Notifications.VibrationStrength,
-            VibrationPattern = settings.Notifications.VibrationPattern,
-            ReminderScope = settings.Notifications.ReminderScope,
-            ReminderPrayer = settings.Notifications.ReminderPrayer,
-            ReminderItems = settings.Notifications.ReminderItems,
-            ReminderOffsetsMinutes = settings.Notifications.ReminderOffsetsMinutes,
-            PendingDeferredReminder = settings.Notifications.PendingDeferredReminder
-        };
-
-        return CopySettings(
-            settings,
-            method: ParseEnum(ReadString(payload, "calculationMethod"), settings.Method),
-            madhhab: ParseEnum(ReadString(payload, "madhhab"), settings.Madhhab),
-            highLatitudeRule: ParseEnum(ReadString(payload, "highLatitudeRule"), settings.HighLatitudeRule),
-            sunAngles: new SunAngleSettings {
-                Fajr = ReadDouble(payload, "fajrAngle", settings.SunAngles.Fajr),
-                Isha = ReadDouble(payload, "ishaAngle", settings.SunAngles.Isha)
-            },
-            offsets: TryGetObject(payload, "offsets", out var offsets) ? PatchOffsets(settings.Offsets, offsets) : settings.Offsets,
-            fastingOffsets: TryGetObject(payload, "fasting", out var fasting) ? new FastingOffsets {
-                IftarDelayMinutes = ReadInt(fasting, "iftarDelay", settings.FastingOffsets.IftarDelayMinutes),
-                ImsakAdvanceMinutes = ReadInt(fasting, "imsakAdvance", settings.FastingOffsets.ImsakAdvanceMinutes)
-            } : settings.FastingOffsets,
-            fastingReminders: new FastingReminderSettings {
-                ImsakRemindersMinutes = ReadReminderMinutes(payload, "imsakReminders", settings.FastingReminders.ImsakRemindersMinutes),
-                IftarRemindersMinutes = ReadReminderMinutes(payload, "iftarReminders", settings.FastingReminders.IftarRemindersMinutes)
-            },
-            notifications: notifications,
-            clockFormat: ParseClockFormat(ReadString(payload, "clockFormat"), settings.ClockFormat));
-    }
-
-    private static NotificationSettings PatchNotifications(NotificationSettings current, JsonElement payload) {
-        var reminderItems = ReadAdhanReminderItems(payload, current.ReminderItems);
-        return new NotificationSettings {
-            EnableAdhan = ReadBool(payload, "enableAdhan", current.EnableAdhan),
-            MobilePrimaryAdhanType = ParseMobilePrimaryAdhanType(ReadString(payload, "mobilePrimaryAdhanType"), current.MobilePrimaryAdhanType),
-            EnableVibration = ReadBool(payload, "vibration", current.EnableVibration),
-            HideOnCloseOnWindows = ReadBool(payload, "hideOnCloseWindows", current.HideOnCloseOnWindows),
-            RunBackgroundServiceOnWindows = ReadBool(payload, "runBackgroundServiceWindows", current.RunBackgroundServiceOnWindows),
-            MinutesBefore = ReadInt(payload, "minutesBefore", current.MinutesBefore),
-            AdhanVolume = current.AdhanVolume,
-            SoundKey = current.SoundKey,
-            CustomSounds = current.CustomSounds,
-            PrayerOverrides = current.PrayerOverrides,
-            VibrationStrength = ParseWebVibrationStrength(ReadString(payload, "vibrationStrength"), current.VibrationStrength),
-            VibrationPattern = ParseWebVibrationPattern(ReadString(payload, "vibrationPattern"), current.VibrationPattern),
-            ReminderScope = ParseEnum(ReadString(payload, "reminderScope"), current.ReminderScope),
-            ReminderPrayer = ParseEnum(ReadString(payload, "reminderPrayer"), current.ReminderPrayer),
-            ReminderItems = reminderItems,
-            ReminderOffsetsMinutes = reminderItems.Select(item => item.OffsetMinutes).ToList(),
-            PendingDeferredReminder = current.PendingDeferredReminder
-        };
-    }
-
-    private static AlarmRemindersSettings PatchAlarmReminders(AlarmRemindersSettings current, JsonElement payload) {
-        var disabledBuiltIns = new List<string>();
-        if (payload.TryGetProperty("builtIn", out var builtIn) && builtIn.ValueKind == JsonValueKind.Array) {
-            foreach (var item in builtIn.EnumerateArray()) {
-                var id = ReadString(item, "id");
-                if (!string.IsNullOrWhiteSpace(id) && !ReadBool(item, "enabled", true)) {
-                    disabledBuiltIns.Add(id);
-                }
-            }
-        } else {
-            disabledBuiltIns.AddRange(current.DisabledBuiltInIds);
-        }
-
-        var userItems = new List<AlarmUserReminderItem>();
-        if (payload.TryGetProperty("userReminders", out var userReminders) && userReminders.ValueKind == JsonValueKind.Array) {
-            foreach (var item in userReminders.EnumerateArray()) {
-                var text = ReadString(item, "text");
-                if (string.IsNullOrWhiteSpace(text)) {
-                    continue;
-                }
-
-                userItems.Add(new AlarmUserReminderItem {
-                    Id = ReadString(item, "id") ?? Guid.NewGuid().ToString("N"),
-                    Text = text,
-                    IsEnabled = ReadBool(item, "enabled", true)
-                });
-            }
-        } else {
-            userItems.AddRange(current.UserItems);
-        }
-
-        return new AlarmRemindersSettings {
-            DisabledBuiltInIds = disabledBuiltIns,
-            UserItems = userItems
-        };
-    }
-
     private static object WriteAutomationReports(JsonElement payload) {
 #if DEBUG && PRAY_AUTOMATION
         if (!AutomationRuntime.IsEnabled) {
@@ -1258,381 +1100,6 @@ public sealed class NativeAppBackend {
         var invalid = Path.GetInvalidFileNameChars();
         var sanitized = new string(value.Select(character => invalid.Contains(character) ? '-' : character).ToArray());
         return string.IsNullOrWhiteSpace(sanitized) ? "automation" : sanitized;
-    }
-
-    private static PrayerOffsets PatchOffsets(PrayerOffsets current, JsonElement payload) {
-        return new PrayerOffsets {
-            Fajr = ReadInt(payload, "fajr", current.Fajr),
-            Sunrise = ReadInt(payload, "sunrise", current.Sunrise),
-            Dhuhr = ReadInt(payload, "dhuhr", current.Dhuhr),
-            Asr = ReadInt(payload, "asr", current.Asr),
-            Maghrib = ReadInt(payload, "maghrib", current.Maghrib),
-            Isha = ReadInt(payload, "isha", current.Isha),
-            Imsak = ReadInt(payload, "imsak", current.Imsak)
-        };
-    }
-
-    private static IReadOnlyList<AdhanPrayerOverride> PatchPrayerOverrides(IReadOnlyList<AdhanPrayerOverride> current, JsonElement payload) {
-        if (!TryGetArray(payload, "perPrayerOverrides", out var overrides)) {
-            return current;
-        }
-
-        var result = new List<AdhanPrayerOverride>();
-        foreach (var item in overrides.EnumerateArray()) {
-            var prayerName = ReadString(item, "prayer") ?? ReadString(item, "id") ?? "";
-            if (!TryParsePrayer(prayerName, out var prayer)) {
-                throw new ArgumentException($"Invalid prayer override target: '{prayerName}'.", "perPrayerOverrides");
-            }
-
-            var vibration = ReadString(item, "vibration");
-            if (vibration is not null && vibration is not ("none" or "default" or "custom" or "enabled")) {
-                throw new ArgumentException($"Invalid prayer override vibration: '{vibration}'.", "perPrayerOverrides");
-            }
-
-            result.Add(new AdhanPrayerOverride {
-                Prayer = prayer,
-                SoundKey = string.Equals(ReadString(item, "soundId"), "default", StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : ReadString(item, "soundId"),
-                EnableVibration = vibration switch {
-                    "none" => false,
-                    "default" => null,
-                    null => null,
-                    _ => true
-                }
-            });
-        }
-
-        return result;
-    }
-
-    private static List<AdhanReminderItem> ReadAdhanReminderItems(JsonElement payload, IReadOnlyList<AdhanReminderItem> fallback) {
-        if (!TryGetArray(payload, "reminders", out var reminders)) {
-            return fallback.ToList();
-        }
-
-        var result = new List<AdhanReminderItem>();
-        foreach (var reminder in reminders.EnumerateArray()) {
-            var value = Math.Max(0, ReadInt(reminder, "value", ReadInt(reminder, "offsetMinutes", 0)));
-            if (value <= 0) {
-                continue;
-            }
-
-            var unit = ReadString(reminder, "unit");
-            if (unit is not null && !string.Equals(unit, "minute", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(unit, "hour", StringComparison.OrdinalIgnoreCase)) {
-                throw new ArgumentException($"Invalid reminder unit: '{unit}'.", "reminders");
-            }
-            var minutes = string.Equals(unit, "hour", StringComparison.OrdinalIgnoreCase) ? value * 60 : value;
-            var direction = ReadString(reminder, "direction");
-            if (direction is not null && !string.Equals(direction, "before", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(direction, "after", StringComparison.OrdinalIgnoreCase)) {
-                throw new ArgumentException($"Invalid reminder direction: '{direction}'.", "reminders");
-            }
-            if (string.Equals(direction, "after", StringComparison.OrdinalIgnoreCase)) {
-                minutes = -minutes;
-            }
-
-            result.Add(new AdhanReminderItem {
-                OffsetMinutes = minutes,
-                AlertType = ParseEnum(ReadString(reminder, "alertType"), AdhanReminderAlertType.Adhan)
-            });
-        }
-
-        return result;
-    }
-
-    private static string? ReadSelectedSound(JsonElement payload) {
-        if (!TryGetArray(payload, "sounds", out var sounds)) {
-            return null;
-        }
-
-        foreach (var sound in sounds.EnumerateArray()) {
-            if (ReadBool(sound, "selected", false)) {
-                return ReadString(sound, "id");
-            }
-        }
-
-        return null;
-    }
-
-    private static List<int> ReadReminderMinutes(JsonElement payload, string propertyName, IReadOnlyList<int> fallback) {
-        if (!TryGetArray(payload, propertyName, out var reminders)) {
-            return fallback.ToList();
-        }
-
-        var result = new List<int>();
-        foreach (var reminder in reminders.EnumerateArray()) {
-            var value = Math.Max(0, ReadInt(reminder, "value", 0));
-            var unit = ReadString(reminder, "unit");
-            if (unit is not null && !string.Equals(unit, "minute", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(unit, "hour", StringComparison.OrdinalIgnoreCase)) {
-                throw new ArgumentException($"Invalid reminder unit: '{unit}'.", propertyName);
-            }
-            var minutes = string.Equals(unit, "hour", StringComparison.OrdinalIgnoreCase) ? value * 60 : value;
-            if (minutes > 0) {
-                var direction = ReadString(reminder, "direction");
-                if (direction is not null && !string.Equals(direction, "before", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(direction, "after", StringComparison.OrdinalIgnoreCase)) {
-                    throw new ArgumentException($"Invalid reminder direction: '{direction}'.", propertyName);
-                }
-                if (string.Equals(direction, "after", StringComparison.OrdinalIgnoreCase)) {
-                    minutes = -minutes;
-                }
-                result.Add(minutes);
-            }
-        }
-
-        return result;
-    }
-
-    private static JsonElement BuildSectionPayload(string section) {
-        return JsonSerializer.SerializeToElement(new { section });
-    }
-
-    private static object BuildAdhanSettings(AppSettings settings) {
-        var selectedSound = string.IsNullOrWhiteSpace(settings.Notifications.SoundKey)
-            ? "adhan_default"
-            : settings.Notifications.SoundKey;
-        var sounds = AdhanSoundLibrary.BuildOptions(settings.Notifications, includeUseGlobal: false)
-            .Select(option => new {
-                id = option.Value,
-                label = option.Label,
-                selected = string.Equals(option.Value, selectedSound, StringComparison.OrdinalIgnoreCase),
-                isCustom = AdhanSoundLibrary.IsCustomSound(settings.Notifications, option.Value),
-                canPreview = !AdhanSoundLibrary.IsSilent(option.Value)
-            })
-            .ToList();
-
-        if (!sounds.Any(sound => sound.selected)) {
-            var defaultSound = sounds.FirstOrDefault(sound => string.Equals(sound.id, "adhan_default", StringComparison.OrdinalIgnoreCase));
-            if (defaultSound != null) {
-                sounds = sounds.Select(sound => new {
-                    sound.id,
-                    sound.label,
-                    selected = string.Equals(sound.id, defaultSound.id, StringComparison.OrdinalIgnoreCase),
-                    sound.isCustom,
-                    sound.canPreview
-                }).ToList();
-            }
-        }
-
-        return new {
-            sounds,
-            volume = (int)Math.Round(settings.Notifications.AdhanVolume * 100),
-            calculationEngine = WebPrayerMonthFactory.EngineId,
-            calculationEngines = new[] {
-                new { id = WebPrayerMonthFactory.EngineId, label = T("calculationEngine_SharedCoreAdhan") }
-            },
-            calculationMethod = settings.Method.ToString(),
-            calculationMethods = BuildCalculationMethodOptions(),
-            madhhab = settings.Madhhab.ToString(),
-            madhhabs = BuildMadhhabOptions(),
-            highLatitudeRule = settings.HighLatitudeRule.ToString(),
-            highLatitudeRules = BuildHighLatitudeRuleOptions(),
-            fajrAngle = settings.SunAngles.Fajr,
-            ishaAngle = settings.SunAngles.Isha,
-            isCustomMethod = settings.Method == CalculationMethod.Custom,
-            offsets = new {
-                fajr = settings.Offsets.Fajr,
-                sunrise = settings.Offsets.Sunrise,
-                dhuhr = settings.Offsets.Dhuhr,
-                asr = settings.Offsets.Asr,
-                maghrib = settings.Offsets.Maghrib,
-                isha = settings.Offsets.Isha,
-                imsak = settings.Offsets.Imsak
-            },
-            clockFormat = settings.ClockFormat switch {
-                ClockFormat.TwentyFourHour => "24h",
-                ClockFormat.TwelveHour => "12h",
-                _ => "auto"
-            },
-            clockFormats = BuildClockFormatOptions(),
-            fasting = new {
-                iftarDelay = settings.FastingOffsets.IftarDelayMinutes,
-                imsakAdvance = settings.FastingOffsets.ImsakAdvanceMinutes
-            },
-            imsakReminders = BuildMinuteReminderOptions(settings.FastingReminders.ImsakRemindersMinutes),
-            iftarReminders = BuildMinuteReminderOptions(settings.FastingReminders.IftarRemindersMinutes),
-            reminderUnits = BuildReminderUnits(),
-            reminderDirections = BuildReminderDirections(),
-            perPrayerOverrides = new[] {
-                BuildPrayerOverride(settings, PrayerId.Fajr),
-                BuildPrayerOverride(settings, PrayerId.Dhuhr),
-                BuildPrayerOverride(settings, PrayerId.Asr),
-                BuildPrayerOverride(settings, PrayerId.Maghrib),
-                BuildPrayerOverride(settings, PrayerId.Isha)
-            },
-            vibrationOverrideOptions = new[] {
-                new { id = "default", label = T("useGlobal") },
-                new { id = "enabled", label = T("PermissionStatus_Enabled") },
-                new { id = "none", label = T("PermissionStatus_Disabled") }
-            }
-        };
-    }
-
-    private static object[] BuildCalculationMethodOptions() {
-        return CalculationMethodPresetCatalog.SupportedMethods.Select(method => new {
-            id = method.ToString(),
-            label = T($"method_{method}")
-        }).ToArray();
-    }
-
-    private static object[] BuildMadhhabOptions() {
-        return new[] {
-            Madhhab.Shafi,
-            Madhhab.Maliki,
-            Madhhab.Hanbali,
-            Madhhab.Hanafi
-        }.Select(madhhab => new {
-            id = madhhab.ToString(),
-            label = T($"madhhab_{madhhab}")
-        }).ToArray();
-    }
-
-    private static object[] BuildHighLatitudeRuleOptions() {
-        return new[] {
-            HighLatitudeRule.MiddleOfTheNight,
-            HighLatitudeRule.SeventhOfTheNight,
-            HighLatitudeRule.TwilightAngle
-        }.Select(rule => new {
-            id = rule.ToString(),
-            label = T($"highLatitude_{rule}")
-        }).ToArray();
-    }
-
-    private static object[] BuildClockFormatOptions() {
-        return new[] {
-            new { id = "auto", label = T("Clock_Auto") },
-            new { id = "12h", label = T("Clock_12h") },
-            new { id = "24h", label = T("Clock_24h") }
-        };
-    }
-
-    private static object BuildNotificationSettings(AppSettings settings) {
-        var reminderItems = (settings.Notifications.ReminderItems.Count > 0
-                ? settings.Notifications.ReminderItems
-                : settings.Notifications.ReminderOffsetsMinutes.Select(minutes => new AdhanReminderItem { OffsetMinutes = minutes }))
-            .ToList();
-        return new {
-            showWindowsControls = DeviceInfo.Platform == DevicePlatform.WinUI,
-            enableAdhan = settings.Notifications.EnableAdhan,
-            mobilePrimaryAdhanType = settings.Notifications.MobilePrimaryAdhanType.ToString(),
-            hideOnCloseWindows = settings.Notifications.HideOnCloseOnWindows,
-            runBackgroundServiceWindows = settings.Notifications.RunBackgroundServiceOnWindows,
-            vibration = settings.Notifications.EnableVibration,
-            vibrationStrength = settings.Notifications.VibrationStrength switch {
-                VibrationStrength.Low => "Light",
-                VibrationStrength.High => "Strong",
-                _ => "Medium"
-            },
-            vibrationPattern = settings.Notifications.VibrationPattern switch {
-                VibrationPattern.Short => "Default",
-                VibrationPattern.Long => "Heartbeat",
-                _ => "Pulse"
-            },
-            minutesBefore = settings.Notifications.MinutesBefore,
-            reminderScope = settings.Notifications.ReminderScope.ToString(),
-            reminderPrayer = settings.Notifications.ReminderPrayer.ToString(),
-            reminderScopes = new[] {
-                new { id = AdhanReminderScope.All.ToString(), label = T("reminder_All") },
-                new { id = AdhanReminderScope.SpecificPrayer.ToString(), label = T("Reminder_Specific") }
-            },
-            reminderPrayers = new[] {
-                new { id = PrayerId.Fajr.ToString(), label = T("prayer_Fajr") },
-                new { id = PrayerId.Dhuhr.ToString(), label = T("prayer_Dhuhr") },
-                new { id = PrayerId.Asr.ToString(), label = T("prayer_Asr") },
-                new { id = PrayerId.Maghrib.ToString(), label = T("prayer_Maghrib") },
-                new { id = PrayerId.Isha.ToString(), label = T("prayer_Isha") }
-            },
-            reminderAlertTypes = new[] {
-                new { id = AdhanReminderAlertType.Adhan.ToString(), label = T("reminderType_Adhan") },
-                new { id = AdhanReminderAlertType.Notification.ToString(), label = T("reminderType_Notification") },
-                new { id = AdhanReminderAlertType.Silent.ToString(), label = T("reminderType_Silent") },
-                new { id = AdhanReminderAlertType.Alarm.ToString(), label = T("reminderType_Alarm") }
-            },
-            reminderUnits = BuildReminderUnits(),
-            reminderDirections = BuildReminderDirections(),
-            reminders = reminderItems.Select((item, index) => new {
-                id = index.ToString(CultureInfo.InvariantCulture),
-                offsetMinutes = item.OffsetMinutes,
-                value = ReminderDisplayValue(item.OffsetMinutes),
-                unit = ReminderDisplayUnit(item.OffsetMinutes),
-                direction = item.OffsetMinutes < 0 ? "after" : "before",
-                alertType = item.AlertType.ToString(),
-                label = FormatReminderLabel(item.OffsetMinutes, item.AlertType)
-            }).ToList(),
-            pendingDeferredReminder = settings.Notifications.PendingDeferredReminder is { } pending
-                ? new {
-                    prayer = T($"prayer_{pending.Prayer}"),
-                    notifyTime = pending.NotifyTime.ToString("g", CultureInfo.CurrentUICulture),
-                    openAlarmScreen = pending.OpenAlarmScreen,
-                    label = string.Format(
-                        CultureInfo.CurrentUICulture,
-                        T("PendingDeferredReminderFormat"),
-                        T($"prayer_{pending.Prayer}"),
-                        pending.NotifyTime.ToString("g", CultureInfo.CurrentUICulture))
-                }
-                : null
-        };
-    }
-
-    private static object BuildPrayerOverride(AppSettings settings, PrayerId prayer) {
-        var configured = settings.Notifications.PrayerOverrides.FirstOrDefault(item => item.Prayer == prayer);
-        return new {
-            prayer = prayer.ToString(),
-            label = T($"prayer_{prayer}"),
-            soundId = configured?.SoundKey ?? "default",
-            vibration = configured?.EnableVibration switch {
-                false => "none",
-                true => "enabled",
-                _ => "default"
-            }
-        };
-    }
-
-    private static object[] BuildMinuteReminderOptions(IReadOnlyList<int> minutes) {
-        return minutes.Select((minute, index) => new {
-            id = index.ToString(CultureInfo.InvariantCulture),
-            offsetMinutes = minute,
-            value = ReminderDisplayValue(minute),
-            unit = ReminderDisplayUnit(minute),
-            direction = minute < 0 ? "after" : "before",
-            label = FormatReminderLabel(minute, null)
-        }).Cast<object>().ToArray();
-    }
-
-    private static object[] BuildReminderUnits() {
-        return new object[] {
-            new { id = "minute", label = T("minutes") },
-            new { id = "hour", label = T("hours") }
-        };
-    }
-
-    private static object[] BuildReminderDirections() {
-        return new object[] {
-            new { id = "before", label = T("before") },
-            new { id = "after", label = T("after") }
-        };
-    }
-
-    private static int ReminderDisplayValue(int minutes) {
-        var abs = Math.Abs(minutes);
-        return abs >= 60 && abs % 60 == 0 ? abs / 60 : abs;
-    }
-
-    private static string ReminderDisplayUnit(int minutes) {
-        var abs = Math.Abs(minutes);
-        return abs >= 60 && abs % 60 == 0 ? "hour" : "minute";
-    }
-
-    private static string FormatReminderLabel(int minutes, AdhanReminderAlertType? alertType) {
-        var value = ReminderDisplayValue(minutes);
-        var unit = ReminderDisplayUnit(minutes) == "hour" ? T("hours") : T("minutes");
-        var direction = minutes < 0 ? T("after") : T("before");
-        return alertType is { } type
-            ? $"{value} {unit} {direction} - {T($"reminderType_{type}")}"
-            : $"{value} {unit} {direction}";
     }
 
     private async Task<object> BuildPermissionsSettingsAsync() {
@@ -1668,21 +1135,6 @@ public sealed class NativeAppBackend {
                 fallback = T(PermissionFallbackKey(item.Kind)),
                 status = item.IsGranted ? T("PermissionStatus_Enabled") : T("PermissionStatus_Disabled"),
                 action = item.IsGranted ? T("PermissionAction_OpenSettings") : T("PermissionAction_Request")
-            }).ToList()
-        };
-    }
-
-    private static object BuildAlarmReminderSettings(AppSettings settings) {
-        return new {
-            builtIn = new[] {
-                new { id = "wudu", text = T("AlarmReminder_Wudu"), enabled = !settings.AlarmReminders.DisabledBuiltInIds.Contains("wudu") },
-                new { id = "qibla", text = T("AlarmReminder_Qibla"), enabled = !settings.AlarmReminders.DisabledBuiltInIds.Contains("qibla") }
-            },
-            userRemindersEnabled = settings.AlarmReminders.UserItems.Any(item => item.IsEnabled),
-            userReminders = settings.AlarmReminders.UserItems.Select(item => new {
-                id = item.Id,
-                text = item.Text,
-                enabled = item.IsEnabled
             }).ToList()
         };
     }
@@ -1941,75 +1393,6 @@ public sealed class NativeAppBackend {
         }
 
         property = default;
-        return false;
-    }
-
-    private static bool TryGetArray(JsonElement payload, string propertyName, out JsonElement property) {
-        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(propertyName, out property)) {
-            if (property.ValueKind == JsonValueKind.Array) return true;
-            throw new ArgumentException($"Invalid '{propertyName}': expected an array.", propertyName);
-        }
-
-        property = default;
-        return false;
-    }
-
-    private static VibrationStrength ParseWebVibrationStrength(string? value, VibrationStrength fallback) => value switch {
-        "Light" => VibrationStrength.Low,
-        "Strong" => VibrationStrength.High,
-        _ => ParseEnum(value, fallback)
-    };
-
-    private static VibrationPattern ParseWebVibrationPattern(string? value, VibrationPattern fallback) => value switch {
-        "Default" => VibrationPattern.Short,
-        "Heartbeat" => VibrationPattern.Long,
-        _ => ParseEnum(value, fallback)
-    };
-
-    private static TEnum ParseEnum<TEnum>(string? value, TEnum fallback) where TEnum : struct, Enum {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return fallback;
-        }
-
-        if (Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)) {
-            return parsed;
-        }
-
-        throw new ArgumentException($"Invalid {typeof(TEnum).Name}: '{value}'.", typeof(TEnum).Name);
-    }
-
-    private static ClockFormat ParseClockFormat(string? value, ClockFormat fallback) {
-        return value?.ToLowerInvariant() switch {
-            "12h" => ClockFormat.TwelveHour,
-            "24h" => ClockFormat.TwentyFourHour,
-            "auto" => ClockFormat.Auto,
-            null or "" => fallback,
-            _ => throw new ArgumentException($"Invalid clock format: '{value}'.", nameof(value))
-        };
-    }
-
-    private static MobilePrimaryAdhanType ParseMobilePrimaryAdhanType(string? value, MobilePrimaryAdhanType fallback) {
-        return value?.ToLowerInvariant() switch {
-            "full" or "alarm" => MobilePrimaryAdhanType.Alarm,
-            "notification" or "adhannotification" => MobilePrimaryAdhanType.AdhanNotification,
-            null or "" => fallback,
-            _ => throw new ArgumentException($"Invalid primary Adhan type: '{value}'.", nameof(value))
-        };
-    }
-
-    private static bool TryParsePrayer(string value, out PrayerId prayer) {
-        if (Enum.TryParse(value, ignoreCase: true, out prayer)) {
-            return true;
-        }
-
-        foreach (var id in Enum.GetValues<PrayerId>()) {
-            if (string.Equals(LocalizationManager.TranslatePrayer(id), value, StringComparison.CurrentCultureIgnoreCase)) {
-                prayer = id;
-                return true;
-            }
-        }
-
-        prayer = PrayerId.Fajr;
         return false;
     }
 

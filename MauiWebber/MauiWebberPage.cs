@@ -197,7 +197,7 @@ public class MauiWebberPage : ContentPage {
 
         var windowsWebView = _windowsLayoutView
             ?? throw new InvalidOperationException("Windows WebView2 handler did not initialize; refusing insecure file: navigation.");
-        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--force-renderer-accessibility");
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", MauiWebber.MauiWebberWebView2.BrowserArguments());
         await windowsWebView.EnsureCoreWebView2Async();
         _windowsCoreWebView2 = windowsWebView.CoreWebView2
             ?? throw new InvalidOperationException("Windows CoreWebView2 did not initialize; refusing insecure file: navigation.");
