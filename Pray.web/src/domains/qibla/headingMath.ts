@@ -23,16 +23,22 @@ const DEG = Math.PI / 180;
 // Below this horizontal component the axis points (almost) straight up/down and has no meaningful heading.
 const MIN_HORIZONTAL = 0.1;
 
-function pickAxis(top: [number, number], back: [number, number]): DeviceHeading | null {
+// The top edge is used until the phone is tilted past ~66° (horizontal share 0.4). Its heading does not depend on
+// roll, so tilting never looks like turning. Switching at 45° (the old "whichever is more horizontal" rule) made a
+// slightly rolled phone jump by tens of degrees mid-tilt.
+const TOP_AXIS_MIN_HORIZONTAL = 0.4;
+
+/** `screenUp` = the screen faces the sky (device +Z has a positive up component). */
+function pickAxis(top: [number, number], back: [number, number], screenUp: boolean): DeviceHeading | null {
   const topLength = Math.hypot(top[0], top[1]);
   const backLength = Math.hypot(back[0], back[1]);
-  // Flat or tilted phone: the top edge. Phone held upright (camera forward): the rear camera direction.
-  if (topLength >= backLength && topLength >= MIN_HORIZONTAL) {
-    return { heading: normalizeDegrees(Math.atan2(top[0], top[1]) / DEG), axis: "top" };
-  }
-  if (backLength >= MIN_HORIZONTAL) {
-    return { heading: normalizeDegrees(Math.atan2(back[0], back[1]) / DEG), axis: "back" };
-  }
+  const heading = (axis: [number, number], name: HeadingAxis): DeviceHeading =>
+    ({ heading: normalizeDegrees(Math.atan2(axis[0], axis[1]) / DEG), axis: name });
+  // Flat or tilted phone, screen up: the top edge. Upright or tilted past upright: the rear camera direction
+  // (past upright the top edge points backwards, so it is never used with the screen facing down).
+  if (screenUp && topLength >= TOP_AXIS_MIN_HORIZONTAL) return heading(top, "top");
+  if (backLength >= MIN_HORIZONTAL && (!screenUp || backLength > topLength)) return heading(back, "back");
+  if (topLength >= MIN_HORIZONTAL) return heading(top, "top");
   return null;
 }
 
@@ -48,7 +54,7 @@ export function headingFromEuler(alpha: number, beta: number, gamma: number): De
   // R = Rz(alpha)·Rx(beta)·Ry(gamma); device +Y (top) and −Z (back) in earth (east, north).
   const top: [number, number] = [-sa * cb, ca * cb];
   const back: [number, number] = [-ca * sg - sa * sb * cg, -sa * sg + ca * sb * cg];
-  return pickAxis(top, back);
+  return pickAxis(top, back, cb * cg >= 0);
 }
 
 /** Heading from a device→earth unit quaternion [x, y, z, w] (Generic Sensor AbsoluteOrientationSensor). */
@@ -57,7 +63,7 @@ export function headingFromQuaternion(quaternion: readonly number[]): DeviceHead
   const [x, y, z, w] = quaternion;
   const top: [number, number] = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z)];
   const back: [number, number] = [-2 * (x * z + w * y), -2 * (y * z - w * x)];
-  return pickAxis(top, back);
+  return pickAxis(top, back, 1 - 2 * (x * x + y * y) >= 0);
 }
 
 /**
