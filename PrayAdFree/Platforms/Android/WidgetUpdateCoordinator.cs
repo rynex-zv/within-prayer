@@ -32,7 +32,7 @@ internal static class WidgetUpdateCoordinator {
         var tasbihIds = manager.GetAppWidgetIds(new ComponentName(context, Java.Lang.Class.FromType(typeof(TasbihWidgetProvider)))) ?? [];
 
         if (tasbihIds.Length > 0) {
-            TasbihWidgetProvider.UpdateWidgets(context, manager, tasbihIds);
+            await TasbihWidgetProvider.UpdateWidgetsAsync(context, manager, tasbihIds).ConfigureAwait(false);
         }
 
         AndroidPrayerWidgetData? prayerData = null;

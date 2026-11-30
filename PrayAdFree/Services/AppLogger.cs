@@ -19,10 +19,9 @@ public sealed class AppLogger : IAppLogger {
     private readonly Timer _eventFlushTimer;
 
     public AppLogger() {
-        var root = OperatingSystem.IsWindows()
-            ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
-            : FileSystem.AppDataDirectory;
-        var logRoot = Path.Combine(root, "PrayAdFreeLogs");
+        var logRoot = OperatingSystem.IsWindows()
+            ? AppLogLocation.WindowsRoot()
+            : Path.Combine(FileSystem.AppDataDirectory, "PrayAdFreeLogs");
         Directory.CreateDirectory(logRoot);
         _exceptionPath = Path.Combine(logRoot, "PrayAdFree.log");
         _eventPath = Path.Combine(logRoot, "PrayAdFree-events.log");
