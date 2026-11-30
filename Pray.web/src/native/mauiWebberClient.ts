@@ -234,7 +234,9 @@ function elapsed(started: number): number {
 
 function logBridge(event: string, detail: Record<string, unknown>): void {
   const payload = { event, ...redact(detail) };
-  console.info(`[pray.bridge] ${JSON.stringify(payload)}`);
+  // On native hosts every console line and trace is itself a bridge message: only when tracing is enabled.
+  const verbose = typeof window === "undefined" || !window.mauiWebber || (window as Window & { __prayBridgeTrace?: boolean }).__prayBridgeTrace === true;
+  if (verbose) console.info(`[pray.bridge] ${JSON.stringify(payload)}`);
   if (typeof window !== "undefined") {
     const callId = typeof detail.callId === "number" ? detail.callId : undefined;
     window.__prayRpcPendingCalls ??= new Set<number>();
@@ -242,7 +244,7 @@ function logBridge(event: string, detail: Record<string, unknown>): void {
     if (["success", "failure", "error"].includes(event) && callId !== undefined) window.__prayRpcPendingCalls.delete(callId);
     window.dispatchEvent(new CustomEvent("pray:rpc-timing", { detail: payload }));
   }
-  if (event !== "start") {
+  if (event !== "start" && verbose) {
     mauiTrace(`bridge.${event}`, payload);
   }
 }

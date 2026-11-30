@@ -14,7 +14,13 @@ using MauiWebber;
 
 namespace Pray_Ad_Free {
     public static class MauiProgram {
-        public static MauiApp CreateMauiApp() {
+        /// <summary>PRAY_BRIDGE_TRACE=true|false wins; otherwise tracing follows automation runs (E2E diagnostics).</summary>
+    private static bool BridgeTracingEnabled() {
+        var value = Environment.GetEnvironmentVariable("PRAY_BRIDGE_TRACE");
+        return bool.TryParse(value, out var explicitValue) ? explicitValue : AutomationRuntime.IsEnabled;
+    }
+
+    public static MauiApp CreateMauiApp() {
             LocalizationBootstrapper.EnsureInitialized();
 
             var builder = MauiApp.CreateBuilder();
@@ -206,7 +212,7 @@ namespace Pray_Ad_Free {
                 UpdatePolicy = MauiWebberUpdatePolicy.LocalFirst,
                 RollbackEnabled = true,
                 IntegrityMode = MauiWebberIntegrityMode.OptionalHash,
-                AppendJsLog = true,
+                AppendJsLog = BridgeTracingEnabled(),
                 RequiredContractVersion = WebContractExporter.SchemaVersion
             });
             builder.Services.AddSingleton(sp => new MauiWebberUpdater(

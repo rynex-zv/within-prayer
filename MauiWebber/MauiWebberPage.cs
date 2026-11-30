@@ -28,7 +28,7 @@ public class MauiWebberPage : ContentPage {
     private readonly IMauiWebberLogger _logger;
     private readonly string? _initialRoute;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
-    private readonly SemaphoreSlim _scriptGate = new(1, 1);
+    private bool Tracing => _updater.Options.AppendJsLog;
     private bool _loaded;
     private bool _firstTodaySnapshotLogged;
     private int _shakeCount;
@@ -110,10 +110,10 @@ public class MauiWebberPage : ContentPage {
     private async Task PublishApplicationEventAsync(object value) {
         try {
             var json = JsonSerializer.Serialize(value, JsonOptions);
-            _logger.Log("ApplicationEvent.Dispatch", $"ms={_stopwatch.ElapsedMilliseconds};payload={json}");
+            if (Tracing) _logger.Log("ApplicationEvent.Dispatch", $"ms={_stopwatch.ElapsedMilliseconds};payload={json}");
             var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:app-event',{{detail:{json}}}));";
             await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
-            _logger.Log("ApplicationEvent.Delivered", $"ms={_stopwatch.ElapsedMilliseconds}");
+            if (Tracing) _logger.Log("ApplicationEvent.Delivered", $"ms={_stopwatch.ElapsedMilliseconds}");
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.PublishApplicationEvent");
         }
@@ -217,7 +217,7 @@ public class MauiWebberPage : ContentPage {
     private async void OnWindowsWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args) {
         try {
             var message = args.TryGetWebMessageAsString();
-            _logger.Log("WebView2.MessageReceived", $"ms={_stopwatch.ElapsedMilliseconds};length={message?.Length ?? 0}");
+            if (Tracing) _logger.Log("WebView2.MessageReceived", $"ms={_stopwatch.ElapsedMilliseconds};length={message?.Length ?? 0}");
             if (!string.IsNullOrWhiteSpace(message)) {
                 await HandleRpcJsonAsync(message).ConfigureAwait(false);
             }
@@ -514,7 +514,7 @@ public class MauiWebberPage : ContentPage {
         [Android.Webkit.JavascriptInterface]
         [Export("postMessage")]
         public void PostMessage(string json) {
-            _page._logger.Log("AndroidBridge.MessageReceived", $"length={json?.Length ?? 0}");
+            if (_page.Tracing) _page._logger.Log("AndroidBridge.MessageReceived", $"length={json?.Length ?? 0}");
             _ = _page.HandleRpcJsonAsync(json ?? string.Empty);
         }
     }
@@ -621,7 +621,7 @@ public class MauiWebberPage : ContentPage {
 
         var data = await _rpcHandler.HandleAsync(request.Method, request.Payload, CancellationToken.None).ConfigureAwait(false);
         var rpcElapsed = _stopwatch.ElapsedMilliseconds - rpcStarted;
-        _logger.Log("Rpc.Handled", $"method={request.Method};ms={rpcElapsed}");
+        if (Tracing) _logger.Log("Rpc.Handled", $"method={request.Method};ms={rpcElapsed}");
         if (rpcElapsed > 300 && !IsInteractiveOperation(request.Method)) {
             _logger.Log("Rpc.BudgetExceeded", $"method={request.Method};ms={rpcElapsed};budgetMs=300");
         }
@@ -917,8 +917,9 @@ public class MauiWebberPage : ContentPage {
                 }, 1000);
               }
 
+              window.__prayBridgeTrace = appendJSlog;
               function traceBridgeResolve(id, found, pendingBefore, pendingAfter) {
-                if (typeof id === 'string' && id.indexOf('trace-') === 0) return;
+                if (!appendJSlog || (typeof id === 'string' && id.indexOf('trace-') === 0)) return;
                 var payload = {
                   id: 'trace-' + Date.now().toString(36) + Math.random().toString(36).slice(2),
                   method: 'mauiWebber.trace',
@@ -1016,8 +1017,9 @@ public class MauiWebberPage : ContentPage {
 
     private async Task ResolveAsync(string id, MauiWebberRpcResponse response) {
         var started = _stopwatch.ElapsedMilliseconds;
-        _logger.Log("Resolve.Start", $"id={id};ok={response.Ok};ms={started}");
-        await _scriptGate.WaitAsync().ConfigureAwait(false);
+        if (Tracing) _logger.Log("Resolve.Start", $"id={id};ok={response.Ok};ms={started}");
+        // No global lock: each response is matched by id, and posting already runs on the UI thread in order.
+        // The former single-slot gate made every response wait for the previous one's full round trip.
         try {
 #if WINDOWS
             var envelope = new {
@@ -1044,12 +1046,10 @@ public class MauiWebberPage : ContentPage {
             var script = $"window.mauiWebber&&window.mauiWebber.__resolve({JsonSerializer.Serialize(id)}, {JsonSerializer.Serialize(response, JsonOptions)});";
             await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
 #endif
-            _logger.Log("Resolve.End", $"id={id};elapsed={_stopwatch.ElapsedMilliseconds - started}");
+            if (Tracing) _logger.Log("Resolve.End", $"id={id};elapsed={_stopwatch.ElapsedMilliseconds - started}");
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.Resolve");
             throw;
-        } finally {
-            _scriptGate.Release();
         }
     }
 }
