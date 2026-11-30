@@ -1,4 +1,5 @@
 {
+  "PrayerTimesPolarUnavailable": "Bu tarihte burada güneş doğmuyor veya batmıyor, bu yüzden namaz vakitleri hesaplanamıyor. Vakitlerini takip etmek için daha düşük enlemde bir şehir seçin.",
   "about": "About",
   "appStorage": "Uygulama depolama alanı",
   "backendRestoreHint": "Temizlemeden sonra uygulama sunucudan yeni veriler isteyecek.",

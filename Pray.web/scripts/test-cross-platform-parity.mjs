@@ -21,7 +21,15 @@ const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.r
 const out = resolve(process.cwd(), "automation-results", "parity");
 mkdirSync(out, { recursive: true });
 
-const location = { useGps: false, country: "SA", countryName: "Saudi Arabia", city: "Makkah", locationSource: "manual" };
+// Catalog city (fixed zone), a daylight-saving zone with a 12-hour clock, and a high-latitude point where the
+// high-latitude rule decides Fajr/Isha (numerically the most sensitive case).
+const scenarios = [
+  { name: "makkah-en", language: "en", location: { useGps: false, country: "SA", countryName: "Saudi Arabia", city: "Makkah", locationSource: "manual" } },
+  { name: "makkah-ar", language: "ar", location: { useGps: false, country: "SA", countryName: "Saudi Arabia", city: "Makkah", locationSource: "manual" } },
+  { name: "amsterdam-en-12h", language: "en", clockFormat: "12h", location: { useGps: false, country: "NL", countryName: "Netherlands", city: "Amsterdam", locationSource: "manual" } },
+  // Norway has no automatic method (MethodResolver refuses to guess), so the method is chosen explicitly.
+  { name: "tromso-ar", language: "ar", adhan: { calculationMethod: "MuslimWorldLeague", highLatitudeRule: "SeventhOfTheNight" }, location: { useGps: false, country: "NO", countryName: "Norway", city: "Tromsø", latitude: 69.6492, longitude: 18.9553, timeZoneId: "Europe/Oslo", locationSource: "manual" } },
+];
 const reads = [
   ["app.getShellSnapshot", {}],
   ["today.getSnapshot", {}],
@@ -73,29 +81,31 @@ function diff(a, b, path = "", out = []) {
   return out;
 }
 
-async function runScenario(page, language) {
+async function runScenario(page, { language, location, clockFormat, adhan = {} }) {
   await page.waitForFunction(() => window.prayerCompanion?.isReady?.() === true && typeof window.prayerCompanion.call === "function", null, { timeout: 60_000 });
   const call = (name, payload) => page.evaluate(([n, p]) => window.prayerCompanion.call(n, p), [name, payload]);
+  for (const [field, value] of Object.entries(adhan)) await call("settings.update", { section: "adhan", field, value });
   await call("settings.update", { section: "locations", field: "value", value: location });
   await call("settings.update", { section: "theme", field: "language", value: language });
+  if (clockFormat) await call("settings.update", { section: "adhan", field: "clockFormat", value: clockFormat });
   const results = {};
   for (const [name, payload] of reads) results[`${name}${payload.section ? `:${payload.section}` : ""}`] = normalize(await call(name, payload));
   return results;
 }
 
-async function web(language) {
+async function web(scenario) {
   const browser = await chromium.launch({ channel: "msedge", headless: true });
   try {
     const page = await (await browser.newContext({ serviceWorkers: "block", locale: "en-US", timezoneId: "Europe/Amsterdam" })).newPage();
     await page.route("https://ipapi.co/**", (route) => route.abort());
     await page.goto(webUrl);
-    return await runScenario(page, language);
+    return await runScenario(page, scenario);
   } finally {
     await browser.close();
   }
 }
 
-async function windows(language) {
+async function windows(scenario) {
   const settings = join(automationState, "app_settings.json");
   const backup = `${settings}.parity-backup`;
   if (existsSync(settings)) renameSync(settings, backup);
@@ -115,7 +125,7 @@ async function windows(language) {
       if (!page) await new Promise((r) => setTimeout(r, 500));
     }
     if (!page) throw new Error("Windows app page not found");
-    return await runScenario(page, language);
+    return await runScenario(page, scenario);
   } finally {
     await browser?.close().catch(() => undefined);
     app.kill();
@@ -127,13 +137,13 @@ async function windows(language) {
 
 if (!existsSync(exe)) throw new Error(`Windows app not found: ${exe}`);
 let failures = 0;
-for (const language of ["en", "ar"]) {
-  const [w, n] = [await web(language), await windows(language)];
-  writeFileSync(join(out, `web-${language}.json`), JSON.stringify(w, null, 2));
-  writeFileSync(join(out, `windows-${language}.json`), JSON.stringify(n, null, 2));
+for (const scenario of scenarios) {
+  const [w, n] = [await web(scenario), await windows(scenario)];
+  writeFileSync(join(out, `web-${scenario.name}.json`), JSON.stringify(w, null, 2));
+  writeFileSync(join(out, `windows-${scenario.name}.json`), JSON.stringify(n, null, 2));
   for (const key of Object.keys(w)) {
     const differences = diff(w[key], n[key]);
-    console.log(`${differences.length ? "DIFF" : "SAME"} [${language}] ${key}`);
+    console.log(`${differences.length ? "DIFF" : "SAME"} [${scenario.name}] ${key}`);
     for (const line of differences) console.log(`     ${line}`);
     failures += differences.length ? 1 : 0;
   }
