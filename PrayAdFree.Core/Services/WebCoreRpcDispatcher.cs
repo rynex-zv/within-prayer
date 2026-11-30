@@ -43,8 +43,6 @@ public sealed class WebCoreRpcDispatcher {
 
     private LocationSettings Location => _settingsService.Load().Location;
 
-    private bool FollowsDeviceTimeZone() =>
-        string.IsNullOrWhiteSpace(Location.Source) || string.Equals(Location.Source, "gps", StringComparison.OrdinalIgnoreCase);
     public AppRevision CaptureRevision() => _revisions.Snapshot();
 
     /// <summary>The effective UI language (shared settings; "auto" follows the browser language).</summary>
@@ -52,15 +50,8 @@ public sealed class WebCoreRpcDispatcher {
 
     public object? Dispatch(string method, JsonElement payload) {
         _deviceLanguage = ReadNestedString(payload, "_platform", "language") ?? _deviceLanguage;
-        var platformTimeZone = ReadNestedString(payload, "_platform", "timeZoneId");
-        // Same rule as the native host (LocationProvider/IpLocationService): only a device-derived (GPS or
-        // legacy unspecified) location follows the device time zone. IP and manual locations keep the zone
-        // stored with them, so a manual city is never recalculated in the browser's zone.
-        if (!string.IsNullOrWhiteSpace(platformTimeZone) && FollowsDeviceTimeZone() &&
-            !string.Equals(Location.TimeZoneId, platformTimeZone, StringComparison.Ordinal)) {
-            var settings = _settingsService.Load();
-            _settingsService.Save(settings with { Location = settings.Location with { TimeZoneId = platformTimeZone } });
-        }
+        // The location's time zone comes from its coordinates (CoordinateTimeZone, applied on load/save), never
+        // from the browser: a VPN-reported place used to get the device zone and showed shifted prayer times.
         var operationKind = WebContractExporter.Classify(method);
         var domain = ReadNestedString(payload, "_rpc", "domain") ?? method.Split('.')[0];
         var ifRevision = ReadNestedLong(payload, "_query", "ifRevision");

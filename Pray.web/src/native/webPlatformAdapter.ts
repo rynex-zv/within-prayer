@@ -438,7 +438,10 @@ async function getBrowserGpsLocation(labels: WebLabels): Promise<PreparedLocatio
   if (!navigator.geolocation) throw new Error(label(labels, "webGpsUnavailable"));
   const position = await getCurrentBrowserPosition(labels);
   return {
-    source: "gps",
+    // The browser reports how accurate its position is. GPS and Wi-Fi positioning are metres to a few hundred
+    // metres; a PC without a GPS chip falls back to the network (the IP, also through a VPN): kilometres. That is
+    // an IP location and is labelled so, not "GPS".
+    source: position.coords.accuracy > NETWORK_POSITION_METERS ? "ip" : "gps",
     latitude: position.coords.latitude,
     longitude: position.coords.longitude,
     address: await reverseAddressWithRetry(position.coords.latitude, position.coords.longitude),
@@ -454,39 +457,66 @@ async function reverseAddressWithRetry(latitude: number, longitude: number): Pro
   return null;
 }
 
+type IpLookup = NonNullable<PreparedLocation["address"]> & { latitude: number; longitude: number; timeZoneId?: string };
+const IP_CACHE_KEY = "pray.ipLocation.v1";
+const NETWORK_POSITION_METERS = 5000;
+
+/**
+ * Location from the public IP, used only while GPS is not allowed. One geolocation lookup per public-IP change:
+ * the unlimited IP echo (api.ipify.org) is asked first and the saved result is reused while the address is the
+ * same. Calling ipapi.co on every 15-minute refresh got the app rate-limited (HTTP 429). ipwho.is is the
+ * fallback provider. Same rule as the native IpLocationService.
+ */
 async function getBrowserIpLocation(labels: WebLabels): Promise<PreparedLocation> {
-  const response = await withTimeout(fetch("https://ipapi.co/json/", {
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  }), 12000, label(labels, "webGpsTimedOut"), labels);
-  if (!response.ok) {
-    throw new Error(label(labels, "webGpsUnavailable"));
+  const cached = readIpCache();
+  const ip = await fetchJson<{ ip?: string }>("https://api.ipify.org?format=json").then((value) => value?.ip).catch(() => undefined);
+  let lookup = cached && ip && cached.ip === ip ? cached.result : undefined;
+  if (!lookup) {
+    lookup = await lookupIpApi() ?? await lookupIpWhoIs() ?? cached?.result;
+    if (lookup && ip) localStorage.setItem(IP_CACHE_KEY, JSON.stringify({ ip, result: lookup }));
   }
-
-  const payload = await response.json() as {
-    city?: string;
-    region?: string;
-    country_name?: string;
-    country_code?: string;
-    latitude?: number;
-    longitude?: number;
-    timezone?: string;
-  };
-  if (!hasUsableCoordinates(payload.latitude, payload.longitude)) {
-    throw new Error(label(labels, "webInvalidCoordinates"));
-  }
-
+  if (!lookup) throw new Error(label(labels, "webGpsUnavailable"));
   return {
     source: "ip",
-    latitude: payload.latitude!,
-    longitude: payload.longitude!,
-    timeZoneId: typeof payload.timezone === "string" ? payload.timezone : undefined,
-    address: {
-      city: payload.city ?? payload.region ?? "",
-      country: payload.country_name ?? "",
-      countryCode: (payload.country_code ?? "").toUpperCase(),
-    },
+    latitude: lookup.latitude,
+    longitude: lookup.longitude,
+    timeZoneId: lookup.timeZoneId,
+    address: { city: lookup.city, country: lookup.country, countryCode: lookup.countryCode },
   };
+}
+
+function readIpCache(): { ip: string; result: IpLookup } | undefined {
+  try {
+    const value = JSON.parse(localStorage.getItem(IP_CACHE_KEY) ?? "null") as { ip?: string; result?: IpLookup } | null;
+    return value?.ip && value.result && hasUsableCoordinates(value.result.latitude, value.result.longitude) ? { ip: value.ip, result: value.result } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchJson<T>(url: string): Promise<T | undefined> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal });
+    return response.ok ? await response.json() as T : undefined;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function lookupIpApi(): Promise<IpLookup | undefined> {
+  const payload = await fetchJson<{ city?: string; region?: string; country_name?: string; country_code?: string; latitude?: number; longitude?: number; timezone?: string }>("https://ipapi.co/json/").catch(() => undefined);
+  if (!payload || !hasUsableCoordinates(payload.latitude, payload.longitude)) return undefined;
+  return { city: payload.city ?? payload.region ?? "", country: payload.country_name ?? "", countryCode: (payload.country_code ?? "").toUpperCase(),
+    latitude: payload.latitude!, longitude: payload.longitude!, timeZoneId: typeof payload.timezone === "string" ? payload.timezone : undefined };
+}
+
+async function lookupIpWhoIs(): Promise<IpLookup | undefined> {
+  const payload = await fetchJson<{ success?: boolean; city?: string; region?: string; country?: string; country_code?: string; latitude?: number; longitude?: number; timezone?: { id?: string } }>("https://ipwho.is/").catch(() => undefined);
+  if (!payload?.success || !hasUsableCoordinates(payload.latitude, payload.longitude)) return undefined;
+  return { city: payload.city ?? payload.region ?? "", country: payload.country ?? "", countryCode: (payload.country_code ?? "").toUpperCase(),
+    latitude: payload.latitude!, longitude: payload.longitude!, timeZoneId: payload.timezone?.id };
 }
 
 function hasUsableCoordinates(latitude?: number, longitude?: number): boolean {

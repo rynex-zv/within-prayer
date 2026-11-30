@@ -10,7 +10,7 @@ public sealed class InMemorySettingsRepository : ISettingsRepository {
     private AppSettings _value;
 
     public InMemorySettingsRepository(AppSettings initial) {
-        _value = initial;
+        _value = CoordinateTimeZone.Normalize(initial);
     }
 
     public event EventHandler? Committed;
@@ -18,7 +18,7 @@ public sealed class InMemorySettingsRepository : ISettingsRepository {
     public AppSettings Load() => _value;
 
     public void Save(AppSettings settings) {
-        _value = settings ?? throw new ArgumentNullException(nameof(settings));
+        _value = CoordinateTimeZone.Normalize(settings ?? throw new ArgumentNullException(nameof(settings)));
         Committed?.Invoke(this, EventArgs.Empty);
     }
 }
