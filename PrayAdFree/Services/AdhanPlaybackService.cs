@@ -1275,34 +1275,8 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             _settingsService.Save(normalizedSettings);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var currentDate = DateTime.Today;
-        var currentMonth = await _prayerTimesService
-            .GetMonthAsync(normalizedSettings, currentDate.Year, currentDate.Month, CancellationToken.None)
+        var finalDays = await NotificationScheduleWindow.BuildAsync(_prayerTimesService, normalizedSettings, DateTime.Today, CancellationToken.None)
             .ConfigureAwait(false);
-
-        var daysToSchedule = currentMonth.Days
-            .Where(item => item.Date >= today)
-            .OrderBy(item => item.Date)
-            .ToList();
-
-        if (daysToSchedule.Count < 30) {
-            var nextMonthDate = currentDate.AddMonths(1);
-            var nextMonth = await _prayerTimesService
-                .GetMonthAsync(normalizedSettings, nextMonthDate.Year, nextMonthDate.Month, CancellationToken.None)
-                .ConfigureAwait(false);
-
-            foreach (var day in nextMonth.Days.Where(item => item.Date >= today).OrderBy(item => item.Date)) {
-                daysToSchedule.Add(day);
-            }
-        }
-
-        var finalDays = daysToSchedule
-            .GroupBy(item => item.Date)
-            .Select(group => group.First())
-            .OrderBy(item => item.Date)
-            .Take(45)
-            .ToList();
 
         if (finalDays.Count == 0) {
             return;

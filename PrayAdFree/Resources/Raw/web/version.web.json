@@ -1,9 +1,9 @@
 {
-  "version": "0.0.1.535",
-  "build": 535,
-  "legacyVersion": "535",
+  "version": "0.0.1.540",
+  "build": 540,
+  "legacyVersion": "540",
   "cacheEpoch": 1,
-  "minimumSupportedVersion": "0.0.1.535",
-  "manifest": "/webber-manifest.json?v=535",
-  "generatedAt": "2026-11-30T16:58:45.080Z"
+  "minimumSupportedVersion": "0.0.1.540",
+  "manifest": "/webber-manifest.json?v=540",
+  "generatedAt": "2026-11-30T17:13:20.204Z"
 }
