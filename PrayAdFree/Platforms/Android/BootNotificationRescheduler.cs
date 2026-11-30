@@ -26,7 +26,7 @@ internal static class BootNotificationRescheduler {
             LocalizationBootstrapper.EnsureInitialized(settings.Language);
 
             var prayerTimesService = CreatePrayerTimesService(context);
-            var days = await BuildDaysToScheduleAsync(prayerTimesService, settings).ConfigureAwait(false);
+            var days = await NotificationScheduleWindow.BuildAsync(prayerTimesService, settings, DateTime.Today, CancellationToken.None).ConfigureAwait(false);
             if (days.Count == 0) {
                 Log.Warn(LogTag, "No upcoming days found while rescheduling after boot.");
                 return;
@@ -60,40 +60,12 @@ internal static class BootNotificationRescheduler {
             cacheDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         }
 
-        var client = new AladhanPrayerTimesClient(new HttpClient());
+        // The same offline engine the app uses (MauiProgram registers SharedCorePrayerTimesClient). The online
+        // Aladhan client gave different minutes, failed without network right after boot, and wrote its months
+        // into the cache under the shared engine's key, so the app then showed and scheduled those times too.
+        var client = new SharedCorePrayerTimesClient(new WebPrayerMonthFactory());
         var cache = new PrayerTimesCache(cacheDirectory!);
         return new PrayerTimesService(client, cache);
-    }
-
-    private static async Task<List<PrayerDay>> BuildDaysToScheduleAsync(PrayerTimesService prayerTimesService, AppSettings settings) {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var currentDate = DateTime.Today;
-        var currentMonth = await prayerTimesService
-            .GetMonthAsync(settings, currentDate.Year, currentDate.Month, CancellationToken.None)
-            .ConfigureAwait(false);
-
-        var daysToSchedule = currentMonth.Days
-            .Where(item => item.Date >= today)
-            .OrderBy(item => item.Date)
-            .ToList();
-
-        if (daysToSchedule.Count < 30) {
-            var nextMonthDate = currentDate.AddMonths(1);
-            var nextMonth = await prayerTimesService
-                .GetMonthAsync(settings, nextMonthDate.Year, nextMonthDate.Month, CancellationToken.None)
-                .ConfigureAwait(false);
-
-            foreach (var day in nextMonth.Days.Where(item => item.Date >= today).OrderBy(item => item.Date)) {
-                daysToSchedule.Add(day);
-            }
-        }
-
-        return daysToSchedule
-            .GroupBy(item => item.Date)
-            .Select(group => group.First())
-            .OrderBy(item => item.Date)
-            .Take(45)
-            .ToList();
     }
 
     private static bool ShouldSchedule(AppSettings settings) {
