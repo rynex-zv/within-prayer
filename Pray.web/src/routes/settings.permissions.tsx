@@ -4,8 +4,7 @@ import { SectionBlock } from "@/components/SettingsFormControls";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { platformIntents } from "@/client/applicationClient";
-import { nativeBackendReady } from "@/client/applicationClient";
-import { watchBrowserPermissionChanges } from "@/native/webPlatformAdapter";
+import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { useEffect } from "react";
 
 export const Route = createFileRoute("/settings/permissions")({
@@ -20,10 +19,7 @@ type PermissionsSnapshot = {
 function PermissionsPage() {
   const t = useAppLabels();
   const { data, refresh } = useProjection<PermissionsSnapshot>("settings.getSnapshot", { section: "permissions" }, "settings.permissions");
-  useEffect(() => {
-    if (nativeBackendReady()) return;
-    return watchBrowserPermissionChanges(() => { void refresh(true); }, false);
-  }, [refresh]);
+  useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
   if (!data) return null;
   const alarmMode = data.alarmMode ?? { title: t("permissions"), status: t("status_error"), description: "" };
   const permissions = Array.isArray(data.items) ? data.items : [];
@@ -51,12 +47,12 @@ function PermissionsPage() {
                 <div className="mt-1 text-xs text-muted-foreground">{permission.description}</div>
                 {permission.fallback ? <div className="mt-1 text-xs text-muted-foreground">{permission.fallback}</div> : null}
                 <div data-selector-name={`permissions:status:${permission.id}`} className="mt-2 text-xs font-medium text-primary">
-                  {permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : t("permissionNotGranted")}
+                  {permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}
                 </div>
               </div>
               <button
                 type="button"
-                disabled={permission.isGranted}
+                disabled={permission.isGranted || permission.permissionState === "unsupported"}
                 onClick={() => request(permission.id)}
                 data-selector-name={`permissions:request:${permission.id}`}
                 className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50"

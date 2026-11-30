@@ -2,8 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useEffect, useRef, useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
-import { executeCommand, nativeBackendReady, platformIntents, updateSettingsSection } from "@/client/applicationClient";
-import { watchBrowserPermissionChanges } from "@/native/webPlatformAdapter";
+import { executeCommand, platformIntents, updateSettingsSection } from "@/client/applicationClient";
+import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { Card } from "@/components/Card";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { Field } from "@/components/Field";
@@ -63,7 +63,6 @@ function OnboardingPage() {
   const [finishError, setFinishError] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState<string | null>(null);
-  const [grantedPermissions, setGrantedPermissions] = useState<Set<string>>(() => new Set());
   const navigate = useNavigate();
   const language = useAppStore((state) => state.language);
   const languages = useAppStore((state) => state.languages);
@@ -76,10 +75,7 @@ function OnboardingPage() {
       void navigate({ to: "/", replace: true });
     }
   }, [data?.completed, navigate]);
-  useEffect(() => {
-    if (nativeBackendReady()) return;
-    return watchBrowserPermissionChanges(() => { void refresh(true); }, false);
-  }, [refresh]);
+  useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
   useEffect(() => {
     if (!data || step !== 2) {
       autoLocationStep.current = false;
@@ -102,9 +98,12 @@ function OnboardingPage() {
   const languageOptions = languages.length ? languages : (data.languages ?? []);
   const selectedLanguage = language || data.language || "en";
   const permissionItems = Array.isArray(data.permissions) ? data.permissions : (data.permissions?.items ?? []);
-  const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true || grantedPermissions.has(permission.id?.toLowerCase() ?? "");
-  const permissionSummary = permissionItems.length
-    ? `${permissionItems.filter(isPermissionGranted).length} / ${permissionItems.length}`
+  // Only the OS state counts: a request that merely opened system settings has not granted anything.
+  const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true;
+  // Items the platform cannot grant (e.g. background alarms in a browser) are shown but not counted.
+  const grantableItems = permissionItems.filter((permission) => permission.permissionState !== "unsupported");
+  const permissionSummary = grantableItems.length
+    ? `${grantableItems.filter(isPermissionGranted).length} / ${grantableItems.length}`
     : t("permissionStatus");
   const locationPermission = permissionItems.find((permission) => permission.id?.toLowerCase() === "location");
   const locationPermissionGranted = !!locationPermission && isPermissionGranted(locationPermission);
@@ -153,7 +152,6 @@ function OnboardingPage() {
     const permission = await platformIntents.requestPermission("location");
     const refreshed = permission.ok && await refreshAutomaticLocation({ force: true });
     if (refreshed) {
-      setGrantedPermissions((current) => new Set(current).add("location"));
       await refresh(true);
     } else if (!permission.ok) {
       setFinishError(permission.error);
@@ -270,11 +268,11 @@ function OnboardingPage() {
                         <div className="text-sm font-semibold" data-selector-name={`onboarding:permission-title:${permission.id ?? index}`}>{permission.title ?? permission.name ?? t("permissions")}</div>
                         {permission.description ? <div className="mt-1 text-xs text-muted-foreground" data-selector-name={`onboarding:permission-description:${permission.id ?? index}`}>{permission.description}</div> : null}
                       </div>
-                      {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : t("permissionNotGranted")}</span> : null}
+                      {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}</span> : null}
                     </div>
                     <button
                       type="button"
-                      disabled={requestingPermission !== null || permission.action?.toLowerCase() === "unavailable"}
+                      disabled={requestingPermission !== null || permission.action?.toLowerCase() === "unavailable" || permission.permissionState === "unsupported"}
                       onClick={async () => {
                         const id = permission.id?.toLowerCase() ?? "";
                         if (!id || requestingPermission) return;
@@ -285,7 +283,6 @@ function OnboardingPage() {
                         setRequestingPermission(id);
                         const result = await platformIntents.requestPermission(id);
                         if (result.ok) {
-                          setGrantedPermissions((current) => new Set(current).add(id));
                           const confirmed = result.data as { items?: PermissionItem[] };
                           if (confirmed?.items) setData({ ...data, permissions: confirmed });
                           await refresh(true);
@@ -318,14 +315,6 @@ function OnboardingPage() {
               else {
                 const confirmed = result.data as { items?: PermissionItem[] };
                 if (confirmed?.items) setData({ ...data, permissions: confirmed });
-                setGrantedPermissions((current) => {
-                  const next = new Set(current);
-                  for (const permission of permissionItems) {
-                    const id = permission.id?.toLowerCase();
-                    if (id === "location" || id === "notifications") next.add(id);
-                  }
-                  return next;
-                });
                 await refresh(true);
               }
               setRequestingPermission(null);

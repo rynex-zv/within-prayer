@@ -8,13 +8,17 @@ public sealed record BuiltinAdhanSound(string Key, string LabelKey);
 
 /// <summary>What a host can offer for prayer alerts. Everything else about these settings is shared.</summary>
 /// <param name="Platform">"web", "android", "windows" or "ios".</param>
-/// <param name="BuiltinSounds">Adhan recordings bundled with the host (native ships audio files; the browser does not).</param>
+/// <param name="BuiltinSounds">Adhan recordings offered by the host. Native ships the files; the browser fetches the same
+/// files from <c>adhan/&lt;key&gt;.mp3</c> only when one plays, so every platform offers the same choices.</param>
 /// <param name="IsCustomSoundAvailable">Whether an imported sound can still be played (native checks the file exists).</param>
 public sealed record PrayerAlertPlatform(
     string Platform,
     IReadOnlyList<BuiltinAdhanSound> BuiltinSounds,
     Func<CustomAdhanSound, bool> IsCustomSoundAvailable) {
-    public static PrayerAlertPlatform Browser { get; } = new("web", [], _ => true);
+    public static IReadOnlyList<BuiltinAdhanSound> SharedBuiltinCatalog { get; } =
+        Enumerable.Range(1, 9).Select(index => new BuiltinAdhanSound($"adhan_builtin_{index:00}", $"Sound_Builtin_{index}")).ToArray();
+
+    public static PrayerAlertPlatform Browser { get; } = new("web", SharedBuiltinCatalog, _ => true);
 }
 
 /// <summary>

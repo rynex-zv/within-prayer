@@ -1,6 +1,7 @@
 import type { BridgeResponse } from "./mauiWebberClient";
 import { pickAndStoreBrowserAdhanSound, playBrowserAdhanSound, removeBrowserAdhanSound, stopActiveBrowserAdhanSound } from "./browserAdhanSounds";
 import { automationRuntimeActive } from "../automation/config";
+import { nativeBackendReady } from "../client/applicationClient";
 import { canReuseConfirmedGpsLocation, resolveAutomaticLocationSource } from "./locationResumePolicy";
 
 export type BrowserCoreCall = <T>(method: string, payload?: unknown) => Promise<BridgeResponse<T> | undefined>;
@@ -249,6 +250,29 @@ export function watchBrowserPermissionChanges(listener: (states: BrowserPermissi
     locationStatus?.removeEventListener("change", publish);
     window.removeEventListener("focus", publish);
     document.removeEventListener("visibilitychange", onVisible);
+  };
+}
+
+/**
+ * Calls `listener` whenever permissions may have changed, on every platform. Browser: the Permissions API change
+ * event plus focus/visibility (notifications have no change event). Native: the host pushes a fresh snapshot on
+ * resume; focus/visibility also covers returning from system settings without a resume (Windows).
+ */
+export function watchPermissionChanges(listener: () => void): () => void {
+  if (!nativeBackendReady()) return watchBrowserPermissionChanges(listener, false);
+  let last = 0;
+  const check = () => {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (now - last < 500) return; // focus + visibilitychange arrive together
+    last = now;
+    listener();
+  };
+  window.addEventListener("focus", check);
+  document.addEventListener("visibilitychange", check);
+  return () => {
+    window.removeEventListener("focus", check);
+    document.removeEventListener("visibilitychange", check);
   };
 }
 

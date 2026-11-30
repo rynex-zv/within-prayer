@@ -354,6 +354,12 @@ if (phone) {
   await writeFile(indexPath, embeddedHtml, 'utf8');
   await rm(resolve(process.cwd(), distDir, 'downloads'), { recursive: true, force: true });
 }
+if (!phone) {
+  // Built-in adhan recordings for the browser (same files as the native apps). Fetched only when one plays.
+  const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
+  await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
+  await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
+}
 await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : [])]);
 if (!love) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
