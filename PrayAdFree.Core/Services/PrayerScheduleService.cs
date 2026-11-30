@@ -82,6 +82,8 @@ public sealed class PrayerScheduleService {
                 hijriDate = LocalizedHijri(day.Hijri, language),
                 gregorianDate = GregorianDate(now, language),
                 currentTime = Clock(now, settings, seconds: true),
+                // The live clock on Today ticks in the LOCATION's zone, never the device's.
+                timeZoneId = LocationClock.Zone(settings.Location.TimeZoneId) is null ? null : settings.Location.TimeZoneId,
                 nextPrayerId = snapshot.NextPrayerId.ToString(),
                 nextPrayerClock = Clock(next, settings),
                 nextPrayerBaseClock = Clock(snapshot.NextPrayerBaseTime ?? next, settings),
@@ -114,6 +116,8 @@ public sealed class PrayerScheduleService {
                 hijriDate = string.Empty,
                 gregorianDate = GregorianDate(now, language),
                 currentTime = Clock(now, settings, seconds: true),
+                // The live clock on Today ticks in the LOCATION's zone, never the device's.
+                timeZoneId = LocationClock.Zone(settings.Location.TimeZoneId) is null ? null : settings.Location.TimeZoneId,
                 nextPrayerId = "Fajr",
                 nextPrayerClock = string.Empty,
                 nextPrayerBaseClock = string.Empty,
