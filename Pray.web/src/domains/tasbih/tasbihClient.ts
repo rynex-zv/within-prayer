@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { useConfirmedProjection } from "@/hooks/useProjection";
 import { appClient } from "@/client/appClient";
 import { getClientState, useClientStore } from "@/client/clientStore";
 
@@ -24,7 +25,7 @@ export function useTasbih(): {
   selectPreset: (id: string) => Promise<void>;
   invokeSettings: (action: string, payload: unknown) => Promise<boolean>;
 } {
-  const data = useClientStore((state) => state.confirmed[PROJECTION] as TasbihSnapshot | undefined) ?? null;
+  const data = useConfirmedProjection<TasbihSnapshot>(PROJECTION);
   const request = useClientStore((state) => state.requests["query:tasbih.getSnapshot||"]);
 
   const refresh = useCallback(async () => {

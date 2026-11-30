@@ -106,6 +106,9 @@ public static class WebContractExporter {
     public static RpcOperationKind Classify(string name) => name switch {
         "app.bootstrap" or "app.getShellSnapshot" or "app.getLocalization" or "app.getLanguageObject" or
         "today.getSnapshot" or "calendar.getSnapshot" or "qibla.getSnapshot" or
+        // Sensor lifecycle changes no saved state. As commands they emitted "qibla changed" events that invalidated
+        // the Qibla projection, which stopped and restarted the sensor in an endless loop on native hosts.
+        "qibla.startSensor" or "qibla.stopSensor" or
         "tasbih.getSnapshot" or "alarm.getSnapshot" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" => RpcOperationKind.Query,

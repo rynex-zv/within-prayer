@@ -1,9 +1,9 @@
 {
-  "version": "0.0.1.485",
-  "build": 485,
-  "legacyVersion": "485",
+  "version": "0.0.1.498",
+  "build": 498,
+  "legacyVersion": "498",
   "cacheEpoch": 1,
-  "minimumSupportedVersion": "0.0.1.485",
-  "manifest": "/webber-manifest.json?v=485",
-  "generatedAt": "2026-11-29T21:33:53.345Z"
+  "minimumSupportedVersion": "0.0.1.498",
+  "manifest": "/webber-manifest.json?v=498",
+  "generatedAt": "2026-11-30T13:01:09.021Z"
 }

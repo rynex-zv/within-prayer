@@ -183,4 +183,15 @@
 		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' != 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation)" />
 		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' == 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation);VITE_WIDGET_DEVELOPMENT=true" />
 	</Target>
+	<!-- MauiAsset globs are evaluated before BuildPhoneFrontend runs. When a frontend build changes the SET of
+	     web files (new chunk names, automation builds), the stale list made the embedded manifest reference files
+	     that were never copied, and the app failed to start. Re-collect the embedded web output after it is built. -->
+	<Target Name="RefreshEmbeddedWebAssets" AfterTargets="BuildPhoneFrontend" Condition="'$(BuildFrontend)' == 'true' and '$(SkipFrontendBuild)' != 'true'">
+		<ItemGroup>
+			<_FreshEmbeddedWebAsset Include="Resources\Raw\web\**" />
+			<MauiAsset Remove="Resources\Raw\web\**" />
+			<!-- Metadata must be qualified: an unqualified %(RecursiveDir) here would batch over every MauiAsset. -->
+			<MauiAsset Include="@(_FreshEmbeddedWebAsset)" LogicalName="web\%(_FreshEmbeddedWebAsset.RecursiveDir)%(_FreshEmbeddedWebAsset.Filename)%(_FreshEmbeddedWebAsset.Extension)" />
+		</ItemGroup>
+	</Target>
 </Project>

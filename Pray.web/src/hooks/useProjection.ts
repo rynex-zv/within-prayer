@@ -15,7 +15,12 @@ export function useProjection<T>(method: string, payload?: unknown, explicitKey?
   payloadRef.current = payload;
   const confirmed = useClientStore((state) => state.confirmed[projectionKey] as T | undefined);
   const confirmedPayload = useClientStore((state) => state.confirmedPayload[projectionKey]);
-  const data = confirmed ?? null;
+  // Stale-while-revalidate: when an event invalidates the projection, keep showing the last confirmed value until
+  // the refetch lands (dropping to null made screens flash their skeletons and tore down live sensors).
+  const lastConfirmed = useRef<{ key: string; value: T } | null>(null);
+  const identity = `${projectionKey}|${payloadKey}`;
+  if (confirmed !== undefined) lastConfirmed.current = { key: identity, value: confirmed };
+  const data = confirmed ?? (lastConfirmed.current?.key === identity ? lastConfirmed.current.value : null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(confirmed === undefined);
 
@@ -50,4 +55,15 @@ export function useProjection<T>(method: string, payload?: unknown, explicitKey?
   }, [confirmed === undefined, confirmedPayload, payloadKey, refresh]);
 
   return { data, error, loading: loading && !data, refresh, setData };
+}
+
+/**
+ * Reads a confirmed projection by key, keeping the last confirmed value while an invalidation refetches it, so a
+ * screen never drops back to its loading skeleton (or tears down live state) between two valid snapshots.
+ */
+export function useConfirmedProjection<T>(projectionKey: string): T | null {
+  const confirmed = useClientStore((state) => state.confirmed[projectionKey] as T | undefined);
+  const last = useRef<{ key: string; value: T } | null>(null);
+  if (confirmed !== undefined) last.current = { key: projectionKey, value: confirmed };
+  return confirmed ?? (last.current?.key === projectionKey ? last.current.value : null);
 }

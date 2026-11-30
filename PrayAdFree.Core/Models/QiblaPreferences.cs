@@ -30,10 +30,14 @@ public sealed class QiblaPreferences {
     public QiblaDirectionMode DirectionMode { get; init; } = QiblaDirectionMode.Both;
     public QiblaHeadingMode HeadingMode { get; init; } = QiblaHeadingMode.Sensor;
     public double ManualHeading { get; init; }
+    private readonly string _displayMode = "compass";
+    private readonly string _visualFilter = "none";
+
     /// <summary>"compass" or "map". Persisted on every platform (was in-memory only on native).</summary>
-    public string DisplayMode { get; init; } = "compass";
+    /// <remarks>Settings files written before this field existed deserialize it as null; null means the default.</remarks>
+    public string DisplayMode { get => _displayMode; init => _displayMode = string.IsNullOrWhiteSpace(value) ? "compass" : value; }
     /// <summary>"none", "night" or "contrast". Persisted on every platform (was in-memory only on native).</summary>
-    public string VisualFilter { get; init; } = "none";
+    public string VisualFilter { get => _visualFilter; init => _visualFilter = string.IsNullOrWhiteSpace(value) ? "none" : value; }
 
     /// <summary>Copy with changes. Every copy site goes through this so no field is silently dropped.</summary>
     public QiblaPreferences With(
