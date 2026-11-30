@@ -14,7 +14,7 @@ using MauiWebber;
 namespace Pray_Ad_Free {
     public static class MauiProgram {
         /// <summary>PRAY_BRIDGE_TRACE=true|false wins; otherwise tracing follows automation runs (E2E diagnostics).</summary>
-    private static bool BridgeTracingEnabled() {
+    internal static bool BridgeTracingEnabled() {
         var value = Environment.GetEnvironmentVariable("PRAY_BRIDGE_TRACE");
         return bool.TryParse(value, out var explicitValue) ? explicitValue : AutomationRuntime.IsEnabled;
     }
