@@ -12,9 +12,7 @@ using Pray_Ad_Free.Platforms.Android;
 namespace Pray_Ad_Free.Services;
 
 public sealed class NativeAppBackend {
-    private static readonly JsonSerializerOptions WidgetJsonOptions = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
     private readonly TodayWebRpcHandler _today;
-    private readonly IQiblaProjectionSource _qibla;
     private readonly ISettingsRepository _settingsService;
     private readonly PrayerDataService _dataService;
     private readonly IAppPermissionCenterService _permissionCenter;
@@ -34,13 +32,10 @@ public sealed class NativeAppBackend {
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
     private readonly PrayerScheduleService _schedule;
+    private readonly WidgetRpcService _widgetRpc;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
-    private readonly WidgetProjectionFactory _widgetProjectionFactory = new();
-    private readonly WidgetLayoutResolver _widgetLayoutResolver = new();
-    private readonly WebPrayerMonthFactory _widgetPrayerFactory = new();
-    private readonly IslamicOccasionCatalog _islamicOccasions = new();
     private readonly object _bootstrapSync = new();
     private Task<object>? _bootstrapTask;
     private DateTime _bootstrapCreatedUtc;
@@ -50,7 +45,6 @@ public sealed class NativeAppBackend {
 
     public NativeAppBackend(
         TodayWebRpcHandler today,
-        IQiblaProjectionSource qibla,
         ISettingsRepository settingsService,
         PrayerDataService dataService,
         IAppPermissionCenterService permissionCenter,
@@ -68,7 +62,6 @@ public sealed class NativeAppBackend {
         IWindowsWidgetStartupRegistration windowsWidgetStartup,
         IAppLogger logger) {
         _today = today;
-        _qibla = qibla;
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
@@ -91,6 +84,7 @@ public sealed class NativeAppBackend {
         _logger = logger;
         _operations = operations;
         _widgets = widgets;
+        _widgetRpc = new WidgetRpcService(widgets, settingsService, () => _shell.Language(), _schedule, QueueWindowsWidgetRefresh);
         _windowsWidgetPublisher = windowsWidgetPublisher;
         _windowsWidgetCompanion = windowsWidgetCompanion;
         _windowsWidgetStartup = windowsWidgetStartup;
@@ -209,15 +203,10 @@ public sealed class NativeAppBackend {
             "external.reportIssue" => QueuePlatformOperation(method, "external", payload, OpenIssueReportAsync),
             "settings.getSnapshot" => await GetSettingsSnapshotAsync(payload).ConfigureAwait(false),
             "settings.update" => await SetSettingsFieldAsync(payload).ConfigureAwait(false),
-            "widgets.getCatalog" => WidgetProfileService.Catalog,
-            "widgets.getProfiles" => _widgets.Snapshot(),
-            "widgets.createProfile" => CreateWidgetProfile(payload),
-            "widgets.updateProfile" => UpdateWidgetProfile(payload),
-            "widgets.duplicateProfile" => DuplicateWidgetProfile(payload),
-            "widgets.deleteProfile" => DeleteWidgetProfile(payload),
-            "widgets.getPreview" => BuildWidgetPreview(payload),
-            "widgets.getInstalledInstances" => _widgets.Snapshot().Assignments,
-            "widgets.assignProfile" => AssignWidgetProfile(payload),
+            // Same Core widget service as the browser backend; the host refreshes the Windows widget board on change.
+            "widgets.getCatalog" or "widgets.getProfiles" or "widgets.createProfile" or "widgets.updateProfile" or
+            "widgets.duplicateProfile" or "widgets.deleteProfile" or "widgets.getPreview" or "widgets.getInstalledInstances" or
+            "widgets.assignProfile" => _widgetRpc.Execute(method, payload),
             "widgets.companion.getState" => _windowsWidgetCompanion.GetState(),
             "widgets.companion.updateSettings" => await UpdateWidgetCompanionSettingsAsync(payload, cancellationToken).ConfigureAwait(false),
             "widgets.companion.open" => await _windowsWidgetCompanion.OpenAsync(cancellationToken).ConfigureAwait(false),
@@ -1037,18 +1026,9 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<object> BuildOnboardingSnapshotAsync() {
-        var permissionSettings = await BuildPermissionsSettingsAsync().ConfigureAwait(false);
-        var settings = _settingsService.Load();
-        return new {
-            language = ResolveLanguage(settings.Language),
-            languages = LocalizationManager.GetAvailableLanguages().Select(item => new { code = item.Code, name = item.Name }).ToList(),
-            steps = new[] { T("language"), T("PermissionsTitle"), T("Location") },
-            step = "location",
-            title = T("OnboardingLocationTitle"),
-            subtitle = T("OnboardingManualLocationHint"),
-            permissions = permissionSettings,
-            location = _location.Snapshot(_shell.Language())
-        };
+        // Same Core projection as the browser; the native host supplies its own permission list.
+        var permissions = await BuildPermissionsSettingsAsync().ConfigureAwait(false);
+        return _shell.Onboarding(permissions, _location.Snapshot(_shell.Language()));
     }
 
     private static string T(string key) {
@@ -1061,53 +1041,8 @@ public sealed class NativeAppBackend {
             : language;
     }
 
-    private object CreateWidgetProfile(JsonElement payload) {
-        var templateText = RequireString(payload, "template");
-        if (!Enum.TryParse<WidgetTemplateKind>(templateText, true, out var template)) {
-            throw new ArgumentException($"Unknown widget template '{templateText}'.", "template");
-        }
-        var profile = _widgets.Create(template, ReadString(payload, "name"));
-        QueueWindowsWidgetRefresh("create-profile");
-        var preview = TryBuildRequestedWidgetPreview(payload, profile);
-        return new { profile, document = _widgets.Snapshot(), preview };
-    }
-
-    private object UpdateWidgetProfile(JsonElement payload) {
-        var id = RequireString(payload, "id");
-        if (!TryGetObject(payload, "patch", out var value)) throw new ArgumentException("Widget profile patch is required.", "patch");
-        var patch = JsonSerializer.Deserialize<WidgetProfilePatch>(value.GetRawText(), WidgetJsonOptions)
-            ?? throw new ArgumentException("Widget profile patch is required.", "patch");
-        var profile = _widgets.Update(id, patch);
-        QueueWindowsWidgetRefresh("update-profile");
-        var preview = TryBuildRequestedWidgetPreview(payload, profile);
-        return new { profile, document = _widgets.Snapshot(), preview };
-    }
-
-    private object DuplicateWidgetProfile(JsonElement payload) {
-        var profile = _widgets.Duplicate(RequireString(payload, "id"), ReadString(payload, "name"));
-        QueueWindowsWidgetRefresh("duplicate-profile");
-        return new { profile, document = _widgets.Snapshot() };
-    }
-
-    private object DeleteWidgetProfile(JsonElement payload) {
-        var document = _widgets.Delete(RequireString(payload, "id"));
-        QueueWindowsWidgetRefresh("delete-profile");
-        return new { document };
-    }
-
-    private object AssignWidgetProfile(JsonElement payload) {
-        if (!TryGetObject(payload, "assignment", out var value)) throw new ArgumentException("Widget assignment is required.", "assignment");
-        var assignment = JsonSerializer.Deserialize<WidgetInstanceAssignment>(value.GetRawText(), WidgetJsonOptions)
-            ?? throw new ArgumentException("Widget assignment is required.", "assignment");
-        var confirmed = _widgets.Assign(assignment);
-        QueueWindowsWidgetRefresh("assign-profile");
-        return new { assignment = confirmed, document = _widgets.Snapshot() };
-    }
-
     private async Task<object> UpdateWidgetCompanionSettingsAsync(JsonElement payload, CancellationToken cancellationToken) {
-        if (!payload.TryGetProperty("patch", out var patchValue)) throw new ArgumentException("Widget companion settings patch is required.");
-        var patch = JsonSerializer.Deserialize<WidgetCompanionSettingsPatch>(patchValue.GetRawText(), WidgetJsonOptions)
-            ?? throw new ArgumentException("Widget companion settings patch is invalid.");
+        var patch = WidgetRpcService.ParseCompanionPatch(payload);
         var previous = _widgets.Snapshot().Companion;
         if (patch.StartWithWindows.HasValue && !_windowsWidgetStartup.SetEnabled(patch.StartWithWindows.Value)) {
             throw new InvalidOperationException("Windows rejected the Companion startup registration change.");
@@ -1128,64 +1063,6 @@ public sealed class NativeAppBackend {
         if (!OperatingSystem.IsWindows()) return;
         _ = _windowsWidgetPublisher.RefreshAsync(reason);
     }
-
-    private object BuildWidgetPreview(JsonElement payload) {
-        var profile = TryGetObject(payload, "profile", out var profileValue)
-            ? _widgets.ValidatePreview(JsonSerializer.Deserialize<WidgetProfile>(profileValue.GetRawText(), WidgetJsonOptions)
-                ?? throw new ArgumentException("Widget preview profile is required.", "profile"))
-            : _widgets.Find(RequireString(payload, "profileId"));
-        if (!TryGetObject(payload, "capabilities", out var value)) throw new ArgumentException("Widget capabilities are required.", "capabilities");
-        var capabilities = JsonSerializer.Deserialize<WidgetHostCapabilities>(value.GetRawText(), WidgetJsonOptions)
-            ?? throw new ArgumentException("Widget capabilities are required.", "capabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(ReadString(payload, "language") ?? ResolveLanguage(LocalizationManager.CurrentLanguage)));
-    }
-
-    private object? TryBuildRequestedWidgetPreview(JsonElement payload, WidgetProfile profile) {
-        if (!TryGetObject(payload, "previewCapabilities", out var value)) return null;
-        var capabilities = JsonSerializer.Deserialize<WidgetHostCapabilities>(value.GetRawText(), WidgetJsonOptions)
-            ?? throw new ArgumentException("Widget preview capabilities are invalid.", "previewCapabilities");
-        return BuildWidgetPreview(profile, capabilities, NormalizeWidgetLanguage(ReadString(payload, "previewLanguage") ?? ResolveLanguage(LocalizationManager.CurrentLanguage)));
-    }
-
-    private object BuildWidgetPreview(WidgetProfile profile, WidgetHostCapabilities capabilities, string language) {
-        WidgetProjection projection;
-        try {
-            var settings = _dataService.LoadSettings();
-            var now = _schedule.LocalNow(settings);
-            var today = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now));
-            var tomorrow = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-            var tasbih = TasbihService.WidgetInput(settings.Tasbih);
-            projection = _widgetProjectionFactory.Build(
-                today,
-                tomorrow,
-                settings,
-                now,
-                language,
-                settings.Location.Source,
-                tasbih.PresetName,
-                tasbih.ItemText,
-                tasbih.Count,
-                tasbih.Target);
-        } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            projection = _widgetProjectionFactory.Error(exception.Message, ResolveLanguage(LocalizationManager.CurrentLanguage));
-        }
-        return new {
-            profile,
-            projection,
-            renderTree = _widgetLayoutResolver.Resolve(profile, projection, capabilities)
-        };
-    }
-
-    private static string RequireString(JsonElement payload, string propertyName) =>
-        ReadString(payload, propertyName) is { } value && !string.IsNullOrWhiteSpace(value)
-            ? value
-            : throw new ArgumentException($"Missing '{propertyName}'.", propertyName);
-
-    private static string NormalizeWidgetLanguage(string language) => language switch {
-        "ar" => "ar",
-        "en" => "en",
-        _ => throw new ArgumentException($"Unsupported widget preview language '{language}'.", "language")
-    };
 
     private static string? ReadString(JsonElement payload, string propertyName) {
         if (payload.ValueKind != JsonValueKind.Object ||
