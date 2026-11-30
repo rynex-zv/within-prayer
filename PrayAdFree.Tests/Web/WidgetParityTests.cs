@@ -82,6 +82,20 @@ public sealed partial class WidgetParityTests {
         Assert.DoesNotContain("TryReadWidgetPreviewRequest", web, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Home_screen_and_windows_widgets_use_the_preview_projection_and_language_rule() {
+        var root = FindRepoRoot();
+        foreach (var path in new[] {
+            Path.Combine(root, "PrayAdFree", "Services", "WindowsWidgetProjectionPublisher.cs"),
+            Path.Combine(root, "PrayAdFree", "Platforms", "Android", "AndroidWidgetEnvironment.cs")
+        }) {
+            var source = File.ReadAllText(path);
+            Assert.Contains("WidgetRpcService.BuildProjection(", source, StringComparison.Ordinal);
+            Assert.Contains("AppShellService.ResolveLanguage(", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("? \"ar\" : \"en\"", source, StringComparison.Ordinal); // "auto" must follow the device
+        }
+    }
+
     [GeneratedRegex("[0-9a-f]{32}")]
     private static partial Regex Guid32();
 

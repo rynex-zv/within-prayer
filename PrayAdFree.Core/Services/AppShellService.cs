@@ -32,11 +32,14 @@ public sealed class AppShellService {
 
     public string Language() => ResolveLanguage(_settings.Load().Language);
 
-    public string ResolveLanguage(string? language) {
+    public string ResolveLanguage(string? language) => ResolveLanguage(language, _deviceLanguage());
+
+    /// <summary>The effective UI language on every surface (app, previews, home-screen and Windows widgets).</summary>
+    public static string ResolveLanguage(string? language, string? deviceLanguage) {
         if (!string.IsNullOrWhiteSpace(language) && !string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase)) {
             return WebCatalog.NormalizeLanguage(language);
         }
-        var device = (_deviceLanguage() ?? "").Trim();
+        var device = (deviceLanguage ?? "").Trim();
         var code = device.Length >= 2 ? device[..2].ToLowerInvariant() : "";
         return WebCatalog.IsSupportedLanguage(code) ? code : "en";
     }
