@@ -3,6 +3,8 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs } from "./BottomTabs";
 import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, useAppStore } from "@/state/appStore";
 import { cn } from "@/lib/utils";
+import { appClient } from "@/client/appClient";
+import { coreContract } from "@/generated/core-contract";
 import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 
@@ -34,6 +36,8 @@ declare global {
       isReady: () => boolean;
       navigate: (route: string) => Promise<boolean>;
       currentRoute: () => string;
+      /** One RPC through the selected backend (WASM in a browser, native in the apps); used by cross-platform parity checks. */
+      call: (name: string, payload?: unknown) => Promise<unknown>;
       inspect: () => {
         route: string;
         lang: string;
@@ -218,6 +222,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         return true;
       },
       currentRoute: () => pathname,
+      call: async (name: string, payload?: unknown) => {
+        const contract = coreContract.rpcContracts.find((item) => item.name === name);
+        if (!contract) throw new Error(`Unknown RPC ${name}`);
+        const domain = (contract as { domain?: string }).domain ?? name.split(".")[0];
+        const result = contract.kind === "query"
+          ? await appClient.query({ name, payload, domain, projectionKey: `parity.${name}`, ifRevision: 0 })
+          : await appClient.command({ name, payload, domain });
+        if (!result.ok) throw new Error(result.error.message);
+        return result.data;
+      },
       inspect: () => ({
         route: pathname,
         lang: shell.language,
