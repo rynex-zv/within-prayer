@@ -80,7 +80,8 @@ for (const file of await walk(rootPath)) {
 }
 
 files.sort((a, b) => a.path.localeCompare(b.path));
-const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/'));
+// Downloads and the adhan recordings (28 MB) are fetched on demand, never precached or part of an app update.
+const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/') && !file.path.startsWith('adhan/'));
 
 await writeFile(
   join(rootPath, 'webber-manifest.json'),

@@ -56,6 +56,7 @@ public static class WebContractExporter {
         "tasbih.moveItem",
         "tasbih.removeItem",
         "alarm.getSnapshot",
+        "alerts.getUpcoming",
         "alarm.snooze",
         "alarm.stop",
         "alarm.test",
@@ -109,7 +110,7 @@ public static class WebContractExporter {
         // Sensor lifecycle changes no saved state. As commands they emitted "qibla changed" events that invalidated
         // the Qibla projection, which stopped and restarted the sensor in an endless loop on native hosts.
         "qibla.startSensor" or "qibla.stopSensor" or
-        "tasbih.getSnapshot" or "alarm.getSnapshot" or "settings.getSnapshot" or
+        "tasbih.getSnapshot" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" => RpcOperationKind.Query,
         "alarm.test" or "notification.test" or

@@ -619,6 +619,7 @@
   "permissionGranted": "Granted",
   "permissionDenied": "Denied in browser settings",
   "permissionNotGranted": "Not granted",
+  "permissionUnavailable": "Not available in the browser",
   "locationAddressUnavailable": "Coordinates were received, but the city and country could not be resolved. Retry GPS, choose IP, or enter the location manually.",
   "widgets": "Widgets",
   "widgetsSubtitle": "Profiles, previews, and installed widgets",

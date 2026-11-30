@@ -208,7 +208,14 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("refreshAppLocation(\"gps\")", today, StringComparison.Ordinal);
         Assert.Contains("refreshAppLocation(\"ip\")", today, StringComparison.Ordinal);
         Assert.Contains("today:location-choice", today, StringComparison.Ordinal);
-        Assert.Contains("watchBrowserPermissionChanges", permissions, StringComparison.Ordinal);
+        // Both permission screens re-check on every platform (native: host push on resume + focus/visibility).
+        Assert.Contains("watchPermissionChanges", permissions, StringComparison.Ordinal);
+        Assert.Contains("watchPermissionChanges", onboarding, StringComparison.Ordinal);
+        Assert.DoesNotContain("grantedPermissions", onboarding, StringComparison.Ordinal);
+        var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        var center = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "AppPermissionCenterService.cs"));
+        Assert.Contains("_ = PublishPermissionsAsync(\"resume\")", native, StringComparison.Ordinal);
+        Assert.DoesNotContain("SnapshotLifetime", center, StringComparison.Ordinal);
         Assert.Contains("await confirmAppLocation(confirmedLocation)", onboarding, StringComparison.Ordinal);
         Assert.Contains("visibilitychange", shell, StringComparison.Ordinal);
         Assert.Contains("resumeAppState", shell, StringComparison.Ordinal);

@@ -105,6 +105,22 @@ public sealed class NativeAppBackend {
     private void OnAppResumed(object? sender, EventArgs args) {
         MauiWebberEventHub.Publish(_revisions.Changed("app", null, "backend.resumed", invalidationKey: "app.*"));
         MauiWebberEventHub.Publish(_revisions.Changed("today", null, "domain.invalidated", invalidationKey: "today.snapshot"));
+        _ = PublishPermissionsAsync("resume");
+    }
+
+    /// <summary>
+    /// Permissions change outside the app (system settings, the OS revoking unused permissions). On every resume the
+    /// current OS state is pushed to the page, so the Permissions and onboarding screens never show a stale state.
+    /// </summary>
+    private async Task PublishPermissionsAsync(string reason) {
+        try {
+            var permissions = await BuildPermissionsSettingsAsync().ConfigureAwait(false);
+            MauiWebberEventHub.Publish(_revisions.Changed("settings", null, "domain.changed",
+                payload: new { projectionKey = "settings.permissions", data = permissions }));
+            MauiWebberEventHub.Publish(_revisions.Changed("onboarding", null, "domain.invalidated", invalidationKey: "onboarding.snapshot"));
+        } catch (Exception exception) {
+            _logger.LogException(exception, $"NativeAppBackend.PublishPermissions.{reason}");
+        }
     }
 
     public Task PreloadAsync() {
@@ -189,6 +205,7 @@ public sealed class NativeAppBackend {
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" =>
                 _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
             "alarm.getSnapshot" => await GetAlarmSnapshotAsync().ConfigureAwait(false),
+            "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, _shell.Language(), new WebPrayerMonthFactory()),
             "alarm.snooze" => await SnoozeAlarmAsync(payload).ConfigureAwait(false),
             "alarm.stop" => await StopAlarmAsync().ConfigureAwait(false),
             "alarm.test" => QueuePlatformOperation(method, "alarm", payload, () => TestAdhanAlarmAsync(payload)),
