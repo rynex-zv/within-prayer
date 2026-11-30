@@ -1,0 +1,71 @@
+# Parity and build checks for every platform the app ships on.
+# iOS/Mac Catalyst have no device in development, so CI at least proves they compile against the shared Core.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-and-web:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Core and parity tests
+        run: dotnet test PrayAdFree.Tests -c Release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Pray.web/package-lock.json
+      - name: Web typecheck, architecture and Qibla checks
+        working-directory: Pray.web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run check:architecture
+          npm run test:qibla
+
+  android-and-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Pray.web/package-lock.json
+      - run: npm ci
+        working-directory: Pray.web
+      - run: dotnet workload install maui-android maui-windows
+      - name: Android
+        run: dotnet build PrayAdFree/PrayAdFree.csproj -f net10.0-android -c Debug
+      - name: Windows
+        run: dotnet build PrayAdFree/PrayAdFree.csproj -f net10.0-windows10.0.19041.0 -c Debug
+
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Pray.web/package-lock.json
+      - run: npm ci
+        working-directory: Pray.web
+      - run: dotnet workload install maui-ios maui-maccatalyst
+      - name: iOS (simulator build)
+        run: dotnet build PrayAdFree/PrayAdFree.csproj -f net10.0-ios -c Debug
+      - name: Mac Catalyst
+        run: dotnet build PrayAdFree/PrayAdFree.csproj -f net10.0-maccatalyst -c Debug
