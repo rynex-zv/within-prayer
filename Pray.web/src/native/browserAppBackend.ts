@@ -68,8 +68,9 @@ export function invalidateBrowserStateCache(): void {
   volatileState = undefined;
 }
 
-async function executeOperation<T>(method: string, payload?: unknown): Promise<BridgeResponse<T> | undefined> {
-  let state = volatileState ?? await readRecord();
+async function executeOperation<T>(method: string, payload?: unknown, attempt = 0): Promise<BridgeResponse<T> | undefined> {
+  const base = volatileState ?? await readRecord();
+  let state = base;
   const events: unknown[] = [];
   let stateChanged = false;
 
@@ -88,7 +89,15 @@ async function executeOperation<T>(method: string, payload?: unknown): Promise<B
   if (!response) return undefined;
 
   if (response.ok && state && (stateChanged || isMutation(method) || repositoryNeedsUpgrade)) {
-    await writeRecord(state);
+    // Compare-and-swap: another tab may have committed since this operation read `base`. Writing anyway would
+    // silently drop that tab's change. A pure Core operation is deterministic, so it is re-run on the fresh state;
+    // a platform operation (permissions, GPS, sounds) is not repeated and keeps last-writer-wins.
+    const committed = await writeRecord(state, platform ? undefined : { expected: base ?? null });
+    if (!committed) {
+      console.warn(`[pray.storage] conflict method=${method} attempt=${attempt + 1}; re-running on the committed state`);
+      if (attempt < 2) return executeOperation<T>(method, payload, attempt + 1);
+      throw new Error("Browser repository kept changing in another tab; the change was not saved.");
+    }
     repositoryNeedsUpgrade = false;
     console.info(`[pray.storage] committed method=${method} bytes=${state.length}`);
   }
@@ -223,17 +232,40 @@ async function readRecord(): Promise<string | undefined> {
   }
 }
 
-async function writeRecord(value: string): Promise<void> {
-  volatileState = value;
+/**
+ * Persists `value`. With `check`, the write happens only if the stored state is still `check.expected` (null: no
+ * record yet), inside the same readwrite transaction; otherwise nothing is written, the cache takes the committed
+ * state and `false` is returned.
+ */
+async function writeRecord(value: string, check?: { expected: string | null }): Promise<boolean> {
   try {
     const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
+    const committed = await new Promise<boolean>((resolve, reject) => {
       const transaction = db.transaction(STORE, "readwrite");
-      transaction.objectStore(STORE).put({ schemaVersion: SCHEMA_VERSION, data: value }, STATE_KEY);
-      transaction.oncomplete = () => resolve();
+      const store = transaction.objectStore(STORE);
+      let written = true;
+      const put = () => store.put({ schemaVersion: SCHEMA_VERSION, data: value }, STATE_KEY);
+      if (check) {
+        const current = store.get(STATE_KEY);
+        current.onsuccess = () => {
+          const record = current.result as string | { data?: string } | undefined;
+          const stored = typeof record === "string" ? record : typeof record?.data === "string" ? record.data : null;
+          if (stored === check.expected) {
+            put();
+          } else {
+            written = false;
+            volatileState = stored ?? undefined;
+          }
+        };
+      } else {
+        put();
+      }
+      transaction.oncomplete = () => resolve(written);
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     }).finally(() => db.close());
+    if (committed) volatileState = value;
+    return committed;
   } catch (error) {
     throw new Error("Browser repository could not persist; refusing to report a successful mutation.", { cause: error });
   }
