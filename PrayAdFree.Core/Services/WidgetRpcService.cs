@@ -115,19 +115,28 @@ public sealed class WidgetRpcService {
     }
 
     public object Preview(WidgetProfile profile, WidgetHostCapabilities capabilities, string language) {
-        WidgetProjection projection;
+        var settings = _settings.Load() with { Language = _language() };
+        var projection = BuildProjection(settings, _schedule.LocalNow(settings), language, _months, _projections);
+        return new { profile, projection, renderTree = _layout.Resolve(profile, projection, capabilities) };
+    }
+
+    /// <summary>
+    /// The widget projection for every surface: in-app previews (all platforms), the Windows widget board and
+    /// Android home-screen widgets. <paramref name="locationNow"/> is the location's wall clock (<see cref="LocationClock"/>).
+    /// </summary>
+    public static WidgetProjection BuildProjection(AppSettings settings, DateTime locationNow, string language,
+        WebPrayerMonthFactory? months = null, WidgetProjectionFactory? projections = null) {
+        months ??= new WebPrayerMonthFactory();
+        projections ??= new WidgetProjectionFactory();
         try {
-            var settings = _settings.Load() with { Language = _language() };
-            var now = _schedule.LocalNow(settings);
-            var day = _months.BuildDay(settings, DateOnly.FromDateTime(now));
-            var tomorrow = _months.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
+            var day = months.BuildDay(settings, DateOnly.FromDateTime(locationNow));
+            var tomorrow = months.BuildDay(settings, DateOnly.FromDateTime(locationNow.AddDays(1)));
             var tasbih = TasbihService.WidgetInput(settings.Tasbih);
-            projection = _projections.Build(day, tomorrow, settings, now, language, LocationService.SourceOf(settings.Location),
+            return projections.Build(day, tomorrow, settings, locationNow, language, LocationService.SourceOf(settings.Location),
                 tasbih.PresetName, tasbih.ItemText, tasbih.Count, tasbih.Target);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            projection = _projections.Error(exception.Message, language);
+            return projections.Error(exception.Message, language);
         }
-        return new { profile, projection, renderTree = _layout.Resolve(profile, projection, capabilities) };
     }
 
     private object? RequestedPreview(JsonElement payload, WidgetProfile profile) {

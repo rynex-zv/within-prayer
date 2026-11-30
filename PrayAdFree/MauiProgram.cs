@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.IO;
 using System;
@@ -9,7 +9,6 @@ using Plugin.LocalNotification.iOSOption;
 using Plugin.LocalNotification.WindowsOption;
 using Pray_Ad_Free.Pages;
 using Pray_Ad_Free.Services;
-using Pray_Ad_Free.ViewModels;
 using MauiWebber;
 
 namespace Pray_Ad_Free {
@@ -223,46 +222,14 @@ namespace Pray_Ad_Free {
             builder.Services.AddTransient<NativeAppBackend>();
             builder.Services.AddTransient<WebAppRpcHandler>();
 
-            builder.Services.AddTransient<HomeViewModel>();
-            builder.Services.AddTransient<CalendarViewModel>();
-            builder.Services.AddTransient<QiblaViewModel>();
-            builder.Services.AddSingleton<SettingsViewModel>();
-            builder.Services.AddTransient<AboutViewModel>();
-            builder.Services.AddTransient<TasbihViewModel>();
             builder.Services.AddSingleton<TodayApplicationService>();
-            builder.Services.AddSingleton<CalendarApplicationService>();
-            builder.Services.AddSingleton<QiblaApplicationService>();
-            builder.Services.AddSingleton<TasbihApplicationService>();
             builder.Services.AddSingleton<ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>());
-            builder.Services.AddSingleton<ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarApplicationService>());
-            builder.Services.AddSingleton<IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaApplicationService>());
-            builder.Services.AddSingleton<ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihApplicationService>());
             builder.Services.AddSingleton<IWindowsWidgetProjectionPublisher, WindowsWidgetProjectionPublisher>();
-            builder.Services.AddTransient<LanguageSelectionViewModel>();
-            builder.Services.AddTransient<AlarmRemindersViewModel>();
-            builder.Services.AddTransient<AppPermissionsViewModel>();
-            builder.Services.AddTransient<LocationSetupViewModel>();
-            builder.Services.AddTransient<OnboardingViewModel>();
 
-            builder.Services.AddTransient<HomePage>();
             builder.Services.AddTransient<TodayWebPage>();
 #if WINDOWS && PRAY_WIDGETS
             builder.Services.AddTransient<WidgetCompanionPage>();
 #endif
-            builder.Services.AddTransient<CalendarPage>();
-            builder.Services.AddTransient<QiblaPage>();
-            builder.Services.AddTransient<TasbihPage>();
-            builder.Services.AddTransient<SettingsPage>();
-            builder.Services.AddTransient<SettingsLocationsPage>();
-            builder.Services.AddTransient<SettingsDiagnosticsPage>();
-            builder.Services.AddTransient<SettingsAdhanPage>();
-            builder.Services.AddTransient<SettingsNotificationsPage>();
-            builder.Services.AddTransient<SettingsPermissionsPage>();
-            builder.Services.AddTransient<SettingsAlarmRemindersPage>();
-            builder.Services.AddTransient<SettingsTasbihPage>();
-            builder.Services.AddTransient<AboutPage>();
-            builder.Services.AddTransient<LanguageSelectionPage>();
-            builder.Services.AddTransient<OnboardingPage>();
             builder.Services.AddTransient<AppShell>();
 
             builder.Services.AddSingleton<AppPermissionCenterService>();
