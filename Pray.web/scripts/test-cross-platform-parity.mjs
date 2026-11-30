@@ -81,6 +81,14 @@ function diff(a, b, path = "", out = []) {
   return out;
 }
 
+/** Refuses to continue unless the app runs on the isolated automation data (never the user's real settings). */
+async function assertAutomationData(page) {
+  const bootstrap = await page.evaluate(() => window.prayerCompanion.call("app.bootstrap", {}));
+  if (bootstrap?.projections?.capabilities?.automation !== true) {
+    throw new Error("The Windows app is not an automation build (build with -p:PrayAutomation=true). Refusing to write: it would change the user's real settings.");
+  }
+}
+
 async function runScenario(page, { language, location, clockFormat, adhan = {} }) {
   await page.waitForFunction(() => window.prayerCompanion?.isReady?.() === true && typeof window.prayerCompanion.call === "function", null, { timeout: 60_000 });
   const call = (name, payload) => page.evaluate(([n, p]) => window.prayerCompanion.call(n, p), [name, payload]);
@@ -125,6 +133,8 @@ async function windows(scenario) {
       if (!page) await new Promise((r) => setTimeout(r, 500));
     }
     if (!page) throw new Error("Windows app page not found");
+    await page.waitForFunction(() => window.prayerCompanion?.isReady?.() === true, null, { timeout: 60_000 });
+    await assertAutomationData(page);
     return await runScenario(page, scenario);
   } finally {
     await browser?.close().catch(() => undefined);
