@@ -21,6 +21,7 @@
     "test:runtime-defects": "node --experimental-strip-types scripts/test-runtime-defects.mjs",
     "test:qibla": "node --experimental-strip-types scripts/test-qibla-heading.mjs",
     "test:windows": "node scripts/test-windows-app.mjs",
+    "test:parity": "node scripts/test-cross-platform-parity.mjs",
     "test:degraded-network": "node scripts/test-degraded-network.mjs",
     "automation:web": "node scripts/run-automation.mjs",
     "sync:wasm": "node scripts/sync-dev-wasm.mjs"
