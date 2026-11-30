@@ -37,7 +37,7 @@ function TodayPage() {
   const webUpdate = useWebUpdate();
   const locationRuntime = useAppStore((state) => state.locationRuntime);
   const renderTraceSent = useRef(false);
-  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime), [now, data?.currentTime]);
+  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId), [now, data?.currentTime, data?.timeZoneId]);
   const nextPrayerAt = useMemo(() => readNextPrayerTimestampFromSnapshot(data), [data]);
   const countdown = useMemo(() => formatCountdown(now, nextPrayerAt, data?.countdown), [now, nextPrayerAt, data?.countdown]);
   const progress = useMemo(() => calculatePrayerProgress(now, data), [now, data]);
@@ -90,11 +90,10 @@ function TodayPage() {
   }, [nextPrayerAt, runBoundaryRefresh]);
 
   useEffect(() => {
-    const midnight = new Date();
-    midnight.setHours(24, 0, 1, 0);
-    const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(midnight.getTime() - Date.now(), MAX_TIMER_MS));
+    // The date changes at midnight at the LOCATION, not at the device's midnight.
+    const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(msUntilMidnight(data?.timeZoneId) + 1000, MAX_TIMER_MS));
     return () => window.clearTimeout(timer);
-  }, [data?.gregorianDate, runBoundaryRefresh]);
+  }, [data?.gregorianDate, data?.timeZoneId, runBoundaryRefresh]);
 
   if (!data) return <SkeletonToday />;
   const text = L;
@@ -302,18 +301,33 @@ function TodayPage() {
   );
 }
 
-function formatCurrentTime(now: Date, sample?: string) {
+function formatCurrentTime(now: Date, sample?: string, timeZone?: string | null) {
   if (!sample) {
     return "";
   }
 
   const useTwelveHourClock = /\b(?:AM|PM)\b/i.test(sample);
-  return now.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: useTwelveHourClock,
-  });
+  // The clock ticks in the LOCATION's zone (from Core), never the device's.
+  const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: useTwelveHourClock };
+  try {
+    return now.toLocaleTimeString(undefined, timeZone ? { ...options, timeZone } : options);
+  } catch {
+    return now.toLocaleTimeString(undefined, options); // zone id unknown to this browser
+  }
+}
+
+function msUntilMidnight(timeZone?: string | null): number {
+  const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: timeZone ?? undefined, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+    const elapsed = (value("hour") * 3600 + value("minute") * 60 + value("second")) * 1000 + now.getMilliseconds();
+    return Math.max(1000, 86_400_000 - elapsed);
+  } catch {
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    return midnight.getTime() - now.getTime();
+  }
 }
 
 function LocationRecovery({ error, compact = false }: { error?: string; compact?: boolean }) {
