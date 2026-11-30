@@ -16,4 +16,6 @@ internal sealed class MauiWebberRpcResponse {
     public bool Ok { get; init; }
     public object? Data { get; init; }
     public string? Error { get; init; }
+    /// <summary>Time spent in the host handler, so the client can split host work from transport latency.</summary>
+    public long? HostMs { get; init; }
 }

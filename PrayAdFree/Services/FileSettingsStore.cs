@@ -31,13 +31,12 @@ public sealed class FileSettingsStore : ISettingsStore {
             throw new NotSupportedException("Only string settings are supported.");
         }
 
-        var tempPath = _path + ".tmp";
+        // Unique temp name (several stores can share one file, e.g. Android widgets and boot rescheduling) and a
+        // single replacing move: the settings file is never absent, so a crash mid-save cannot lose user data.
+        var tempPath = $"{_path}.{Guid.NewGuid():N}.tmp";
         try {
             File.WriteAllText(tempPath, text);
-            if (File.Exists(_path)) {
-                File.Delete(_path);
-            }
-            File.Move(tempPath, _path);
+            File.Move(tempPath, _path, overwrite: true);
             RpcObservability.RecordPersistenceWrite();
         } finally {
             if (File.Exists(tempPath)) {
