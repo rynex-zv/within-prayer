@@ -271,6 +271,16 @@ if (!phone) {
   await writeFile(resolve(process.cwd(), distDir, 'wasm', '_framework', 'web.config'), frameworkCacheConfig, 'utf8');
 }
 if (phone) {
+  // Keep the embedded file SET identical between normal and automation builds. MSBuild (notably the Windows App
+  // SDK packaging step) snapshots the asset list before the frontend build runs; a chunk that only exists in one
+  // mode broke the first build after switching modes (MSB3030 / XA2001). The stub is never loaded.
+  const runnerChunk = resolve(process.cwd(), distDir, 'assets', 'chunk-runner.js');
+  try {
+    await readFile(runnerChunk);
+  } catch {
+    await writeFile(runnerChunk, '// Automation runner is not part of this build.\nexport {};\n', 'utf8');
+  }
+
   const indexPath = resolve(process.cwd(), distDir, 'index.html');
   const html = await readFile(indexPath, 'utf8');
   const stylesheetPaths = new Set();
