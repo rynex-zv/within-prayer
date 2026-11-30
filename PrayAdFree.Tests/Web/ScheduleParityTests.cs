@@ -44,6 +44,19 @@ public sealed class ScheduleParityTests {
     }
 
     [Fact]
+    public void The_browser_engine_ships_culture_data_for_every_app_language() {
+        // The WASM runtime otherwise loads only the ICU slice for the *browser* locale (EFIGS for English), so an
+        // Arabic app on an English browser printed English dates while native printed Arabic.
+        var project = File.ReadAllText(Path.Combine(FindRepoRoot(), "PrayAdFree.WebBridge", "PrayAdFree.WebBridge.csproj"));
+        Assert.Contains("<BlazorIcuDataFileName>icudt_no_CJK.dat</BlazorIcuDataFileName>", project, StringComparison.Ordinal);
+        // icudt_no_CJK covers every non-CJK language; adding a CJK UI language needs the full ICU file instead.
+        Assert.All(WebCatalog.Languages, language => Assert.DoesNotContain(language.Code, new[] { "zh", "ja", "ko" }));
+        var arabic = PrayerScheduleService.GregorianDate(new DateTime(2026, 11, 30), "ar");
+        Assert.Contains("نوفمبر", arabic);
+        Assert.Contains("الاثنين", arabic);
+    }
+
+    [Fact]
     public void Calendar_navigation_is_session_state_and_marks_today_in_the_location_zone() {
         var service = Service(Makkah(), new DateTime(2026, 11, 30, 22, 30, 0, DateTimeKind.Utc)); // 01:30 Dec 1 in Makkah
         var current = JsonSerializer.SerializeToElement(service.Execute("calendar.getSnapshot"));
