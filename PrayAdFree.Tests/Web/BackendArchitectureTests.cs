@@ -28,48 +28,35 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Native_projection_ports_resolve_to_application_services_not_viewmodels() {
+    public void Native_today_port_resolves_to_its_application_service() {
         var root = FindRepoRoot();
         var registrations = File.ReadAllText(Path.Combine(root, "PrayAdFree", "MauiProgram.cs"));
-        foreach (var mapping in new[] {
-            "ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>())",
-            "ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarApplicationService>())",
-            "IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaApplicationService>())",
-            "ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihApplicationService>())"
-        }) Assert.Contains(mapping, registrations, StringComparison.Ordinal);
-
-        Assert.DoesNotContain("ITodayProjectionSource>(sp => sp.GetRequiredService<HomeViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihViewModel>())", registrations, StringComparison.Ordinal);
+        Assert.Contains("ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>())", registrations, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Application_projection_services_have_no_ui_thread_or_device_dependencies() {
+    public void Today_application_service_has_no_ui_thread_or_device_dependencies() {
         var root = FindRepoRoot();
-        foreach (var name in new[] { "TodayApplicationService.cs", "CalendarApplicationService.cs", "QiblaApplicationService.cs", "TasbihApplicationService.cs" }) {
-            var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", name));
-            Assert.Contains("ApplicationService", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("MainThread", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("new Command", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Vibration.Default", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Microsoft.Maui.ApplicationModel", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Microsoft.Maui.Devices", source, StringComparison.Ordinal);
+        var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "TodayApplicationService.cs"));
+        Assert.DoesNotContain("MainThread", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("new Command", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vibration.Default", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft.Maui.ApplicationModel", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft.Maui.Devices", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Legacy_xaml_ui_stays_removed() {
+        // The UI is the web app on every platform; the old XAML pages, their view models and the Calendar/Qibla/
+        // Tasbih application services behind them were unreachable and duplicated Core rules.
+        var root = FindRepoRoot();
+        Assert.False(Directory.Exists(Path.Combine(root, "PrayAdFree", "ViewModels")));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "PrayAdFree", "Pages"), "*.xaml"));
+        foreach (var name in new[] { "CalendarApplicationService.cs", "QiblaApplicationService.cs", "TasbihApplicationService.cs" }) {
+            Assert.False(File.Exists(Path.Combine(root, "PrayAdFree", "Services", name)), name);
         }
-    }
-
-    [Fact]
-    public void Xaml_projection_viewmodels_only_adapt_commands_and_device_feedback() {
-        var root = FindRepoRoot();
-        var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "ViewModels", "ProjectionViewModels.cs"));
-        Assert.Contains("HomeViewModel : TodayApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("CalendarViewModel : CalendarApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("QiblaViewModel : QiblaApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("TasbihViewModel : TasbihApplicationService", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SaveSettings", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("GetMonthAsync", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("UpdateLocationAsync", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ScheduleNotificationsAsync", source, StringComparison.Ordinal);
+        var shell = File.ReadAllText(Path.Combine(root, "PrayAdFree", "AppShell.xaml.cs"));
+        Assert.DoesNotContain("Routing.RegisterRoute(\"settings_", shell, StringComparison.Ordinal);
     }
 
     [Fact]

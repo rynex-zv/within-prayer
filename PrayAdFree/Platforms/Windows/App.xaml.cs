@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.AppNotifications;
 using PrayAdFree.Core.Services;
 using Pray_Ad_Free.Services;
-using Pray_Ad_Free.ViewModels;
 using Windows.System;
 using WinRT.Interop;
 using WinForms = System.Windows.Forms;
@@ -329,10 +328,6 @@ namespace Pray_Ad_Free.WinUI {
 
         private bool ShouldHideOnClose() {
             try {
-                if (global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsViewModel)) is SettingsViewModel viewModel) {
-                    return viewModel.HideOnCloseEnabled;
-                }
-
                 if (global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsService)) is SettingsService settingsService) {
                     return settingsService.Load().Notifications.HideOnCloseOnWindows;
                 }
