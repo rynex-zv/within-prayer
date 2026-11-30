@@ -50,10 +50,14 @@ if (waitedForParallelBuild) {
   }
 }
 
+// Bridge tracing (console forwarding + per-call traces to native) costs extra round trips on every call:
+// opt-in only (PRAY_BRIDGE_TRACE=true), so even automation builds measure the production bridge.
+const bridgeTrace = process.env.PRAY_BRIDGE_TRACE === 'true';
 const phoneBridgeBootstrap = `<script>
 (function(){
   if (window.mauiWebber) return;
-  var appendJSlog = true;
+  var appendJSlog = ${bridgeTrace ? 'true' : 'false'};
+  window.__prayBridgeTrace = appendJSlog;
   var callbacks = {};
   // MauiWebberPage may inject after this bootstrap. Publish the same guard and
   // listener identity so it augments this bridge instead of wrapping console
@@ -148,7 +152,7 @@ const phoneBridgeBootstrap = `<script>
   }
 
   function traceBridgeResolve(id, found, pendingBefore, pendingAfter) {
-    if (typeof id === 'string' && id.indexOf('trace-') === 0) return;
+    if (!appendJSlog || (typeof id === 'string' && id.indexOf('trace-') === 0)) return;
     sendMessage({
       id: 'trace-' + Date.now().toString(36) + Math.random().toString(36).slice(2),
       method: 'mauiWebber.trace',

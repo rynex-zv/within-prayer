@@ -28,7 +28,8 @@ const record = (name, ok, detail = "") => {
 };
 
 const app = spawn(exe, [], {
-  env: { ...process.env, PRAY_AUTOMATION: "true", PRAY_WEBVIEW2_DEBUG_PORT: String(port) },
+  // Tracing off (as in production) so measured latency is the real bridge cost; timings come from in-page events.
+  env: { ...process.env, PRAY_AUTOMATION: "true", PRAY_BRIDGE_TRACE: process.env.PRAY_BRIDGE_TRACE ?? "false", PRAY_WEBVIEW2_DEBUG_PORT: String(port) },
   stdio: "ignore",
   detached: false,
 });
@@ -42,7 +43,6 @@ try {
     if (text.startsWith("[pray.bridge]")) {
       try {
         const detail = JSON.parse(text.slice("[pray.bridge] ".length));
-        if (detail.event === "success" && typeof detail.elapsedMs === "number") rpcTimings.push({ method: detail.method, ms: detail.elapsedMs });
         if (detail.event === "failure" || detail.event === "error") consoleErrors.push(`bridge ${detail.event}: ${detail.method} ${detail.errorCode ?? detail.error ?? ""}`);
       } catch { /* not JSON */ }
     }
@@ -51,6 +51,14 @@ try {
   page.on("requestfailed", (request) => consoleErrors.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? "?"})`));
 
   await page.waitForFunction(() => document.getElementById("app")?.childElementCount > 0, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    window.__e2eTimings = [];
+    window.addEventListener("pray:rpc-timing", (event) => {
+      const detail = event.detail ?? {};
+      if (detail.event === "success" && typeof detail.elapsedMs === "number") window.__e2eTimings.push({ method: detail.method, ms: detail.elapsedMs });
+      if (detail.event === "failure" || detail.event === "error") window.__e2eErrors = [...(window.__e2eErrors ?? []), `${detail.method} ${detail.errorCode ?? detail.error ?? ""}`];
+    });
+  });
   record("app renders", true, page.url());
   await shot(page, "01-start");
 
@@ -128,6 +136,8 @@ try {
     record("theme change persists through the native backend", false, "Dark button not found");
   }
 
+  rpcTimings.push(...await page.evaluate(() => window.__e2eTimings ?? []));
+  consoleErrors.push(...(await page.evaluate(() => window.__e2eErrors ?? [])).map((item) => `bridge failure: ${item}`));
   const perMethod = rpcTimings.reduce((counts, item) => ({ ...counts, [item.method]: (counts[item.method] ?? 0) + 1 }), {});
   const chatty = Object.entries(perMethod).filter(([, count]) => count > 20);
   record("no bridge call storms (any method > 20 calls)", chatty.length === 0, JSON.stringify(perMethod));
