@@ -1,8 +1,8 @@
 {
-  "version": "508",
-  "displayVersion": "0.0.1.508",
-  "cacheVersion": "0.0.1.508",
-  "minimumSupportedVersion": "0.0.1.508",
+  "version": "513",
+  "displayVersion": "0.0.1.513",
+  "cacheVersion": "0.0.1.513",
+  "minimumSupportedVersion": "0.0.1.513",
   "contractVersion": 7,
   "target": "phone",
   "entry": "index.html",

@@ -14,7 +14,6 @@ namespace Pray_Ad_Free.Services;
 public sealed class NativeAppBackend {
     private static readonly JsonSerializerOptions WidgetJsonOptions = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
     private readonly TodayWebRpcHandler _today;
-    private readonly ICalendarProjectionSource _calendar;
     private readonly IQiblaProjectionSource _qibla;
     private readonly ISettingsRepository _settingsService;
     private readonly PrayerDataService _dataService;
@@ -34,6 +33,7 @@ public sealed class NativeAppBackend {
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
+    private readonly PrayerScheduleService _schedule;
     private readonly IWindowsWidgetProjectionPublisher _windowsWidgetPublisher;
     private readonly IWindowsWidgetCompanionService _windowsWidgetCompanion;
     private readonly IWindowsWidgetStartupRegistration _windowsWidgetStartup;
@@ -45,12 +45,11 @@ public sealed class NativeAppBackend {
     private Task<object>? _bootstrapTask;
     private DateTime _bootstrapCreatedUtc;
     private static readonly TimeSpan PreloadedBootstrapMaxAge = TimeSpan.FromSeconds(30);
-    private DateTime _calendarMonth = DateTime.Today;
+    private DateTime? _calendarMonth;
     private bool _qiblaCompassSubscribed;
 
     public NativeAppBackend(
         TodayWebRpcHandler today,
-        ICalendarProjectionSource calendar,
         IQiblaProjectionSource qibla,
         ISettingsRepository settingsService,
         PrayerDataService dataService,
@@ -69,13 +68,14 @@ public sealed class NativeAppBackend {
         IWindowsWidgetStartupRegistration windowsWidgetStartup,
         IAppLogger logger) {
         _today = today;
-        _calendar = calendar;
         _qibla = qibla;
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
+        _schedule = new PrayerScheduleService(settingsService, () => _shell.Language(), () => DateTime.UtcNow,
+            () => _calendarMonth, month => _calendarMonth = month);
         _alerts = new PrayerAlertSettingsService(settingsService, new PrayerAlertPlatform(
             NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound));
         _location = new LocationService(settingsService, () => geoLookupService.GetKnownPlaces()
@@ -101,7 +101,6 @@ public sealed class NativeAppBackend {
                 MauiWebberEventHub.Publish(appEvent);
                 return Task.CompletedTask;
             });
-        _calendarMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         App.AppResumed += OnAppResumed;
     }
 
@@ -165,9 +164,9 @@ public sealed class NativeAppBackend {
             }
             var execute = new Func<Task<object?>>(async () => method switch {
             "app.bootstrap" => await ConsumeBootstrapAsync().ConfigureAwait(false),
-            "today.getSnapshot" => await _today.HandleAsync(method, payload, cancellationToken).ConfigureAwait(false),
-            // Same contract as the browser backend: the command result IS the refreshed snapshot.
-            "today.refresh" => await _today.HandleAsync("today.refresh", default, cancellationToken).ConfigureAwait(false),
+            // Same Core schedule service as the browser backend.
+            "today.getSnapshot" => _schedule.Today(),
+            "today.refresh" => RefreshToday(),
             "mauiWebber.trace" => new { ok = true },
             // Same Core service as the browser backend; the host only applies its platform side effects.
             "app.getShellSnapshot" => _shell.Shell(),
@@ -175,11 +174,8 @@ public sealed class NativeAppBackend {
             "app.getLanguageObject" => _shell.LanguageObject(ReadString(payload, "language")),
             "app.setLanguage" => ApplyShellSideEffects(_shell.SetLanguage(ReadString(payload, "language"))),
             "app.setTheme" => ApplyShellSideEffects(_shell.SetTheme(ReadString(payload, "theme") ?? ReadString(payload, "themeMode"))),
-            "calendar.getSnapshot" => await GetCalendarAsync(payload).ConfigureAwait(false),
-            "calendar.setMonth" => await SetCalendarMonthAsync(payload).ConfigureAwait(false),
-            "calendar.today" => await MoveCalendarAsync(0, today: true).ConfigureAwait(false),
-            "calendar.nextMonth" => await MoveCalendarAsync(1).ConfigureAwait(false),
-            "calendar.previousMonth" => await MoveCalendarAsync(-1).ConfigureAwait(false),
+            "calendar.getSnapshot" or "calendar.setMonth" or "calendar.today" or "calendar.nextMonth" or "calendar.previousMonth" =>
+                _schedule.Execute(method, ReadString(payload, "month")),
             "qibla.getSnapshot" => await GetQiblaAsync().ConfigureAwait(false),
             "qibla.startSensor" => await StartQiblaSensorAsync().ConfigureAwait(false),
             "qibla.stopSensor" => await StopQiblaSensorAsync().ConfigureAwait(false),
@@ -267,7 +263,8 @@ public sealed class NativeAppBackend {
                 showAlarmScreen: false).ConfigureAwait(false);
         }
 #endif
-        var today = await _today.HandleAsync("today.getSnapshot", default, cancellationToken).ConfigureAwait(false);
+        _calendarMonth = null; // a new UI session starts at the current month, like the browser
+        var today = _schedule.Today();
         var alarm = await GetAlarmSnapshotStateAsync().ConfigureAwait(false);
         return new {
             contractVersion = PrayAdFree.Core.Contracts.AppProtocol.ContractVersion,
@@ -344,154 +341,6 @@ public sealed class NativeAppBackend {
             ?? shell?.CurrentPage as MauiWebberPage
             ?? Application.Current?.Windows.FirstOrDefault()?.Page as MauiWebberPage;
         if (webPage != null) await webPage.NavigateToRouteAsync("/", TimeSpan.FromSeconds(3)).ConfigureAwait(false);
-    }
-
-    private async Task<object> GetCalendarAsync(JsonElement payload) {
-        var requestedMonth = ReadString(payload, "month");
-        if (!string.IsNullOrWhiteSpace(requestedMonth) &&
-            DateTime.TryParse($"{requestedMonth}-01", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) {
-            _calendarMonth = new DateTime(parsed.Year, parsed.Month, 1);
-        }
-
-        await LoadCalendarMonthAsync().ConfigureAwait(false);
-        return BuildCalendarSnapshot();
-    }
-
-    private Task<object> SetCalendarMonthAsync(JsonElement payload) {
-        return GetCalendarAsync(payload);
-    }
-
-    private async Task<object> MoveCalendarAsync(int offset, bool today = false) {
-        _calendarMonth = today
-            ? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)
-            : _calendarMonth.AddMonths(offset);
-        await LoadCalendarMonthAsync().ConfigureAwait(false);
-        return BuildCalendarSnapshot();
-    }
-
-    private async Task LoadCalendarMonthAsync() {
-        var changed = _calendar.SelectedMonth.Year != _calendarMonth.Year ||
-                      _calendar.SelectedMonth.Month != _calendarMonth.Month;
-        if (changed) {
-            _calendar.SelectedMonth = _calendarMonth;
-        } else {
-            await _calendar.LoadAsync().ConfigureAwait(false);
-        }
-
-        while (_calendar.IsBusy) {
-            await Task.Delay(20).ConfigureAwait(false);
-        }
-
-        // Do not return a new header paired with stale days from the previous month.
-        if (_calendar.Days.Count == 0 ||
-            _calendar.Days[0].SourceDate.Year != _calendarMonth.Year ||
-            _calendar.Days[0].SourceDate.Month != _calendarMonth.Month) {
-            await _calendar.LoadAsync().ConfigureAwait(false);
-            while (_calendar.IsBusy) await Task.Delay(20).ConfigureAwait(false);
-        }
-    }
-
-    private object BuildCalendarSnapshot() {
-        var settings = _dataService.LoadSettings();
-        var occasions = _islamicOccasions.ForMadhhab(settings.Madhhab)
-            .GroupBy(item => (item.HijriMonth, item.HijriDay))
-            .ToDictionary(group => group.Key, group => group.First());
-        var enrichedDays = _calendar.Days.Select(day => {
-            var hijri = ParseHijri(day.Hijri);
-            occasions.TryGetValue((hijri.Month, hijri.Day), out var occasion);
-            return new {
-                sourceDate = day.SourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                weekday = (int)day.SourceDate.ToDateTime(TimeOnly.MinValue).DayOfWeek,
-                dayNumber = day.SourceDate.Day,
-                date = day.Date,
-                hijri = LocalizeHijriDate(day.Hijri),
-                hijriDay = hijri.Day,
-                hijriMonth = hijri.Month,
-                hijriMonthName = LocalizeHijriMonth(hijri.MonthName),
-                hijriYear = hijri.Year,
-                fajr = day.Fajr,
-                sunrise = day.Sunrise,
-                dhuhr = day.Dhuhr,
-                asr = day.Asr,
-                maghrib = day.Maghrib,
-                isha = day.Isha,
-                isToday = IsToday(day),
-                occasionKey = occasion?.LabelKey,
-                occasionColor = occasion?.Color,
-                occasionImportance = occasion?.Importance
-            };
-        }).ToList();
-        var firstHijri = enrichedDays.FirstOrDefault();
-        var lastHijri = enrichedDays.LastOrDefault();
-        var hijriMonthLabel = firstHijri is null ? "" :
-            firstHijri.hijriMonth == lastHijri!.hijriMonth
-                ? $"{firstHijri.hijriMonthName} {firstHijri.hijriYear}"
-                : $"{firstHijri.hijriMonthName} – {lastHijri.hijriMonthName} {lastHijri.hijriYear}";
-        return new {
-            selectedMonth = _calendarMonth.ToString("MMMM yyyy", CultureInfo.CurrentUICulture),
-            selectedMonthValue = _calendarMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-            monthName = _calendarMonth.ToString("MMMM", CultureInfo.CurrentUICulture),
-            yearNumber = _calendarMonth.Year,
-            monthNumber = _calendarMonth.Month,
-            hijriMonthLabel,
-            statusMessage = _calendar.StatusMessage,
-            days = enrichedDays
-        };
-    }
-
-    private static (int Day, int Month, string MonthName, int Year) ParseHijri(string value) {
-        var parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 3) return (0, 0, "", 0);
-        _ = int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var day);
-        _ = int.TryParse(parts[^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var year);
-        var monthName = string.Join(" ", parts[1..^1]);
-        return (day, HijriMonthNumber(monthName), monthName, year);
-    }
-
-    private static int HijriMonthNumber(string name) {
-        var normalized = name.ToLowerInvariant().Replace("ḥ", "h").Replace("ḍ", "d").Replace("ṭ", "t").Replace("ʿ", "").Replace("ā", "a").Replace("ī", "i").Replace("ū", "u");
-        if (normalized.Contains("muharram")) return 1;
-        if (normalized.Contains("safar")) return 2;
-        if (normalized.Contains("rabi") && (normalized.Contains("awwal") || normalized.Contains("first"))) return 3;
-        if (normalized.Contains("rabi")) return 4;
-        if (normalized.Contains("jumad") && (normalized.Contains("ula") || normalized.Contains("awwal") || normalized.Contains("first"))) return 5;
-        if (normalized.Contains("jumad")) return 6;
-        if (normalized.Contains("rajab")) return 7;
-        if (normalized.Contains("shaban")) return 8;
-        if (normalized.Contains("ramadan")) return 9;
-        if (normalized.Contains("shawwal")) return 10;
-        if (normalized.Contains("qadah") || normalized.Contains("qida")) return 11;
-        if (normalized.Contains("hijjah") || normalized.Contains("hijja")) return 12;
-        return 0;
-    }
-
-    private static string LocalizeHijriMonth(string value) {
-        return LocalizeHijriDate($"1 {value} 1").Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).SkipLast(1).Aggregate("", (a, b) => string.IsNullOrEmpty(a) ? b : $"{a} {b}");
-    }
-
-    private static bool IsToday(CalendarDayRow day) {
-        return day.SourceDate == DateOnly.FromDateTime(DateTime.Today);
-    }
-
-    private static string LocalizeHijriDate(string value) {
-        if (!string.Equals(LocalizationManager.CurrentLanguage, "ar", StringComparison.OrdinalIgnoreCase)) {
-            return value;
-        }
-
-        return value
-            .Replace("Muḥarram", "محرم", StringComparison.OrdinalIgnoreCase)
-            .Replace("Safar", "صفر", StringComparison.OrdinalIgnoreCase)
-            .Replace("Rabīʿ al-awwal", "ربيع الأول", StringComparison.OrdinalIgnoreCase)
-            .Replace("Rabi' al-Awwal", "ربيع الأول", StringComparison.OrdinalIgnoreCase)
-            .Replace("Rabīʿ al-thānī", "ربيع الآخر", StringComparison.OrdinalIgnoreCase)
-            .Replace("Jumādá al-ūlá", "جمادى الأولى", StringComparison.OrdinalIgnoreCase)
-            .Replace("Jumādá al-ākhirah", "جمادى الآخرة", StringComparison.OrdinalIgnoreCase)
-            .Replace("Rajab", "رجب", StringComparison.OrdinalIgnoreCase)
-            .Replace("Shaʿbān", "شعبان", StringComparison.OrdinalIgnoreCase)
-            .Replace("Ramaḍān", "رمضان", StringComparison.OrdinalIgnoreCase)
-            .Replace("Shawwāl", "شوال", StringComparison.OrdinalIgnoreCase)
-            .Replace("Dhū al-Qaʿdah", "ذو القعدة", StringComparison.OrdinalIgnoreCase)
-            .Replace("Dhū al-Ḥijjah", "ذو الحجة", StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- Qibla: the same Core projection as the browser backend (QiblaProjection) ----
@@ -677,6 +526,21 @@ public sealed class NativeAppBackend {
         : DeviceInfo.Platform == DevicePlatform.Android ? "android"
         : DeviceInfo.Platform == DevicePlatform.iOS ? "ios"
         : DeviceInfo.Platform.ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// The refreshed snapshot comes from Core (same as the browser). The native refresh (GPS fix when in GPS mode,
+    /// notification schedule, widget snapshot cache) runs in the background and never holds the data call open.
+    /// </summary>
+    private object RefreshToday() {
+        _ = Task.Run(async () => {
+            try {
+                await _today.HandleAsync("today.refresh", default, CancellationToken.None).ConfigureAwait(false);
+            } catch (Exception exception) {
+                _logger.LogException(exception, "NativeAppBackend.TodayRefresh");
+            }
+        });
+        return _schedule.Today();
+    }
 
     /// <summary>A changed location moves every prayer time: reschedule without holding the data call open.</summary>
     private void ReconcileNotificationsInBackground(string section) {
@@ -1287,7 +1151,7 @@ public sealed class NativeAppBackend {
         WidgetProjection projection;
         try {
             var settings = _dataService.LoadSettings();
-            var now = DateTime.Now;
+            var now = _schedule.LocalNow(settings);
             var today = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now));
             var tomorrow = _widgetPrayerFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
             var tasbih = TasbihService.WidgetInput(settings.Tasbih);

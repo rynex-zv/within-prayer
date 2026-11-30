@@ -7,11 +7,7 @@ using PrayAdFree.Core.Contracts;
 namespace PrayAdFree.Core.Services;
 
 public sealed class WebCoreRpcDispatcher {
-    private readonly DailyPrayerSnapshotFactory _dailyFactory = new();
-    private readonly FastingSnapshotFactory _fastingFactory = new();
-    private readonly CalendarMonthPresenter _calendarPresenter = new();
     private readonly WebPrayerMonthFactory _prayerMonthFactory = new();
-    private readonly IslamicOccasionCatalog _occasions = new();
     private readonly AppRevisionCoordinator _revisions;
     private readonly WidgetProfileService _widgets;
     private readonly WidgetProjectionFactory _widgetProjectionFactory = new();
@@ -23,6 +19,7 @@ public sealed class WebCoreRpcDispatcher {
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
+    private readonly PrayerScheduleService _schedule;
     private string? _deviceLanguage;
 
     public WebCoreRpcDispatcher(WebState? state = null, AppRevision? revision = null, AppSettings? settings = null) {
@@ -33,6 +30,10 @@ public sealed class WebCoreRpcDispatcher {
         _shell = new AppShellService(_settingsService, () => _deviceLanguage);
         _location = new LocationService(_settingsService);
         _alerts = new PrayerAlertSettingsService(_settingsService, PrayerAlertPlatform.Browser);
+        // Calendar month is session state on every platform: default (unset) means "the current month".
+        _schedule = new PrayerScheduleService(_settingsService, () => CurrentLanguage, () => DateTime.UtcNow,
+            () => _state.SelectedMonth == default ? null : _state.SelectedMonth,
+            month => _state.SelectedMonth = month);
         _revisions = new AppRevisionCoordinator(revision);
         _widgets = new WidgetProfileService(new InMemoryWidgetProfileRepository(_state.WidgetProfiles.Profiles.Count == 0 ? null : _state.WidgetProfiles));
         _state.WidgetProfiles = _widgets.Snapshot();
@@ -46,18 +47,6 @@ public sealed class WebCoreRpcDispatcher {
     private bool FollowsDeviceTimeZone() =>
         string.IsNullOrWhiteSpace(Location.Source) || string.Equals(Location.Source, "gps", StringComparison.OrdinalIgnoreCase);
     public AppRevision CaptureRevision() => _revisions.Snapshot();
-
-    private static readonly string[] HijriMonthNames = {
-        "Muharram", "Safar", "Rabi al-awwal", "Rabi al-thani",
-        "Jumada al-awwal", "Jumada al-thani", "Rajab", "Shaban",
-        "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah"
-    };
-
-    private static int HijriMonthNumber(string name) {
-        for (int i = 0; i < HijriMonthNames.Length; i++)
-            if (string.Equals(HijriMonthNames[i], name, StringComparison.OrdinalIgnoreCase)) return i + 1;
-        return 0;
-    }
 
     /// <summary>The effective UI language (shared settings; "auto" follows the browser language).</summary>
     private string CurrentLanguage => _shell.Language();
@@ -89,13 +78,10 @@ public sealed class WebCoreRpcDispatcher {
             "app.setLanguage" => _shell.SetLanguage(GetString(payload, "language", null)),
             "app.setTheme" => _shell.SetTheme(GetString(payload, "theme", null)),
 
-            "today.getSnapshot" or "today.refresh" => TodaySnapshot(),
+            "today.getSnapshot" or "today.refresh" => _schedule.Today(),
 
-            "calendar.getSnapshot" => CalendarSnapshot(GetString(payload, "month", null)),
-            "calendar.setMonth" => SetCalendarMonth(GetString(payload, "month", null)),
-            "calendar.today" => SetCalendarMonth(DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture)),
-            "calendar.nextMonth" => MoveCalendar(1),
-            "calendar.previousMonth" => MoveCalendar(-1),
+            "calendar.getSnapshot" or "calendar.setMonth" or "calendar.today" or "calendar.nextMonth" or "calendar.previousMonth" =>
+                _schedule.Execute(method, GetString(payload, "month", null)),
 
             "qibla.getSnapshot" => QiblaSnapshot(),
             "qibla.startSensor" => QiblaSnapshot(),
@@ -158,14 +144,20 @@ public sealed class WebCoreRpcDispatcher {
 
     public IReadOnlyList<AppEvent> DrainEvents() => _revisions.DrainEvents();
 
-    private object Bootstrap() => new {
+    private object Bootstrap() {
+        // A new app session starts the calendar at the current month (native keeps it in memory only).
+        _state.SelectedMonth = default;
+        return BootstrapSnapshot();
+    }
+
+    private object BootstrapSnapshot() => new {
         contractVersion = AppProtocol.ContractVersion,
         persistenceSchemaVersion = AppProtocol.PersistenceSchemaVersion,
         revisions = _revisions.Snapshot(),
         startup = new { route = "/", intent = (string?)null },
         projections = new {
             shell = _shell.Shell(),
-            today = TodaySnapshot(),
+            today = _schedule.Today(),
             capabilities = new { platform = "browser", native = false, events = true }
         }
     };
@@ -180,183 +172,6 @@ public sealed class WebCoreRpcDispatcher {
             node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 
-    private object TodaySnapshot() {
-        try {
-            return BuildTodaySnapshot();
-        } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            var adhan = _settingsService.Load();
-            var selectedMethod = adhan.Method;
-            return new {
-                locationTitle = LocationTitle(),
-                hijriDate = string.Empty,
-                gregorianDate = DateTime.Now.ToString("dddd, dd MMMM yyyy", DisplayCulture()),
-                currentTime = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                nextPrayerId = "Fajr",
-                nextPrayerClock = string.Empty,
-                nextPrayerBaseClock = string.Empty,
-                showNextPrayerBaseClock = false,
-                nextPrayerDayId = "today",
-                countdown = string.Empty,
-                nextPrayerAt = (long?)null,
-                statusMessage = exception.Message,
-                calculation = new {
-                    selectedMethod = selectedMethod.ToString(),
-                    selectedMethodLabel = T($"method_{selectedMethod}"),
-                    effectiveMethod = selectedMethod.ToString(),
-                    effectiveMethodLabel = T($"method_{selectedMethod}"),
-                    madhhab = adhan.Madhhab.ToString(),
-                    madhhabLabel = T($"madhhab_{adhan.Madhhab}"),
-                    highLatitudeRule = adhan.HighLatitudeRule.ToString(),
-                    highLatitudeRuleLabel = T($"highLatitude_{adhan.HighLatitudeRule}")
-                },
-                imsakTime = string.Empty,
-                iftarTime = string.Empty,
-                isImsakNext = false,
-                isIftarNext = false,
-                nextFastingCountdown = string.Empty,
-                isRtl = WebCatalog.IsRtl(CurrentLanguage),
-                error = T("UnableToLoadPrayerTimes"),
-                todayTimings = Array.Empty<object>()
-            };
-        }
-    }
-
-    private object BuildTodaySnapshot() {
-        var now = DateTime.Now;
-        var settings = BuildSettings();
-        var day = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now));
-        var tomorrow = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-        var snapshot = _dailyFactory.Build(day, tomorrow, settings, now);
-        var fasting = _fastingFactory.Build(day, tomorrow, settings, now);
-        var next = snapshot.NextPrayerTime;
-        var effectiveMethod = settings.Method == CalculationMethod.Auto
-            ? MethodResolver.ResolveRequired(settings.Location.CountryCode, settings.Location.TimeZoneId)
-            : settings.Method;
-
-        return new {
-            locationTitle = LocationTitle(),
-            hijriDate = day.Hijri.Date,
-            gregorianDate = now.ToString("dddd, dd MMMM yyyy", DisplayCulture()),
-            currentTime = FormatLiveClock(now, settings),
-            nextPrayerId = snapshot.NextPrayerId.ToString(),
-            nextPrayerClock = Format(next, settings),
-            nextPrayerBaseClock = snapshot.NextPrayerBaseTime.HasValue ? Format(snapshot.NextPrayerBaseTime.Value, settings) : Format(next, settings),
-            showNextPrayerBaseClock = snapshot.NextPrayerBaseTime.HasValue,
-            nextPrayerDayId = snapshot.IsNextPrayerTomorrow ? "tomorrow" : "today",
-            countdown = FormatDuration(next - now),
-            nextPrayerAt = ToUnixMilliseconds(next, settings.Location.TimeZoneId),
-            statusMessage = "",
-            calculation = new {
-                selectedMethod = settings.Method.ToString(),
-                selectedMethodLabel = T($"method_{settings.Method}"),
-                effectiveMethod = effectiveMethod.ToString(),
-                effectiveMethodLabel = T($"method_{effectiveMethod}"),
-                madhhab = settings.Madhhab.ToString(),
-                madhhabLabel = T($"madhhab_{settings.Madhhab}"),
-                highLatitudeRule = settings.HighLatitudeRule.ToString(),
-                highLatitudeRuleLabel = T($"highLatitude_{settings.HighLatitudeRule}")
-            },
-            imsakTime = Format(fasting.ImsakTime, settings),
-            iftarTime = Format(fasting.IftarTime, settings),
-            isImsakNext = fasting.IsImsakNext,
-            isIftarNext = fasting.IsIftarNext,
-            nextFastingCountdown = FormatDuration(fasting.Remaining),
-            isRtl = WebCatalog.IsRtl(CurrentLanguage),
-            todayTimings = snapshot.Entries.Select(entry => new {
-                id = entry.Prayer.ToString().ToLowerInvariant(),
-                time = Format(entry.AdjustedTime, settings),
-                timestamp = ToUnixMilliseconds(entry.AdjustedTime, settings.Location.TimeZoneId),
-                baseTime = Format(entry.BaseTime, settings),
-                baseTimestamp = ToUnixMilliseconds(entry.BaseTime, settings.Location.TimeZoneId),
-                isNext = entry.IsNext
-            }).ToArray()
-        };
-    }
-
-    private CultureInfo DisplayCulture() => CultureInfo.GetCultureInfo(CurrentLanguage switch {
-        "ar" => "ar-SA",
-        "fr" => "fr-FR",
-        "es" => "es-ES",
-        "tr" => "tr-TR",
-        _ => "en-US"
-    });
-
-    private static long ToUnixMilliseconds(DateTime localTime, string timeZoneId) {
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        var offset = timeZone.GetUtcOffset(localTime);
-        return new DateTimeOffset(DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified), offset).ToUnixTimeMilliseconds();
-    }
-
-    private object CalendarSnapshot(string? monthValue = null) {
-        if (!string.IsNullOrWhiteSpace(monthValue) && DateTime.TryParseExact(monthValue + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) {
-            _state.SelectedMonth = _calendarPresenter.NormalizeMonth(parsed);
-        }
-
-        var settings = BuildSettings();
-        var month = _prayerMonthFactory.BuildMonth(settings, _state.SelectedMonth.Year, _state.SelectedMonth.Month);
-        var rows = _calendarPresenter.BuildRows(month, settings, CultureInfo.InvariantCulture);
-        var occasions = _occasions.ForMadhhab(settings.Madhhab);
-        var occasionByHijri = occasions
-            .GroupBy(o => (o.HijriMonth, o.HijriDay))
-            .ToDictionary(g => g.Key, g => g.First());
-
-        var daysPayload = new List<object>(rows.Count);
-        for (int i = 0; i < rows.Count; i++) {
-            var row = rows[i];
-            var hijri = month.Days[i].Hijri;
-            int hDay = int.TryParse(hijri.Day, out var hd) ? hd : 0;
-            int hMonth = HijriMonthNumber(hijri.Month);
-            int hYear = int.TryParse(hijri.Year, out var hy) ? hy : 0;
-            occasionByHijri.TryGetValue((hMonth, hDay), out var occ);
-            var sourceDt = row.SourceDate.ToDateTime(TimeOnly.MinValue);
-            daysPayload.Add(new {
-                sourceDate = row.SourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                weekday = (int)sourceDt.DayOfWeek,
-                dayNumber = row.SourceDate.Day,
-                date = row.Date,
-                hijri = row.Hijri,
-                hijriDay = hDay,
-                hijriMonth = hMonth,
-                hijriMonthName = hijri.Month,
-                hijriYear = hYear,
-                fajr = row.Fajr, sunrise = row.Sunrise, dhuhr = row.Dhuhr,
-                asr = row.Asr, maghrib = row.Maghrib, isha = row.Isha,
-                isToday = row.SourceDate == DateOnly.FromDateTime(DateTime.Today),
-                occasionKey = occ?.LabelKey,
-                occasionColor = occ?.Color,
-                occasionImportance = occ?.Importance
-            });
-        }
-
-        var firstHijri = month.Days.Count > 0 ? month.Days[0].Hijri : null;
-        var lastHijri = month.Days.Count > 0 ? month.Days[^1].Hijri : null;
-        var hijriMonthLabel = firstHijri is null
-            ? ""
-            : firstHijri.Month == lastHijri!.Month
-                ? $"{firstHijri.Month} {firstHijri.Year}"
-                : $"{firstHijri.Month} – {lastHijri.Month} {lastHijri.Year}";
-
-        return new {
-            selectedMonth = _state.SelectedMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
-            selectedMonthValue = _state.SelectedMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-            monthName = _state.SelectedMonth.ToString("MMMM", CultureInfo.InvariantCulture),
-            yearNumber = _state.SelectedMonth.Year,
-            monthNumber = _state.SelectedMonth.Month,
-            hijriMonthLabel,
-            statusMessage = "",
-            days = daysPayload.ToArray(),
-            madhhab = settings.Madhhab.ToString(),
-            isRtl = WebCatalog.IsRtl(CurrentLanguage)
-        };
-    }
-
-
-    private object SetCalendarMonth(string? month) => CalendarSnapshot(month);
-
-    private object MoveCalendar(int offset) {
-        _state.SelectedMonth = _calendarPresenter.MoveMonth(_state.SelectedMonth, offset);
-        return CalendarSnapshot();
-    }
 
     private object QiblaSnapshot() {
         var settings = _settingsService.Load();
@@ -501,39 +316,6 @@ public sealed class WebCoreRpcDispatcher {
     /// <summary>Prayer calculation input: the shared settings with the effective UI language.</summary>
     private AppSettings BuildSettings() => _settingsService.Load() with { Language = CurrentLanguage };
 
-    private string Format(DateTime value, AppSettings settings) {
-        return settings.ClockFormat switch {
-            ClockFormat.TwelveHour => value.ToString("h:mm tt", CultureInfo.InvariantCulture),
-            _ => value.ToString("HH:mm", CultureInfo.InvariantCulture)
-        };
-    }
-
-    private string FormatLiveClock(DateTime value, AppSettings settings) {
-        return settings.ClockFormat switch {
-            ClockFormat.TwelveHour => value.ToString("h:mm:ss tt", CultureInfo.InvariantCulture),
-            _ => value.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
-        };
-    }
-
-    private string FormatDuration(TimeSpan value) {
-        if (value < TimeSpan.Zero) {
-            value = TimeSpan.Zero;
-        }
-
-        return $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}";
-    }
-
-    private string PrayerLabel(PrayerId id) => id switch {
-        PrayerId.Fajr => T("fajr"),
-        PrayerId.Sunrise => T("sunrise"),
-        PrayerId.Dhuhr => T("dhuhr"),
-        PrayerId.Asr => T("asr"),
-        PrayerId.Maghrib => T("maghrib"),
-        PrayerId.Isha => T("isha"),
-        PrayerId.Imsak => T("imsak"),
-        _ => id.ToString()
-    };
-
     private string LocationTitle() =>
         QiblaProjection.LocationTitle(Location.City, Location.Country, Location.Latitude, Location.Longitude);
 
@@ -615,8 +397,8 @@ public sealed class WebCoreRpcDispatcher {
     private object BuildWidgetPreview(WidgetProfile profile, WidgetHostCapabilities capabilities, string language) {
         WidgetProjection projection;
         try {
-            var now = DateTime.Now;
             var settings = BuildSettings();
+            var now = _schedule.LocalNow(settings);
             var day = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now));
             var tomorrow = _prayerMonthFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
             var tasbih = TasbihService.WidgetInput(_settingsService.Load().Tasbih);

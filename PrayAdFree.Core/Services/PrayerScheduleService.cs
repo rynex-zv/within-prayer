@@ -1,0 +1,293 @@
+using System.Globalization;
+using PrayAdFree.Core.Models;
+
+namespace PrayAdFree.Core.Services;
+
+/// <summary>
+/// Today and Calendar for every platform, computed from the shared <see cref="AppSettings"/> with the shared
+/// calculation engine. Times are calculated and compared in the LOCATION's time zone, so a city in another zone
+/// (e.g. Makkah viewed from Europe) gets the right next prayer, countdown and progress on every device.
+/// </summary>
+public sealed class PrayerScheduleService {
+    public static readonly string[] Methods = [
+        "today.getSnapshot", "today.refresh",
+        "calendar.getSnapshot", "calendar.setMonth", "calendar.today", "calendar.nextMonth", "calendar.previousMonth"
+    ];
+
+    private static readonly string[] HijriMonthNames = [
+        "Muharram", "Safar", "Rabi al-awwal", "Rabi al-thani", "Jumada al-awwal", "Jumada al-thani",
+        "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah"
+    ];
+
+    private readonly ISettingsRepository _settings;
+    private readonly Func<string> _language;
+    private readonly Func<DateTime> _utcNow;
+    private readonly Func<DateTime?> _getMonth;
+    private readonly Action<DateTime> _setMonth;
+    private readonly WebPrayerMonthFactory _months = new();
+    private readonly DailyPrayerSnapshotFactory _daily = new();
+    private readonly FastingSnapshotFactory _fasting = new();
+    private readonly CalendarMonthPresenter _calendar = new();
+    private readonly IslamicOccasionCatalog _occasions = new();
+
+    /// <param name="getMonth">Selected calendar month for this session (null = current month).</param>
+    public PrayerScheduleService(
+        ISettingsRepository settings,
+        Func<string> language,
+        Func<DateTime> utcNow,
+        Func<DateTime?> getMonth,
+        Action<DateTime> setMonth) {
+        _settings = settings;
+        _language = language;
+        _utcNow = utcNow;
+        _getMonth = getMonth;
+        _setMonth = setMonth;
+    }
+
+    public static bool Handles(string method) => Array.IndexOf(Methods, method) >= 0;
+
+    public object Execute(string method, string? month = null) => method switch {
+        "today.getSnapshot" or "today.refresh" => Today(),
+        "calendar.getSnapshot" => Calendar(month),
+        "calendar.setMonth" => Calendar(month),
+        "calendar.today" => SetMonth(LocalNow(Settings()).Date),
+        "calendar.nextMonth" => SetMonth(_calendar.MoveMonth(SelectedMonth(Settings()), 1)),
+        "calendar.previousMonth" => SetMonth(_calendar.MoveMonth(SelectedMonth(Settings()), -1)),
+        _ => throw new ArgumentException($"Unknown schedule method '{method}'.", nameof(method))
+    };
+
+    private AppSettings Settings() => _settings.Load() with { Language = _language() };
+
+    /// <summary>"Now" at the location. Falls back to the device clock only if the zone cannot be resolved.</summary>
+    public DateTime LocalNow(AppSettings settings) {
+        var utc = DateTime.SpecifyKind(_utcNow(), DateTimeKind.Utc);
+        try {
+            return string.IsNullOrWhiteSpace(settings.Location.TimeZoneId)
+                ? utc.ToLocalTime()
+                : TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(settings.Location.TimeZoneId));
+        } catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException) {
+            return utc.ToLocalTime();
+        }
+    }
+
+    // ---------------------------------------------------------------- Today
+
+    public object Today() {
+        var settings = Settings();
+        var language = settings.Language;
+        string T(string key) => WebCatalog.Translate(language, key);
+        var now = LocalNow(settings);
+        try {
+            var day = _months.BuildDay(settings, DateOnly.FromDateTime(now));
+            var tomorrow = _months.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
+            var snapshot = _daily.Build(day, tomorrow, settings, now);
+            var fasting = _fasting.Build(day, tomorrow, settings, now);
+            var next = snapshot.NextPrayerTime;
+            return new {
+                locationTitle = LocationTitle(settings),
+                hijriDate = LocalizedHijri(day.Hijri, language),
+                gregorianDate = GregorianDate(now, language),
+                currentTime = Clock(now, settings, seconds: true),
+                nextPrayerId = snapshot.NextPrayerId.ToString(),
+                nextPrayerClock = Clock(next, settings),
+                nextPrayerBaseClock = Clock(snapshot.NextPrayerBaseTime ?? next, settings),
+                showNextPrayerBaseClock = snapshot.NextPrayerBaseTime.HasValue,
+                nextPrayerDayId = snapshot.IsNextPrayerTomorrow ? "tomorrow" : "today",
+                countdown = Duration(next - now),
+                nextPrayerAt = UnixMilliseconds(next, settings.Location.TimeZoneId),
+                statusMessage = "",
+                calculation = Calculation(settings, language),
+                imsakTime = Clock(fasting.ImsakTime, settings),
+                iftarTime = Clock(fasting.IftarTime, settings),
+                isImsakNext = fasting.IsImsakNext,
+                isIftarNext = fasting.IsIftarNext,
+                nextFastingCountdown = Duration(fasting.Remaining),
+                isRtl = WebCatalog.IsRtl(language),
+                todayTimings = snapshot.Entries.Select(entry => new {
+                    id = entry.Prayer.ToString().ToLowerInvariant(),
+                    time = Clock(entry.AdjustedTime, settings),
+                    timestamp = UnixMilliseconds(entry.AdjustedTime, settings.Location.TimeZoneId),
+                    baseTime = Clock(entry.BaseTime, settings),
+                    baseTimestamp = UnixMilliseconds(entry.BaseTime, settings.Location.TimeZoneId),
+                    showBaseTime = entry.ShowBaseTime,
+                    isNext = entry.IsNext
+                }).ToArray()
+            };
+        } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
+            // No usable location/zone yet: a visible, localized state instead of a stuck skeleton.
+            return new {
+                locationTitle = LocationTitle(settings),
+                hijriDate = string.Empty,
+                gregorianDate = GregorianDate(now, language),
+                currentTime = Clock(now, settings, seconds: true),
+                nextPrayerId = "Fajr",
+                nextPrayerClock = string.Empty,
+                nextPrayerBaseClock = string.Empty,
+                showNextPrayerBaseClock = false,
+                nextPrayerDayId = "today",
+                countdown = string.Empty,
+                nextPrayerAt = (long?)null,
+                statusMessage = exception.Message,
+                calculation = Calculation(settings, language),
+                imsakTime = string.Empty,
+                iftarTime = string.Empty,
+                isImsakNext = false,
+                isIftarNext = false,
+                nextFastingCountdown = string.Empty,
+                isRtl = WebCatalog.IsRtl(language),
+                error = T("UnableToLoadPrayerTimes"),
+                todayTimings = Array.Empty<object>()
+            };
+        }
+    }
+
+    private static object Calculation(AppSettings settings, string language) {
+        string T(string key) => WebCatalog.Translate(language, key);
+        CalculationMethod effective;
+        try {
+            effective = settings.Method == CalculationMethod.Auto
+                ? MethodResolver.ResolveRequired(settings.Location.CountryCode, settings.Location.TimeZoneId)
+                : settings.Method;
+        } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
+            effective = settings.Method;
+        }
+        return new {
+            selectedMethod = settings.Method.ToString(),
+            selectedMethodLabel = T($"method_{settings.Method}"),
+            effectiveMethod = effective.ToString(),
+            effectiveMethodLabel = T($"method_{effective}"),
+            madhhab = settings.Madhhab.ToString(),
+            madhhabLabel = T($"madhhab_{settings.Madhhab}"),
+            highLatitudeRule = settings.HighLatitudeRule.ToString(),
+            highLatitudeRuleLabel = T($"highLatitude_{settings.HighLatitudeRule}")
+        };
+    }
+
+    // ---------------------------------------------------------------- Calendar
+
+    private DateTime SelectedMonth(AppSettings settings) =>
+        _calendar.NormalizeMonth(_getMonth() ?? LocalNow(settings));
+
+    private object SetMonth(DateTime month) {
+        _setMonth(_calendar.NormalizeMonth(month));
+        return Calendar(null);
+    }
+
+    public object Calendar(string? monthValue) {
+        var settings = Settings();
+        var language = settings.Language;
+        if (!string.IsNullOrWhiteSpace(monthValue)) {
+            if (!DateTime.TryParseExact(monthValue + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) {
+                throw new ArgumentException($"Invalid calendar month '{monthValue}'. Expected yyyy-MM.", "month");
+            }
+            _setMonth(_calendar.NormalizeMonth(parsed));
+        }
+
+        var selected = SelectedMonth(settings);
+        var today = DateOnly.FromDateTime(LocalNow(settings));
+        var culture = DisplayCulture(language);
+        var month = _months.BuildMonth(settings, selected.Year, selected.Month);
+        var rows = _calendar.BuildRows(month, settings, CultureInfo.InvariantCulture);
+        var occasions = _occasions.ForMadhhab(settings.Madhhab)
+            .GroupBy(item => (item.HijriMonth, item.HijriDay))
+            .ToDictionary(group => group.Key, group => group.First());
+
+        var days = rows.Select((row, index) => {
+            var hijri = month.Days[index].Hijri;
+            var hijriDay = int.TryParse(hijri.Day, out var parsedDay) ? parsedDay : 0;
+            var hijriMonth = HijriMonthNumber(hijri.Month);
+            var hijriYear = int.TryParse(hijri.Year, out var parsedYear) ? parsedYear : 0;
+            occasions.TryGetValue((hijriMonth, hijriDay), out var occasion);
+            return new {
+                sourceDate = row.SourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                weekday = (int)row.SourceDate.DayOfWeek,
+                dayNumber = row.SourceDate.Day,
+                date = row.Date,
+                hijri = LocalizedHijri(hijri, language),
+                hijriDay,
+                hijriMonth,
+                hijriMonthName = HijriMonthLabel(hijriMonth, hijri.Month, language),
+                hijriYear,
+                fajr = row.Fajr,
+                sunrise = row.Sunrise,
+                dhuhr = row.Dhuhr,
+                asr = row.Asr,
+                maghrib = row.Maghrib,
+                isha = row.Isha,
+                isToday = row.SourceDate == today,
+                occasionKey = occasion?.LabelKey,
+                occasionColor = occasion?.Color,
+                occasionImportance = occasion?.Importance
+            };
+        }).ToArray();
+
+        var first = days.FirstOrDefault();
+        var last = days.LastOrDefault();
+        var hijriMonthLabel = first is null ? ""
+            : first.hijriMonth == last!.hijriMonth ? $"{first.hijriMonthName} {first.hijriYear}"
+            : $"{first.hijriMonthName} – {last.hijriMonthName} {last.hijriYear}";
+
+        return new {
+            selectedMonth = selected.ToString("MMMM yyyy", culture),
+            selectedMonthValue = selected.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+            monthName = selected.ToString("MMMM", culture),
+            yearNumber = selected.Year,
+            monthNumber = selected.Month,
+            hijriMonthLabel,
+            statusMessage = "",
+            days,
+            madhhab = settings.Madhhab.ToString(),
+            isRtl = WebCatalog.IsRtl(language)
+        };
+    }
+
+    // ---------------------------------------------------------------- shared formatting
+
+    public static string LocationTitle(AppSettings settings) =>
+        QiblaProjection.LocationTitle(settings.Location.City, settings.Location.Country, settings.Location.Latitude, settings.Location.Longitude);
+
+    /// <summary>Display culture for the UI language, always with the Gregorian calendar (ar-SA defaults to Um al-Qura).</summary>
+    public static CultureInfo DisplayCulture(string language) {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo(language switch {
+            "ar" => "ar-SA",
+            "fr" => "fr-FR",
+            "es" => "es-ES",
+            "tr" => "tr-TR",
+            _ => "en-US"
+        }).Clone();
+        culture.DateTimeFormat.Calendar = new GregorianCalendar();
+        return culture;
+    }
+
+    public static string GregorianDate(DateTime value, string language) =>
+        value.ToString("dddd, dd MMMM yyyy", DisplayCulture(language));
+
+    private static string Clock(DateTime value, AppSettings settings, bool seconds = false) => settings.ClockFormat switch {
+        ClockFormat.TwelveHour => value.ToString(seconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.InvariantCulture),
+        _ => value.ToString(seconds ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture)
+    };
+
+    private static string Duration(TimeSpan value) {
+        if (value < TimeSpan.Zero) value = TimeSpan.Zero;
+        return $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}";
+    }
+
+    private static long UnixMilliseconds(DateTime locationTime, string timeZoneId) {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var offset = zone.GetUtcOffset(locationTime);
+        return new DateTimeOffset(DateTime.SpecifyKind(locationTime, DateTimeKind.Unspecified), offset).ToUnixTimeMilliseconds();
+    }
+
+    private static int HijriMonthNumber(string name) {
+        for (var index = 0; index < HijriMonthNames.Length; index++) {
+            if (string.Equals(HijriMonthNames[index], name, StringComparison.OrdinalIgnoreCase)) return index + 1;
+        }
+        return 0;
+    }
+
+    private static string HijriMonthLabel(int number, string fallback, string language) =>
+        number is >= 1 and <= 12 ? WebCatalog.Translate(language, $"hijriMonth_{number}") : fallback;
+
+    public static string LocalizedHijri(HijriDate hijri, string language) =>
+        $"{hijri.Day} {HijriMonthLabel(HijriMonthNumber(hijri.Month), hijri.Month, language)} {hijri.Year}";
+}
