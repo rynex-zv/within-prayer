@@ -619,5 +619,6 @@
   "adhanCreditsDescription": "Cálculos astronómicos de los horarios de oración.",
   "timezoneCreditsDescription": "Límites de zonas horarias para identificar la zona de unas coordenadas.",
   "tzdbCreditsDescription": "Reglas de zonas horarias, horario de verano e identificadores IANA.",
-  "geoSearchUnavailable": "La búsqueda no está disponible ahora."
+  "geoSearchUnavailable": "La búsqueda no está disponible ahora.",
+  "ChoosePrayerCalculationMethod": "Elige un método de cálculo de oración."
 }

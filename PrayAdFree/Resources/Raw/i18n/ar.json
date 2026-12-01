@@ -689,5 +689,6 @@
   "adhanCreditsDescription": "الحسابات الفلكية لأوقات الصلاة.",
   "timezoneCreditsDescription": "حدود المناطق الزمنية لتحديد المنطقة حسب الإحداثيات.",
   "tzdbCreditsDescription": "قواعد المناطق الزمنية، بما فيها التوقيت الصيفي ومعرّفات IANA.",
-  "geoSearchUnavailable": "تعذّر البحث الآن."
+  "geoSearchUnavailable": "تعذّر البحث الآن.",
+  "ChoosePrayerCalculationMethod": "اختر طريقة حساب الصلاة."
 }
