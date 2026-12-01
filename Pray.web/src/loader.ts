@@ -1,3 +1,4 @@
+import { installWebUpdatePrompt } from "./native/webUpdatePrompt";
 import type { WebUpdateApi, WebUpdateSnapshot, WebVersionMetadata } from "./native/webUpdateTypes";
 
 const isRemoteWeb =
@@ -73,14 +74,36 @@ function installUpdateApi(): void {
       listener(snapshot);
       return () => listeners.delete(listener);
     },
-    apply: applyStagedUpdate,
+    apply: async () => {
+      try { await applyStagedUpdate(); }
+      catch (error) {
+        setSnapshot({ status: "ready", error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
+    },
     checkNow: async () => {
-      metadata = await fetchVersionMetadata();
-      registrationPromise = stageServiceWorkerUpdate(metadata);
-      await registrationPromise;
+      try {
+        metadata = await fetchVersionMetadata();
+        registrationPromise = stageServiceWorkerUpdate(metadata);
+        await registrationPromise;
+      } catch (error) {
+        setSnapshot({ status: "error", error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
     },
   };
   window.__prayWebUpdate = api;
+  installWebUpdatePrompt(api);
+  let lastCheck = Date.now();
+  const check = () => {
+    if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() - lastCheck < 60_000
+      || ["checking", "downloading", "ready", "applying"].includes(snapshot.status)) return;
+    lastCheck = Date.now();
+    void api.checkNow().catch(() => undefined);
+  };
+  window.setInterval(check, 60_000);
+  window.addEventListener("online", check);
+  document.addEventListener("visibilitychange", check);
 }
 
 function setSnapshot(next: Partial<WebUpdateSnapshot>): void {

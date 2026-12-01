@@ -20,7 +20,8 @@ export function reportWebBoot(state: WebBootState, message?: string, detail?: st
 export function completeWebBoot(): void {
   window.__prayBoot?.ready();
   if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-    const commitVersion = sessionStorage.getItem("pray.web.commitVersion") ?? "";
+    const commitVersion = sessionStorage.getItem("pray.web.commitVersion")
+      || new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get("v") || "";
     if (commitVersion) {
       navigator.serviceWorker.controller.postMessage({ type: "COMMIT_VERSION", version: commitVersion });
       sessionStorage.setItem("pray.web.lastCommitVersion", commitVersion);

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
-import { DownloadCloud, RefreshCw, MapPin, Share2 } from "lucide-react";
+import { RefreshCw, MapPin, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
@@ -11,7 +11,6 @@ import { useAppLabels } from "@/hooks/useAppLabels";
 import { Link } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
-import { useWebUpdate } from "@/hooks/useWebUpdate";
 
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
 const MAX_TIMER_MS = 2_147_000_000;
@@ -34,7 +33,6 @@ function TodayPage() {
   const [now, setNow] = useState(() => new Date());
   const [shareStatus, setShareStatus] = useState("");
   const webVersion = useWebVersion();
-  const webUpdate = useWebUpdate();
   const locationRuntime = useAppStore((state) => state.locationRuntime);
   const renderTraceSent = useRef(false);
   const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId), [now, data?.currentTime, data?.timeZoneId]);
@@ -112,14 +110,6 @@ function TodayPage() {
       setShareStatus("");
     }
   };
-  const applyWebUpdate = async () => {
-    try {
-      await webUpdate.apply();
-    } catch (error) {
-      setShareStatus(error instanceof Error ? error.message : L("webUpdateFailed"));
-      window.setTimeout(() => setShareStatus(""), 3500);
-    }
-  };
 
   if (data.error) {
     if (locationRuntime.status === "choice-required") {
@@ -157,20 +147,6 @@ function TodayPage() {
         </div>
       ) : null}
 
-      {webUpdate.status === "ready" || webUpdate.status === "applying" ? (
-        <button
-          type="button"
-          onClick={() => void applyWebUpdate()}
-          disabled={webUpdate.status === "applying"}
-          data-selector-name="today:web-update"
-          className="mx-auto flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-        >
-          <DownloadCloud className="h-4 w-4" />
-          {webUpdate.status === "applying"
-            ? L("webUpdateApplying")
-            : L("webUpdateButton").replace("{0}", webUpdate.availableVersion || webUpdate.latestVersion)}
-        </button>
-      ) : null}
 
       <Card className="flex items-center justify-between">
         <div className="flex items-start gap-2">

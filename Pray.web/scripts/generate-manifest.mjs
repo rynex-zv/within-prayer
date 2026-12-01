@@ -52,10 +52,11 @@ async function walk(dir) {
 }
 
 const build = await nextBuildVersion();
-const cacheEpoch = Number.parseInt(process.env.PRAY_WEB_CACHE_EPOCH ?? '1', 10);
+const release = JSON.parse(await readFile(resolve(rootPath, '..', 'release.web.json'), 'utf8'));
+const cacheEpoch = Number.parseInt(process.env.PRAY_WEB_CACHE_EPOCH ?? String(release.cacheEpoch), 10);
 const safeCacheEpoch = Number.isFinite(cacheEpoch) && cacheEpoch >= 0 ? cacheEpoch : 1;
 const displayVersion = process.env.PRAY_WEB_VERSION || `0.0.${safeCacheEpoch}.${build}`;
-const minimumSupportedVersion = process.env.PRAY_WEB_MIN_VERSION || displayVersion;
+const minimumSupportedVersion = process.env.PRAY_WEB_MIN_VERSION || `0.0.${safeCacheEpoch}.0`;
 const contract = JSON.parse(await readFile(contractPath, 'utf8'));
 const versionMetadata = {
   version: displayVersion,
@@ -104,9 +105,25 @@ if (target === 'web') {
 const LEGACY_VERSION = ${JSON.stringify(build)};
 const CACHE_NAME = "pray-web-" + VERSION;
 const CACHE_PREFIX = "pray-web-";
+// A full release changes the cache epoch; subversions in the same epoch wait for acceptance.
+const FULL_RELEASE_EPOCH = ${safeCacheEpoch};
+const previousWorkerVersion = self.registration.active
+  ? new URL(self.registration.active.scriptURL).searchParams.get("v") || "" : "";
+const previousEpoch = previousWorkerVersion.split(".").length >= 3 ? Number(previousWorkerVersion.split(".")[2]) : 0;
+const fullReleaseUpgrade = !!previousWorkerVersion && previousEpoch < FULL_RELEASE_EPOCH;
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
-self.addEventListener("install", (event) => event.waitUntil(precacheVersion()));
+self.addEventListener("install", (event) => event.waitUntil(precacheVersion().then(() => {
+  if (fullReleaseUpgrade) return self.skipWaiting();
+})));
+self.addEventListener("activate", (event) => {
+  if (!fullReleaseUpgrade) return;
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const windows = await self.clients.matchAll({ type: "window" });
+    await Promise.all(windows.map(client => client.navigate(client.url).catch(() => undefined)));
+  })());
+});
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();

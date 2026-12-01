@@ -30,6 +30,8 @@ public class MauiWebberPage : ContentPage {
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private bool Tracing => _updater.Options.AppendJsLog;
     private bool _loaded;
+    private int _updateCheckRunning;
+    private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
     private int _shakeCount;
     private DateTimeOffset _shakeSequenceStartedAt;
@@ -243,6 +245,7 @@ public class MauiWebberPage : ContentPage {
         base.OnAppearing();
         StartShakeDetection();
         if (_loaded) {
+            _ = CheckAndOfferUpdateAsync();
             return;
         }
 
@@ -272,10 +275,36 @@ public class MauiWebberPage : ContentPage {
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={((UrlWebViewSource)_webView.Source).Url}");
 #endif
             });
-            _ = _updater.CheckForUpdatesAsync();
+            _ = CheckAndOfferUpdateAsync();
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.Startup");
             _logger.Log("WebView.ReleaseBlocker", $"reason=startup-failed;error={ex.Message}");
+        }
+    }
+
+    // Native UI remains available even when the web app cannot bootstrap or render.
+    private async Task CheckAndOfferUpdateAsync() {
+        if (DateTime.UtcNow - _lastUpdateCheckUtc < TimeSpan.FromMinutes(5)
+            || Interlocked.CompareExchange(ref _updateCheckRunning, 1, 0) != 0) return;
+        _lastUpdateCheckUtc = DateTime.UtcNow;
+        try {
+            var result = await _updater.CheckForUpdatesAsync().ConfigureAwait(false);
+            if (!string.Equals(result.Status, "updated", StringComparison.Ordinal)) return;
+            await MainThread.InvokeOnMainThreadAsync(async () => {
+                var apply = result.Automatic || await DisplayAlertAsync("تحديث التطبيق / App update",
+                    $"{result.Version}\nتحديث جاهز. إعادة التحميل الآن؟\nUpdate ready. Reload now?",
+                    "تحديث / Update", "لاحقًا / Later");
+                if (!apply) return;
+                var activated = await _updater.PullRemoteAndActivateAsync().ConfigureAwait(true);
+                if (!string.IsNullOrWhiteSpace(activated.StartupFile))
+                    SetWebViewSource(activated.StartupFile, "WebView.UpdatePromptActivated");
+                else
+                    await DisplayAlertAsync("Update", "تعذّر تطبيق التحديث. حاول مجددًا. / Could not apply update.", "OK");
+            });
+        } catch (Exception ex) {
+            _logger.LogException(ex, "MauiWebber.UpdatePrompt");
+        } finally {
+            Interlocked.Exchange(ref _updateCheckRunning, 0);
         }
     }
 
