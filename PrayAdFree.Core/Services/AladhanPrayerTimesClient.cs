@@ -24,16 +24,19 @@ public sealed class AladhanPrayerTimesClient : IPrayerTimesClient {
             ? MethodResolver.ResolveRequired(location.CountryCode, location.TimeZoneId)
             : settings.Method;
 
+        // Local enum IDs are not necessarily remote provider method IDs.
+        var remoteMethod = method == CalculationMethod.FcnaCanada ? CalculationMethod.Custom : method;
         var school = settings.Madhhab == Madhhab.Hanafi ? 1 : 0;
         var url = $"calendar?latitude={location.Latitude.ToString(CultureInfo.InvariantCulture)}" +
                   $"&longitude={location.Longitude.ToString(CultureInfo.InvariantCulture)}" +
-                  $"&method={(int)method}" +
+                  $"&method={(int)remoteMethod}" +
                   $"&school={school}" +
                   $"&latitudeAdjustmentMethod={(int)settings.HighLatitudeRule}" +
                   $"&month={month}&year={year}" +
                   $"&tune={BuildTune(settings.Offsets)}";
-        if (method == CalculationMethod.Custom) {
-            url += $"&methodSettings={BuildMethodSettings(settings.SunAngles)}";
+        if (remoteMethod == CalculationMethod.Custom) {
+            var angles = method == CalculationMethod.FcnaCanada ? new SunAngleSettings { Fajr = 13, Isha = 13 } : settings.SunAngles;
+            url += $"&methodSettings={BuildMethodSettings(angles)}";
         }
 
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);

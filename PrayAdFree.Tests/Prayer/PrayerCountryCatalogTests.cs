@@ -15,34 +15,75 @@ public sealed class PrayerCountryCatalogTests {
     }
 
     [Fact]
-    public void Unreviewed_countries_never_inherit_a_worldwide_or_neighbouring_method() {
-        var pending = PrayerCountryCatalog.Countries.Where(country => !country.AutoEnabled).ToArray();
-        Assert.True(pending.Length > 200);
-        foreach (var country in pending) {
-            // Even a known UAE zone must not override a specified country's pending status.
-            Assert.Throws<CountryPrayerMethodRequiredException>(() => MethodResolver.ResolveRequired(country.CountryCode, "Asia/Dubai"));
-        }
-    }
-
-    [Fact]
-    public void Existing_auto_bindings_are_preserved_but_not_relabelled_as_verified() {
-        var inherited = PrayerCountryCatalog.Countries.Where(country => country.AutoEnabled).ToArray();
-        Assert.Equal(23, inherited.Length);
-        foreach (var country in inherited) {
-            Assert.Equal("inherited_not_revalidated", country.EvidenceStatus);
-            Assert.Equal("not_validated", country.TimetableValidation);
+    public void Every_country_resolves_offline_without_timezone_or_neighbour_inference() {
+        Assert.Equal(252, PrayerCountryCatalog.Countries.Count);
+        foreach (var country in PrayerCountryCatalog.Countries) {
+            Assert.True(country.AutoEnabled);
+            Assert.NotNull(country.Method);
+            Assert.NotEmpty(country.SourceIds);
             Assert.Equal(country.Method, MethodResolver.ResolveRequired(country.CountryCode));
+            Assert.Equal(country.Method, MethodResolver.ResolveRequired(country.CountryCode.ToLowerInvariant(), "Asia/Dubai"));
+            Assert.Equal(country.Method, MethodResolver.ResolveRequired(" " + country.CountryCode + " "));
         }
+        Assert.Throws<ArgumentException>(() => MethodResolver.ResolveRequired("XX", "Asia/Dubai"));
     }
 
     [Fact]
-    public void Syrian_authority_identifies_the_method_but_timetable_differences_block_new_auto_activation() {
+    public void Global_reference_is_explicitly_distinguished_from_national_adoption() {
+        var global = PrayerCountryCatalog.Countries.Where(country => country.EvidenceStatus == "global_authority_convention").ToArray();
+        Assert.NotEmpty(global);
+        Assert.All(global, country => {
+            Assert.Equal(CalculationMethod.MuslimWorldLeague, country.Method);
+            Assert.Contains("mwl-worldwide", country.SourceIds);
+            Assert.Equal("not_validated", country.TimetableValidation);
+        });
+        Assert.Equal(CalculationMethod.UmmAlQura, MethodResolver.ResolveRequired("SA"));
+        Assert.Equal(CalculationMethod.Singapore, MethodResolver.ResolveRequired("SG"));
+        Assert.Equal(CalculationMethod.Tehran, MethodResolver.ResolveRequired("IR"));
+        Assert.Equal(CalculationMethod.FcnaCanada, MethodResolver.ResolveRequired("CA"));
+        Assert.Equal(CalculationMethod.Isna, MethodResolver.ResolveRequired("US"));
+    }
+
+    [Fact]
+    public void Syria_uses_the_ministry_named_convention_without_claiming_exact_timetable_equivalence() {
         var syria = PrayerCountryCatalog.Find("sy")!;
-        Assert.Equal(CalculationMethod.MuslimWorldLeague, syria.Method);
         Assert.Contains("sy-mow-mwl-2025", syria.SourceIds);
         Assert.Contains("sy-aleppo-muharram-1447", syria.SourceIds);
-        Assert.False(syria.AutoEnabled);
-        Assert.Throws<CountryPrayerMethodRequiredException>(() => MethodResolver.ResolveRequired("SY"));
+        Assert.True(syria.AutoEnabled);
+        Assert.Equal(CalculationMethod.MuslimWorldLeague, MethodResolver.ResolveRequired("SY"));
+    }
+
+    [Fact]
+    public void Auto_calculates_at_every_bundled_place_in_four_seasons_or_reports_a_polar_day_explicitly() {
+        var factory = new WebPrayerMonthFactory();
+        foreach (var place in GeoStarter.Places) {
+            var settings = new AppSettings { Method = CalculationMethod.Auto,
+                Location = new LocationSettings { CountryCode = place.CountryCode, Latitude = place.Latitude,
+                    Longitude = place.Longitude, TimeZoneId = place.TimeZoneId } };
+            foreach (var date in new[] { new DateOnly(2026, 3, 20), new DateOnly(2026, 6, 21), new DateOnly(2026, 9, 22), new DateOnly(2026, 12, 21) }) {
+                try {
+                    var t = factory.BuildDay(settings, date).Timings;
+                    Assert.True(t.Fajr < t.Sunrise && t.Sunrise < t.Dhuhr && t.Dhuhr < t.Asr
+                        && t.Asr < t.Maghrib && t.Maghrib < t.Isha, $"{place.CountryCode}/{place.City}/{date}: unordered prayers");
+                } catch (PrayerTimesUnavailableException) {
+                    Assert.True(Math.Abs(place.Latitude) > 60, $"Unexpected unavailable day: {place.CountryCode}/{place.City}/{date}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Canadian_recommendation_is_13_degrees_while_explicit_Isna_remains_15() {
+        var settings = new AppSettings { Method = CalculationMethod.Auto,
+            Location = new LocationSettings { CountryCode = "CA", Latitude = 43.6532, Longitude = -79.3832, TimeZoneId = "America/Toronto" } };
+        Assert.Equal("13", CalculationMethodPresetCatalog.ResolvePreset(settings).Fajr);
+        var factory = new WebPrayerMonthFactory();
+        var date = new DateOnly(2026, 12, 1);
+        var auto = factory.BuildDay(settings, date).Timings;
+        var custom = factory.BuildDay(settings with { Method = CalculationMethod.Custom, SunAngles = new SunAngleSettings { Fajr = 13, Isha = 13 } }, date).Timings;
+        Assert.Equal(custom.Fajr, auto.Fajr);
+        Assert.Equal(custom.Isha, auto.Isha);
+        Assert.Equal("15", CalculationMethodPresetCatalog.ResolvePreset(settings with { Method = CalculationMethod.Isna }).Fajr);
     }
 
     [Fact]
@@ -61,8 +102,7 @@ public sealed class PrayerCountryCatalogTests {
                 || actual.Maghrib.ToString("HH:mm") != row.GetProperty("maghrib").GetString();
         }
         Assert.True(mismatch, "Re-run the documented official timetable review before changing its status.");
-        Assert.Equal("mismatch_requires_review", PrayerCountryCatalog.Find("SY")!.TimetableValidation);
-        Assert.False(PrayerCountryCatalog.Find("SY")!.AutoEnabled);
+        Assert.Equal("known_city_timetable_differences", PrayerCountryCatalog.Find("SY")!.TimetableValidation);
     }
 
     [Fact]
@@ -83,14 +123,12 @@ public sealed class PrayerCountryCatalogTests {
     }
 
     [Fact]
-    public void A_known_country_requiring_confirmation_shows_a_short_localized_message_instead_of_exception_details() {
+    public void Syria_auto_renders_prayers_instead_of_the_choose_method_error() {
         var settings = new AppSettings { Language = "ar", Method = CalculationMethod.Auto,
             Location = new LocationSettings { CountryCode = "SY", City = "Aleppo", Latitude = 36.20124, Longitude = 37.16117, TimeZoneId = "Asia/Damascus" } };
         var service = new PrayerScheduleService(new InMemorySettingsRepository(settings), () => "ar", () => new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc), () => null, _ => { });
         var result = JsonSerializer.SerializeToElement(service.Today());
-        var message = result.GetProperty("statusMessage").GetString();
-        Assert.Equal(WebCatalog.Translate("ar", CountryPrayerMethodRequiredException.MessageKey), message);
-        Assert.DoesNotContain("Arg_", message);
-        Assert.DoesNotContain("countryCode", message);
+        Assert.True(result.GetProperty("todayTimings").GetArrayLength() >= 6);
+        Assert.False(result.TryGetProperty("error", out _));
     }
 }

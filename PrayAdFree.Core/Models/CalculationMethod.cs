@@ -25,5 +25,6 @@ public enum CalculationMethod {
     Morocco = 21,
     Portugal = 22,
     Jordan = 23,
+    FcnaCanada = 24,
     Custom = 99
 }
