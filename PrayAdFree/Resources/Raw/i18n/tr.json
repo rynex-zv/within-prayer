@@ -619,5 +619,6 @@
   "adhanCreditsDescription": "Astronomik namaz vakti hesaplamaları.",
   "timezoneCreditsDescription": "Koordinatın saat dilimini belirlemek için saat dilimi sınırları.",
   "tzdbCreditsDescription": "Yaz saati ve IANA kimlikleri dahil saat dilimi kuralları.",
-  "geoSearchUnavailable": "Arama şu anda kullanılamıyor."
+  "geoSearchUnavailable": "Arama şu anda kullanılamıyor.",
+  "ChoosePrayerCalculationMethod": "Bir namaz hesaplama yöntemi seçin."
 }

@@ -619,5 +619,6 @@
   "adhanCreditsDescription": "Calcul astronomique des horaires de prière.",
   "timezoneCreditsDescription": "Limites des fuseaux horaires pour identifier le fuseau d’un point.",
   "tzdbCreditsDescription": "Règles des fuseaux horaires, heure d’été et identifiants IANA.",
-  "geoSearchUnavailable": "Recherche indisponible pour le moment."
+  "geoSearchUnavailable": "Recherche indisponible pour le moment.",
+  "ChoosePrayerCalculationMethod": "Choisissez une méthode de calcul des prières."
 }

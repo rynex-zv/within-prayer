@@ -1,0 +1,2355 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-01",
+  "policy": "No universal or neighbouring-country fallback. A named method is not proof of minute-for-minute timetable equivalence. Inherited settings are preserved, not certified. New automatic mappings require timetable validation.",
+  "sources": [
+    {
+      "id": "existing-configuration",
+      "publisher": "Existing repository configuration",
+      "url": null,
+      "reference": "PrayAdFree.Core/Services/MethodResolver.cs at 3ea912a43690bff7ca8fc12d33b1d589178e9b1c",
+      "scope": "Existing automatic mappings retained for compatibility; no new religious or official verification is claimed."
+    },
+    {
+      "id": "sy-mow-mwl-2025",
+      "publisher": "Syrian Ministry of Awqaf, announcement published by SANA",
+      "url": "https://sana.sy/uncategorized/2194359/",
+      "publishedOn": "2025-02-28",
+      "scope": "Identifies Muslim World League as the adopted named convention. Does not specify all per-prayer offsets, rounding, city coordinates or high-latitude rules."
+    },
+    {
+      "id": "sy-aleppo-muharram-1447",
+      "publisher": "Aleppo Directorate of Awqaf",
+      "url": "https://t.me/awqaf_aleppo/19",
+      "scope": "Official Aleppo timetable for 2025-06-26 through 2025-07-25. City-specific reference, not a nationwide minute-accuracy certification."
+    },
+    {
+      "id": "my-subuh-2019",
+      "publisher": "Jabatan Mufti Wilayah Persekutuan",
+      "url": "https://muftiwp.gov.my/index.php?Itemid=408&catid=82&id=3858%3Abayan-linnas-khas-isu-tambahan-waktu-8-minit-bagi-permulaan-azan-subuh-dan-hukum-solat-subuh-sebelum-masuk-waktu&lang=ms&option=com_content&view=article",
+      "scope": "Documents the 2019 decision to use an 18-degree Fajr parameter. The shared JAKIM engine/display preset was corrected accordingly; timetable-level precision remains unvalidated."
+    }
+  ],
+  "countries": [
+    {
+      "countryCode": "AD",
+      "countryName": "Andorra",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AE",
+      "countryName": "United Arab Emirates",
+      "method": "Dubai",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AF",
+      "countryName": "Afghanistan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AG",
+      "countryName": "Antigua and Barbuda",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AI",
+      "countryName": "Anguilla",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AL",
+      "countryName": "Albania",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AM",
+      "countryName": "Armenia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AN",
+      "countryName": "Netherlands Antilles",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AO",
+      "countryName": "Angola",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AQ",
+      "countryName": "Antarctica",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AR",
+      "countryName": "Argentina",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AS",
+      "countryName": "American Samoa",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AT",
+      "countryName": "Austria",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AU",
+      "countryName": "Australia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AW",
+      "countryName": "Aruba",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AX",
+      "countryName": "Aland Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AZ",
+      "countryName": "Azerbaijan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BA",
+      "countryName": "Bosnia and Herzegovina",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BB",
+      "countryName": "Barbados",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BD",
+      "countryName": "Bangladesh",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BE",
+      "countryName": "Belgium",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BF",
+      "countryName": "Burkina Faso",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BG",
+      "countryName": "Bulgaria",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BH",
+      "countryName": "Bahrain",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BI",
+      "countryName": "Burundi",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BJ",
+      "countryName": "Benin",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BL",
+      "countryName": "Saint Barthelemy",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BM",
+      "countryName": "Bermuda",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BN",
+      "countryName": "Brunei",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BO",
+      "countryName": "Bolivia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BQ",
+      "countryName": "Bonaire, Saint Eustatius and Saba ",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BR",
+      "countryName": "Brazil",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BS",
+      "countryName": "Bahamas",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BT",
+      "countryName": "Bhutan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BV",
+      "countryName": "Bouvet Island",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BW",
+      "countryName": "Botswana",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BY",
+      "countryName": "Belarus",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "BZ",
+      "countryName": "Belize",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CA",
+      "countryName": "Canada",
+      "method": "Isna",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CC",
+      "countryName": "Cocos Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CD",
+      "countryName": "Democratic Republic of the Congo",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CF",
+      "countryName": "Central African Republic",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CG",
+      "countryName": "Republic of the Congo",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CH",
+      "countryName": "Switzerland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CI",
+      "countryName": "Ivory Coast",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CK",
+      "countryName": "Cook Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CL",
+      "countryName": "Chile",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CM",
+      "countryName": "Cameroon",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CN",
+      "countryName": "China",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CO",
+      "countryName": "Colombia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CR",
+      "countryName": "Costa Rica",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CS",
+      "countryName": "Serbia and Montenegro",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CU",
+      "countryName": "Cuba",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CV",
+      "countryName": "Cabo Verde",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CW",
+      "countryName": "Curacao",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CX",
+      "countryName": "Christmas Island",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CY",
+      "countryName": "Cyprus",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "CZ",
+      "countryName": "Czechia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DE",
+      "countryName": "Germany",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DJ",
+      "countryName": "Djibouti",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DK",
+      "countryName": "Denmark",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DM",
+      "countryName": "Dominica",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DO",
+      "countryName": "Dominican Republic",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DZ",
+      "countryName": "Algeria",
+      "method": "Algeria",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EC",
+      "countryName": "Ecuador",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EE",
+      "countryName": "Estonia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EG",
+      "countryName": "Egypt",
+      "method": "Egypt",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EH",
+      "countryName": "Western Sahara",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ER",
+      "countryName": "Eritrea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ES",
+      "countryName": "Spain",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ET",
+      "countryName": "Ethiopia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FI",
+      "countryName": "Finland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FJ",
+      "countryName": "Fiji",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FK",
+      "countryName": "Falkland Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FM",
+      "countryName": "Micronesia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FO",
+      "countryName": "Faroe Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "FR",
+      "countryName": "France",
+      "method": "France",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GA",
+      "countryName": "Gabon",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GB",
+      "countryName": "United Kingdom",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GD",
+      "countryName": "Grenada",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GE",
+      "countryName": "Georgia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GF",
+      "countryName": "French Guiana",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GG",
+      "countryName": "Guernsey",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GH",
+      "countryName": "Ghana",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GI",
+      "countryName": "Gibraltar",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GL",
+      "countryName": "Greenland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GM",
+      "countryName": "Gambia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GN",
+      "countryName": "Guinea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GP",
+      "countryName": "Guadeloupe",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GQ",
+      "countryName": "Equatorial Guinea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GR",
+      "countryName": "Greece",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GS",
+      "countryName": "South Georgia and the South Sandwich Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GT",
+      "countryName": "Guatemala",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GU",
+      "countryName": "Guam",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GW",
+      "countryName": "Guinea-Bissau",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GY",
+      "countryName": "Guyana",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HK",
+      "countryName": "Hong Kong",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HM",
+      "countryName": "Heard Island and McDonald Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HN",
+      "countryName": "Honduras",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HR",
+      "countryName": "Croatia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HT",
+      "countryName": "Haiti",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "HU",
+      "countryName": "Hungary",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ID",
+      "countryName": "Indonesia",
+      "method": "Kemenag",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IE",
+      "countryName": "Ireland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IL",
+      "countryName": "Israel",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IM",
+      "countryName": "Isle of Man",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IN",
+      "countryName": "India",
+      "method": "Karachi",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IO",
+      "countryName": "British Indian Ocean Territory",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IQ",
+      "countryName": "Iraq",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IR",
+      "countryName": "Iran",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IS",
+      "countryName": "Iceland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IT",
+      "countryName": "Italy",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "JE",
+      "countryName": "Jersey",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "JM",
+      "countryName": "Jamaica",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "JO",
+      "countryName": "Jordan",
+      "method": "Jordan",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "JP",
+      "countryName": "Japan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KE",
+      "countryName": "Kenya",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KG",
+      "countryName": "Kyrgyzstan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KH",
+      "countryName": "Cambodia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KI",
+      "countryName": "Kiribati",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KM",
+      "countryName": "Comoros",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KN",
+      "countryName": "Saint Kitts and Nevis",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KP",
+      "countryName": "North Korea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KR",
+      "countryName": "South Korea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KW",
+      "countryName": "Kuwait",
+      "method": "Kuwait",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KY",
+      "countryName": "Cayman Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KZ",
+      "countryName": "Kazakhstan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LA",
+      "countryName": "Laos",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LB",
+      "countryName": "Lebanon",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LC",
+      "countryName": "Saint Lucia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LI",
+      "countryName": "Liechtenstein",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LK",
+      "countryName": "Sri Lanka",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LR",
+      "countryName": "Liberia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LS",
+      "countryName": "Lesotho",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LT",
+      "countryName": "Lithuania",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LU",
+      "countryName": "Luxembourg",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LV",
+      "countryName": "Latvia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "LY",
+      "countryName": "Libya",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MA",
+      "countryName": "Morocco",
+      "method": "Morocco",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MC",
+      "countryName": "Monaco",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MD",
+      "countryName": "Moldova",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ME",
+      "countryName": "Montenegro",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MF",
+      "countryName": "Saint Martin",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MG",
+      "countryName": "Madagascar",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MH",
+      "countryName": "Marshall Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MK",
+      "countryName": "North Macedonia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ML",
+      "countryName": "Mali",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MM",
+      "countryName": "Myanmar",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MN",
+      "countryName": "Mongolia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MO",
+      "countryName": "Macao",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MP",
+      "countryName": "Northern Mariana Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MQ",
+      "countryName": "Martinique",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MR",
+      "countryName": "Mauritania",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MS",
+      "countryName": "Montserrat",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MT",
+      "countryName": "Malta",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MU",
+      "countryName": "Mauritius",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MV",
+      "countryName": "Maldives",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MW",
+      "countryName": "Malawi",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MX",
+      "countryName": "Mexico",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MY",
+      "countryName": "Malaysia",
+      "method": "Jakim",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration",
+        "my-subuh-2019"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "The inherited JAKIM binding is retained. The Fajr parameter has been corrected from 20 to 18 degrees using the Malaysian 2019 official decision. This parameter correction is not a nationwide minute-for-minute timetable certification."
+    },
+    {
+      "countryCode": "MZ",
+      "countryName": "Mozambique",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NA",
+      "countryName": "Namibia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NC",
+      "countryName": "New Caledonia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NE",
+      "countryName": "Niger",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NF",
+      "countryName": "Norfolk Island",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NG",
+      "countryName": "Nigeria",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NI",
+      "countryName": "Nicaragua",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NL",
+      "countryName": "The Netherlands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NO",
+      "countryName": "Norway",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NP",
+      "countryName": "Nepal",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NR",
+      "countryName": "Nauru",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NU",
+      "countryName": "Niue",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NZ",
+      "countryName": "New Zealand",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "OM",
+      "countryName": "Oman",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PA",
+      "countryName": "Panama",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PE",
+      "countryName": "Peru",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PF",
+      "countryName": "French Polynesia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PG",
+      "countryName": "Papua New Guinea",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PH",
+      "countryName": "Philippines",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PK",
+      "countryName": "Pakistan",
+      "method": "Karachi",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PL",
+      "countryName": "Poland",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PM",
+      "countryName": "Saint Pierre and Miquelon",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PN",
+      "countryName": "Pitcairn",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PR",
+      "countryName": "Puerto Rico",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PS",
+      "countryName": "Palestinian Territory",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PT",
+      "countryName": "Portugal",
+      "method": "Portugal",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PW",
+      "countryName": "Palau",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PY",
+      "countryName": "Paraguay",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "QA",
+      "countryName": "Qatar",
+      "method": "Qatar",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RE",
+      "countryName": "Reunion",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RO",
+      "countryName": "Romania",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RS",
+      "countryName": "Serbia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RU",
+      "countryName": "Russia",
+      "method": "Russia",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RW",
+      "countryName": "Rwanda",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SA",
+      "countryName": "Saudi Arabia",
+      "method": "UmmAlQura",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SB",
+      "countryName": "Solomon Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SC",
+      "countryName": "Seychelles",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SD",
+      "countryName": "Sudan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SE",
+      "countryName": "Sweden",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SG",
+      "countryName": "Singapore",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SH",
+      "countryName": "Saint Helena",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SI",
+      "countryName": "Slovenia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SJ",
+      "countryName": "Svalbard and Jan Mayen",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SK",
+      "countryName": "Slovakia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SL",
+      "countryName": "Sierra Leone",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SM",
+      "countryName": "San Marino",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SN",
+      "countryName": "Senegal",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SO",
+      "countryName": "Somalia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SR",
+      "countryName": "Suriname",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SS",
+      "countryName": "South Sudan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ST",
+      "countryName": "Sao Tome and Principe",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SV",
+      "countryName": "El Salvador",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SX",
+      "countryName": "Sint Maarten",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SY",
+      "countryName": "Syria",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": false,
+      "evidenceStatus": "authority_method_identified",
+      "sourceIds": [
+        "sy-mow-mwl-2025",
+        "sy-aleppo-muharram-1447"
+      ],
+      "timetableValidation": "mismatch_requires_review",
+      "note": "Named MWL convention is documented by the Ministry announcement. Three official Aleppo reference dates differ from the unadjusted library output by up to three minutes; do not activate Auto or infer nationwide offsets from these samples."
+    },
+    {
+      "countryCode": "SZ",
+      "countryName": "Eswatini",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TC",
+      "countryName": "Turks and Caicos Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TD",
+      "countryName": "Chad",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TF",
+      "countryName": "French Southern Territories",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TG",
+      "countryName": "Togo",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TH",
+      "countryName": "Thailand",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TJ",
+      "countryName": "Tajikistan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TK",
+      "countryName": "Tokelau",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TL",
+      "countryName": "Timor Leste",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TM",
+      "countryName": "Turkmenistan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TN",
+      "countryName": "Tunisia",
+      "method": "Tunisia",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TO",
+      "countryName": "Tonga",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TR",
+      "countryName": "Turkey",
+      "method": "Turkey",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TT",
+      "countryName": "Trinidad and Tobago",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TV",
+      "countryName": "Tuvalu",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TW",
+      "countryName": "Taiwan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TZ",
+      "countryName": "Tanzania",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UA",
+      "countryName": "Ukraine",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UG",
+      "countryName": "Uganda",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UM",
+      "countryName": "United States Minor Outlying Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "US",
+      "countryName": "United States",
+      "method": "Isna",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UY",
+      "countryName": "Uruguay",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UZ",
+      "countryName": "Uzbekistan",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VA",
+      "countryName": "Vatican",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VC",
+      "countryName": "Saint Vincent and the Grenadines",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VE",
+      "countryName": "Venezuela",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VG",
+      "countryName": "British Virgin Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VI",
+      "countryName": "U.S. Virgin Islands",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VN",
+      "countryName": "Vietnam",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "VU",
+      "countryName": "Vanuatu",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "WF",
+      "countryName": "Wallis and Futuna",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "WS",
+      "countryName": "Samoa",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "XK",
+      "countryName": "Kosovo",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "YE",
+      "countryName": "Yemen",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "YT",
+      "countryName": "Mayotte",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ZA",
+      "countryName": "South Africa",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ZM",
+      "countryName": "Zambia",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "ZW",
+      "countryName": "Zimbabwe",
+      "method": null,
+      "autoEnabled": false,
+      "evidenceStatus": "requires_local_authority",
+      "sourceIds": [],
+      "timetableValidation": "not_validated"
+    }
+  ]
+}

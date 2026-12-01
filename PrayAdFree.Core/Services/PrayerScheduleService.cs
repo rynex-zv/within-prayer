@@ -125,9 +125,11 @@ public sealed class PrayerScheduleService {
                 nextPrayerDayId = "today",
                 countdown = string.Empty,
                 nextPrayerAt = (long?)null,
-                statusMessage = exception is PrayerTimesUnavailableException
-                    ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey)
-                    : exception.Message,
+                statusMessage = exception switch {
+                    PrayerTimesUnavailableException => WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey),
+                    CountryPrayerMethodRequiredException => WebCatalog.Translate(language, CountryPrayerMethodRequiredException.MessageKey),
+                    _ => exception.Message
+                },
                 calculation = Calculation(settings, language),
                 imsakTime = string.Empty,
                 iftarTime = string.Empty,

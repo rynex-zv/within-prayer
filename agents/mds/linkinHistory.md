@@ -194,3 +194,11 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Removed the permanent starter/offline coverage paragraphs, API availability paragraph and refresh-places button from the shared picker (Settings and onboarding). Idle state now shows only country, search, city and coordinate fields.
 - Kept short loading/search/no-result messages only while relevant; updated all five languages. No catalogue or saved-location behaviour changed.
 - TypeScript check and web/phone builds passed. Browser screenshots confirm the paragraphs/button are absent. All UI functional checks completed (selection, chunks, aliases, outage reload, credits, Arabic reload); the strict console gate failed on existing settings.getSnapshot budget diagnostics of 310.6 and 390.0 ms against its 300 ms limit. No performance threshold was relaxed.
+
+## 2026-12-01 — Explicit prayer-country registry and source review
+
+- Added an embedded registry for all 252 bundled country/territory codes. MethodResolver now uses it, preserving the 23 inherited mappings without marking them verified. The other 229 entries require explicit configuration; no worldwide/neighbouring-country default was added.
+- Syria's Ministry announcement names MWL, but official Aleppo reference dates differ from the unadjusted library by up to three minutes at the GeoNames city centre. Syria remains inactive for Auto; exact national/annual equivalence has NOT been verified. Primary sources and sample numbers are linked in docs/prayer-country-methods.ar.md and the country registry/test fixture.
+- Corrected JAKIM Fajr from 20 to 18 degrees in both shared engine and display preset, based on the Malaysian national 2019 decision documented by the official Mufti source. This is a parameter correction, not certification of every Malaysian timetable.
+- PASS: 513 Core tests, typecheck, architecture check, web/phone/Windows builds. Dedicated browser and isolated Windows runtime checks passed: short Arabic method-required message (no raw argument exception), reachable method selector, explicit method persistence and calculations after reload.
+- No production deployment. Official timetable validation for the remaining countries is incomplete; multiple-authority preference has been requested from the user. No new UI explanatory paragraphs were added.
