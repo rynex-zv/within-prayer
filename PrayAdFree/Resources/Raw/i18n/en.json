@@ -667,15 +667,11 @@
   "geoSearchPlaces": "Search places",
   "geoSearchHint": "Type a town or village name",
   "geoChoosePlace": "Choose a place",
-  "geoLoadingCountry": "Loading this country’s places…",
-  "geoSearching": "Searching online…",
-  "geoCountryOffline": "All downloaded places for this country are available offline.",
-  "geoStarterCoverage": "Offline starter: selected major places. Select a country to load all its places when online.",
-  "geoApiUnavailable": "Online places are unavailable. Saved and bundled places still work.",
-  "geoNoOnlineMatch": "No matching place was returned online.",
-  "geoNoOfflineMatch": "No match in the available offline places.",
-  "geoRefineSearch": "Type more of the place name to narrow the results.",
-  "geoRefreshPlaces": "Refresh available places",
+  "geoLoadingCountry": "Loading…",
+  "geoSearching": "Searching…",
+  "geoNoOnlineMatch": "No results.",
+  "geoNoOfflineMatch": "No results.",
+  "geoRefineSearch": "Enter more of the name.",
   "thirdPartyCredits": "Third-party resources and credits",
   "thirdPartyDescription": "Prayer Companion uses the following data and libraries. Source and licence links are provided below.",
   "geoCreditsDescription": "Place names, country information and coordinates. © GeoNames contributors. CC BY 4.0. The bundled list is a reduced selection; data may contain errors.",
@@ -683,5 +679,6 @@
   "photonCreditsDescription": "Place lookup service based on OpenStreetMap data.",
   "adhanCreditsDescription": "Astronomical prayer-time calculations.",
   "timezoneCreditsDescription": "Time-zone boundaries used to identify the zone at a coordinate.",
-  "tzdbCreditsDescription": "Time-zone rules, including daylight saving and IANA identifiers."
+  "tzdbCreditsDescription": "Time-zone rules, including daylight saving and IANA identifiers.",
+  "geoSearchUnavailable": "Search is unavailable right now."
 }

@@ -606,15 +606,11 @@
   "geoSearchPlaces": "Buscar lugares",
   "geoSearchHint": "Escribe una ciudad o un pueblo",
   "geoChoosePlace": "Elegir un lugar",
-  "geoLoadingCountry": "Cargando los lugares de este país…",
-  "geoSearching": "Buscando en línea…",
-  "geoCountryOffline": "Todos los lugares descargados de este país están disponibles sin conexión.",
-  "geoStarterCoverage": "Lista sin conexión: lugares principales. Elige un país para cargar todos sus lugares con conexión.",
-  "geoApiUnavailable": "Los lugares en línea no están disponibles. Los guardados e incluidos siguen funcionando.",
-  "geoNoOnlineMatch": "No se encontró un lugar coincidente en línea.",
-  "geoNoOfflineMatch": "No hay coincidencias entre los lugares sin conexión.",
-  "geoRefineSearch": "Escribe más del nombre para reducir los resultados.",
-  "geoRefreshPlaces": "Actualizar lugares disponibles",
+  "geoLoadingCountry": "Cargando…",
+  "geoSearching": "Buscando…",
+  "geoNoOnlineMatch": "Sin resultados.",
+  "geoNoOfflineMatch": "Sin resultados.",
+  "geoRefineSearch": "Escribe más del nombre.",
   "thirdPartyCredits": "Recursos de terceros y créditos",
   "thirdPartyDescription": "Prayer Companion utiliza los siguientes datos y bibliotecas. Fuentes y licencias a continuación.",
   "geoCreditsDescription": "Nombres, países y coordenadas. © Colaboradores de GeoNames. CC BY 4.0. La lista incluida es una selección reducida y puede contener errores.",
@@ -622,5 +618,6 @@
   "photonCreditsDescription": "Servicio de búsqueda basado en OpenStreetMap.",
   "adhanCreditsDescription": "Cálculos astronómicos de los horarios de oración.",
   "timezoneCreditsDescription": "Límites de zonas horarias para identificar la zona de unas coordenadas.",
-  "tzdbCreditsDescription": "Reglas de zonas horarias, horario de verano e identificadores IANA."
+  "tzdbCreditsDescription": "Reglas de zonas horarias, horario de verano e identificadores IANA.",
+  "geoSearchUnavailable": "La búsqueda no está disponible ahora."
 }
