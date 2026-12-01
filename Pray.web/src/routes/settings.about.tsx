@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
@@ -158,6 +158,7 @@ function AboutPage() {
         <Card className="space-y-2 text-sm">
           <p>{info.privacy}</p>
           <p>{info.source}</p>
+          <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
         </Card>
         <Card className="space-y-2">

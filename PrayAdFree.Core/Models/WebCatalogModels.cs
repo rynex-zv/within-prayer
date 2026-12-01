@@ -5,7 +5,7 @@ public sealed record WebLanguageOption(string Code, string Name, string Directio
 public sealed record WebCountryOption(string Code, string Name, string[] Cities);
 
 /// <param name="TimeZoneId">IANA zone of the place, so a manually chosen city is calculated in its own time zone on every platform.</param>
-public sealed record WebPlaceOption(string Country, string CountryCode, string City, double Latitude, double Longitude, string TimeZoneId = "");
+public sealed record WebPlaceOption(string Country, string CountryCode, string City, double Latitude, double Longitude, string TimeZoneId = "", long? Id = null, string Region = "");
 
 public sealed record WebPermissionItem(string Id, string Title, string Role, string Description, string Fallback, string Status, string Action);
 

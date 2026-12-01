@@ -83,7 +83,7 @@ public sealed class PrayerScheduleService {
                 gregorianDate = GregorianDate(now, language),
                 currentTime = Clock(now, settings, seconds: true),
                 // The live clock on Today ticks in the LOCATION's zone, never the device's.
-                timeZoneId = LocationClock.Zone(settings.Location.TimeZoneId) is null ? null : settings.Location.TimeZoneId,
+                timeZoneId = !LocationClock.IsKnown(settings.Location.TimeZoneId) ? null : settings.Location.TimeZoneId,
                 nextPrayerId = snapshot.NextPrayerId.ToString(),
                 nextPrayerClock = Clock(next, settings),
                 nextPrayerBaseClock = Clock(snapshot.NextPrayerBaseTime ?? next, settings),
@@ -117,7 +117,7 @@ public sealed class PrayerScheduleService {
                 gregorianDate = GregorianDate(now, language),
                 currentTime = Clock(now, settings, seconds: true),
                 // The live clock on Today ticks in the LOCATION's zone, never the device's.
-                timeZoneId = LocationClock.Zone(settings.Location.TimeZoneId) is null ? null : settings.Location.TimeZoneId,
+                timeZoneId = !LocationClock.IsKnown(settings.Location.TimeZoneId) ? null : settings.Location.TimeZoneId,
                 nextPrayerId = "Fajr",
                 nextPrayerClock = string.Empty,
                 nextPrayerBaseClock = string.Empty,
@@ -287,9 +287,7 @@ public sealed class PrayerScheduleService {
     }
 
     private static long UnixMilliseconds(DateTime locationTime, string timeZoneId) {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        var offset = zone.GetUtcOffset(locationTime);
-        return new DateTimeOffset(DateTime.SpecifyKind(locationTime, DateTimeKind.Unspecified), offset).ToUnixTimeMilliseconds();
+        return new DateTimeOffset(LocationClock.ToUtc(locationTime, timeZoneId)).ToUnixTimeMilliseconds();
     }
 
     private static int HijriMonthNumber(string name) {

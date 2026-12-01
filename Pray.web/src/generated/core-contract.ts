@@ -51,6 +51,12 @@ export const coreContract = {
     "permissions.requestAll",
     "location.refresh",
     "location.reverseGeocode",
+    "geo.initialize",
+    "geo.getSnapshot",
+    "geo.loadCountry",
+    "geo.search",
+    "geo.cancelSearch",
+    "geo.transport",
     "adhan.sound.addCustom",
     "adhan.sound.preview",
     "adhan.sound.stopPreview",
@@ -300,6 +306,36 @@ export const coreContract = {
       "name": "location.reverseGeocode",
       "kind": "platformOperation",
       "domain": "location"
+    },
+    {
+      "name": "geo.initialize",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.getSnapshot",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.loadCountry",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.search",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.cancelSearch",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.transport",
+      "kind": "query",
+      "domain": "geo"
     },
     {
       "name": "adhan.sound.addCustom",

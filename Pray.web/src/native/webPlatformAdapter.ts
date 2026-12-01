@@ -3,6 +3,7 @@ import { pickAndStoreBrowserAdhanSound, playBrowserAdhanSound, removeBrowserAdha
 import { automationRuntimeActive } from "../automation/config";
 import { nativeBackendReady } from "../client/applicationClient";
 import { canReuseConfirmedGpsLocation, resolveAutomaticLocationSource } from "./locationResumePolicy";
+import { createBrowserGeoPort } from "./geoCatalogueBackend";
 
 export type BrowserCoreCall = <T>(method: string, payload?: unknown) => Promise<BridgeResponse<T> | undefined>;
 
@@ -459,6 +460,7 @@ async function reverseAddressWithRetry(latitude: number, longitude: number): Pro
 
 type IpLookup = NonNullable<PreparedLocation["address"]> & { latitude: number; longitude: number; timeZoneId?: string };
 const IP_CACHE_KEY = "pray.ipLocation.v1";
+const ipCache = createBrowserGeoPort();
 const NETWORK_POSITION_METERS = 5000;
 
 /**
@@ -468,12 +470,12 @@ const NETWORK_POSITION_METERS = 5000;
  * fallback provider. Same rule as the native IpLocationService.
  */
 async function getBrowserIpLocation(labels: WebLabels): Promise<PreparedLocation> {
-  const cached = readIpCache();
+  const cached = await readIpCache();
   const ip = await fetchJson<{ ip?: string }>("https://api.ipify.org?format=json").then((value) => value?.ip).catch(() => undefined);
   let lookup = cached && ip && cached.ip === ip ? cached.result : undefined;
   if (!lookup) {
     lookup = await lookupIpApi() ?? await lookupIpWhoIs() ?? cached?.result;
-    if (lookup && ip) localStorage.setItem(IP_CACHE_KEY, JSON.stringify({ ip, result: lookup }));
+    if (lookup && ip) await ipCache.write(IP_CACHE_KEY, { ip, result: lookup }).catch(() => undefined);
   }
   if (!lookup) throw new Error(label(labels, "webGpsUnavailable"));
   return {
@@ -485,9 +487,9 @@ async function getBrowserIpLocation(labels: WebLabels): Promise<PreparedLocation
   };
 }
 
-function readIpCache(): { ip: string; result: IpLookup } | undefined {
+async function readIpCache(): Promise<{ ip: string; result: IpLookup } | undefined> {
   try {
-    const value = JSON.parse(localStorage.getItem(IP_CACHE_KEY) ?? "null") as { ip?: string; result?: IpLookup } | null;
+    const value = await ipCache.read(IP_CACHE_KEY) as { ip?: string; result?: IpLookup } | null;
     return value?.ip && value.result && hasUsableCoordinates(value.result.latitude, value.result.longitude) ? { ip: value.ip, result: value.result } : undefined;
   } catch {
     return undefined;
