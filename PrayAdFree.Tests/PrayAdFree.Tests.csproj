@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- NOAA's official World Magnetic Model test values (see PrayAdFree.Core/Resources/Geomagnetic/README.md). -->
     <None Include="Location\TestData\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Prayer\TestData\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

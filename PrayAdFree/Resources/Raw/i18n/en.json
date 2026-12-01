@@ -680,5 +680,6 @@
   "adhanCreditsDescription": "Astronomical prayer-time calculations.",
   "timezoneCreditsDescription": "Time-zone boundaries used to identify the zone at a coordinate.",
   "tzdbCreditsDescription": "Time-zone rules, including daylight saving and IANA identifiers.",
-  "geoSearchUnavailable": "Search is unavailable right now."
+  "geoSearchUnavailable": "Search is unavailable right now.",
+  "ChoosePrayerCalculationMethod": "Choose a prayer calculation method."
 }

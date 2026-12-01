@@ -53,7 +53,7 @@ public static class CalculationMethodPresetCatalog {
             [CalculationMethod.Russia] = new("16", "15"),
             [CalculationMethod.Moonsighting] = new("18", "General shafaq"),
             [CalculationMethod.Dubai] = new("18.2", "18.2"),
-            [CalculationMethod.Jakim] = new("20", "18"),
+            [CalculationMethod.Jakim] = new("18", "18"),
             [CalculationMethod.Tunisia] = new("18", "18"),
             [CalculationMethod.Algeria] = new("18", "17"),
             [CalculationMethod.Kemenag] = new("20", "18"),

@@ -1,0 +1,16 @@
+{
+  "source": "https://t.me/awqaf_aleppo/19",
+  "publisher": "Aleppo Directorate of Awqaf",
+  "title": "Prayer times for Aleppo and surroundings, Muharram 1447",
+  "sourceType": "official_published_timetable",
+  "coordinatesUsedForAudit": { "latitude": 36.20124, "longitude": 37.16117, "source": "bundled GeoNames city centre; not specified on the official timetable" },
+  "timeZoneId": "Asia/Damascus",
+  "methodCandidate": "MuslimWorldLeague",
+  "validation": "mismatch_requires_review",
+  "referenceRows": [
+    { "date": "2025-06-26", "fajr": "03:26", "sunrise": "05:15", "dhuhr": "12:35", "asr": "16:25", "maghrib": "19:55", "isha": "21:36" },
+    { "date": "2025-07-10", "fajr": "03:36", "sunrise": "05:22", "dhuhr": "12:37", "asr": "16:27", "maghrib": "19:53", "isha": "21:31" },
+    { "date": "2025-07-25", "fajr": "03:52", "sunrise": "05:32", "dhuhr": "12:38", "asr": "16:27", "maghrib": "19:45", "isha": "21:18" }
+  ],
+  "note": "These references are evidence against silently treating the named MWL preset as an exact official timetable. Do not fit national offsets to these three samples or claim nationwide/year-round precision."
+}
