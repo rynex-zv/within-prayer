@@ -32,6 +32,7 @@ public static class CalculationMethodPresetCatalog {
         CalculationMethod.Morocco,
         CalculationMethod.Portugal,
         CalculationMethod.Jordan,
+        CalculationMethod.FcnaCanada,
         CalculationMethod.Custom
     };
 
@@ -59,7 +60,8 @@ public static class CalculationMethodPresetCatalog {
             [CalculationMethod.Kemenag] = new("20", "18"),
             [CalculationMethod.Morocco] = new("19", "17"),
             [CalculationMethod.Portugal] = new("18", "77 min"),
-            [CalculationMethod.Jordan] = new("18", "18")
+            [CalculationMethod.Jordan] = new("18", "18"),
+            [CalculationMethod.FcnaCanada] = new("13", "13")
         };
 
     public static SunAnglePreset ResolvePreset(AppSettings settings) {

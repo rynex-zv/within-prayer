@@ -131,6 +131,7 @@ public sealed class WebPrayerMonthFactory {
             Models.CalculationMethod.Russia => Angles(16, 15),
             // Malaysia's national 2019 decision changed Subuh from 20° to 18°.
             Models.CalculationMethod.Jakim => Angles(18, 18),
+            Models.CalculationMethod.FcnaCanada => Angles(13, 13),
             Models.CalculationMethod.Tunisia => Angles(18, 18),
             Models.CalculationMethod.Algeria => Angles(18, 17),
             Models.CalculationMethod.Kemenag => Angles(20, 18),

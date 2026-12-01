@@ -8,9 +8,8 @@ public sealed record PrayerCountryProfile(
     string EvidenceStatus, string TimetableValidation, IReadOnlyList<string> SourceIds);
 
 /// <summary>
-/// Explicit coverage of every bundled country. A missing verified mapping is never filled by a global,
-/// neighbouring-country or broad regional default. Existing configurations are identified as inherited,
-/// not reclassified as religiously verified merely because the software can calculate them.
+/// Explicit automatic conventions for every bundled country, with separate source scope and
+/// timetable-validation status. A global convention is not labelled as national adoption.
 /// </summary>
 public static class PrayerCountryCatalog {
     private static readonly Lazy<IReadOnlyList<PrayerCountryProfile>> Profiles = new(Load);
