@@ -1,4 +1,5 @@
 using PrayAdFree.Core.Models;
+using NodaTime;
 
 namespace PrayAdFree.Core.Services;
 
@@ -9,6 +10,20 @@ namespace PrayAdFree.Core.Services;
 /// snooze and scheduling, so a manual city in another time zone behaves the same everywhere.
 /// </summary>
 public static class LocationClock {
+    // TZDB resolves IANA zones directly, including zones without any Windows mapping.
+    public static bool IsKnown(string? id) => !string.IsNullOrWhiteSpace(id) && (DateTimeZoneProviders.Tzdb.GetZoneOrNull(id) is not null || Zone(id) is not null);
+
+    public static DateTime FromUtc(DateTime utc, string id) {
+        var instant = Instant.FromDateTimeUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+        return DateTimeZoneProviders.Tzdb.GetZoneOrNull(id) is { } zone
+            ? instant.InZone(zone).LocalDateTime.ToDateTimeUnspecified()
+            : TimeZoneInfo.ConvertTimeFromUtc(instant.ToDateTimeUtc(), Zone(id) ?? throw new ArgumentException($"Unknown time zone: {id}"));
+    }
+
+    public static DateTime ToUtc(DateTime local, string id) => DateTimeZoneProviders.Tzdb.GetZoneOrNull(id) is { } zone
+        ? zone.AtLeniently(LocalDateTime.FromDateTime(DateTime.SpecifyKind(local, DateTimeKind.Unspecified))).ToDateTimeUtc()
+        : TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone(id) ?? throw new ArgumentException($"Unknown time zone: {id}"));
+
     public static TimeZoneInfo? Zone(string? timeZoneId) {
         if (string.IsNullOrWhiteSpace(timeZoneId)) return null;
         try {
@@ -21,14 +36,13 @@ public static class LocationClock {
     /// <summary>The current wall-clock time at the configured location (device time if the zone is unknown).</summary>
     public static DateTime Now(AppSettings settings, DateTime utcNow) {
         var utc = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
-        return Zone(settings.Location.TimeZoneId) is { } zone ? TimeZoneInfo.ConvertTimeFromUtc(utc, zone) : utc.ToLocalTime();
+        return IsKnown(settings.Location.TimeZoneId) ? FromUtc(utc, settings.Location.TimeZoneId) : utc.ToLocalTime();
     }
 
     /// <summary>The same day with every prayer time converted from the location's clock to <paramref name="device"/>'s.</summary>
     public static PrayerDay ToDeviceTime(PrayerDay day, TimeZoneInfo device) {
-        var zone = Zone(day.TimeZoneId);
-        if (zone is null || zone.Id == device.Id || zone.HasSameRules(device)) return day;
-        DateTime Convert(DateTime time) => TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), zone, device);
+        if (!IsKnown(day.TimeZoneId) || day.TimeZoneId == device.Id) return day;
+        DateTime Convert(DateTime time) => TimeZoneInfo.ConvertTimeFromUtc(ToUtc(time, day.TimeZoneId), device);
         var t = day.Timings;
         return new PrayerDay {
             Date = day.Date,

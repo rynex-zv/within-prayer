@@ -41,7 +41,7 @@ public sealed class WebPrayerMonthFactory {
     /// <summary>A day without prayer times (only its date and Hijri date), for calendars that show polar days.</summary>
     public PrayerDay UnavailableDay(AppSettings settings, DateOnly date) => new() {
         Date = date,
-        TimeZoneId = ResolveTimeZone(settings.Location.TimeZoneId).Id,
+        TimeZoneId = ResolveTimeZone(settings.Location.TimeZoneId),
         Hijri = BuildHijri(date).Value
     };
 
@@ -65,9 +65,7 @@ public sealed class WebPrayerMonthFactory {
         // Convert every astronomical instant independently. A single noon
         // offset is wrong on daylight-saving transition days: Fajr can occur
         // before the clock change while Dhuhr occurs after it.
-        DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.SpecifyKind(utc, DateTimeKind.Utc),
-            timeZone);
+        DateTime Local(DateTime utc) => LocationClock.FromUtc(utc, timeZone);
         var baseFajr = Local(calculated.Fajr);
         var resolvedMethod = ResolveMethod(settings);
         var baseMaghribUtc = resolvedMethod switch {
@@ -81,7 +79,7 @@ public sealed class WebPrayerMonthFactory {
             : 0;
         return new PrayerDay {
             Date = date,
-            TimeZoneId = timeZone.Id,
+            TimeZoneId = timeZone,
             Hijri = hijri.Value,
             Timings = new PrayAdFree.Core.Models.PrayerTimings {
                 // PrayerDay stores the base Imsak clock. The user-configured
@@ -173,13 +171,13 @@ public sealed class WebPrayerMonthFactory {
             ? MethodResolver.ResolveRequired(settings.Location.CountryCode, settings.Location.TimeZoneId)
             : settings.Method;
 
-    private static TimeZoneInfo ResolveTimeZone(string id) {
+    private static string ResolveTimeZone(string id) {
         if (string.IsNullOrWhiteSpace(id)) {
             throw new ArgumentException("Location time-zone ID is required; the device time zone will not be substituted.", nameof(id));
         }
 
         try {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
+            return LocationClock.IsKnown(id) ? id : throw new TimeZoneNotFoundException(id);
         } catch (TimeZoneNotFoundException exception) {
             throw new ArgumentException($"Unknown location time-zone ID '{id}'.", nameof(id), exception);
         } catch (InvalidTimeZoneException exception) {

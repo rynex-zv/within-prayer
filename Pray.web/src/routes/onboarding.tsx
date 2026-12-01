@@ -5,6 +5,7 @@ import { useProjection } from "@/hooks/useProjection";
 import { executeCommand, platformIntents, updateSettingsSection } from "@/client/applicationClient";
 import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { Card } from "@/components/Card";
+import { PlacePicker, type PickerPlace } from "@/components/PlacePicker";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { Field } from "@/components/Field";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -32,7 +33,7 @@ type Snapshot = {
 };
 
 type Country = { code: string; name: string; cities: string[] };
-type Place = { country: string; countryCode: string; city: string; latitude: number; longitude: number };
+type Place = PickerPlace;
 type PermissionItem = {
   id?: string;
   isGranted?: boolean;
@@ -50,6 +51,9 @@ type LocationSettings = {
   country?: string;
   countryName?: string;
   city?: string;
+  placeId?: number | null;
+  region?: string;
+  timeZoneId?: string;
   vpnWarning?: boolean;
   countries?: Country[];
   places?: Place[];
@@ -169,56 +173,11 @@ function OnboardingPage() {
   };
   const places = data.location?.places ?? [];
   const currentCountry = data.location?.countries?.find((item) => item.code === data.location?.country);
-  const patchCountry = (countryCode: string) => {
+  const choosePlace = (place: PickerPlace) => {
     if (!data.location) return;
-    const location = data.location;
-    if (!countryCode) {
-      void patchLocation({
-        ...location,
-        ...MANUAL_LOCATION_EDIT,
-        country: "",
-        countryName: "",
-        city: "",
-      });
-      return;
-    }
-    const country = location.countries?.find((item) => item.code === countryCode);
-    const firstCity = country?.cities[0] ?? "";
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === countryCode.toLowerCase() &&
-      item.city.toLowerCase() === firstCity.toLowerCase());
-    void patchLocation({
-      ...location,
-      ...MANUAL_LOCATION_EDIT,
-      country: countryCode,
-      countryName: country?.name ?? place?.country ?? location.countryName,
-      city: firstCity,
-      latitude: place?.latitude ?? location.latitude,
-      longitude: place?.longitude ?? location.longitude,
-    });
-  };
-  const patchCity = (city: string) => {
-    if (!data.location) return;
-    const location = data.location;
-    if (!city) {
-      void patchLocation({
-        ...location,
-        ...MANUAL_LOCATION_EDIT,
-        city: "",
-      });
-      return;
-    }
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === (location.country ?? "").toLowerCase() &&
-      item.city.toLowerCase() === city.toLowerCase());
-    void patchLocation({
-      ...location,
-      ...MANUAL_LOCATION_EDIT,
-      countryName: place?.country ?? location.countryName,
-      city,
-      latitude: place?.latitude ?? location.latitude,
-      longitude: place?.longitude ?? location.longitude,
-    });
+    void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, country: place.countryCode, countryName: place.country,
+      city: place.city, placeId: place.id ?? null, region: place.region ?? "", latitude: place.latitude,
+      longitude: place.longitude, timeZoneId: place.timeZoneId });
   };
   return (
     <div className="flex h-[calc(100vh-7rem)] min-h-0 flex-col" dir={direction} data-selector-name="onboarding:page">
@@ -371,30 +330,10 @@ function OnboardingPage() {
                 >
                   {locationAccessReady ? t("refreshGps") : t("grantPermissions")}
                 </button>
-                <label className="block text-xs text-muted-foreground">
-                  {t("country")}
-                  <select
-                    value={data.location.country ?? ""}
-                    onChange={(event) => patchCountry(event.currentTarget.value)}
-                    data-selector-name="onboarding:location:country"
-                    className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="">—</option>
-                    {(data.location.countries ?? []).map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  {t("city")}
-                  <select
-                    value={data.location.city ?? ""}
-                    onChange={(event) => patchCity(event.currentTarget.value)}
-                    data-selector-name="onboarding:location:city"
-                    className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="">—</option>
-                    {(currentCountry?.cities ?? []).map((city) => <option key={city} value={city}>{city}</option>)}
-                  </select>
-                </label>
+                <PlacePicker countries={data.location.countries ?? []} places={data.location.places ?? []}
+                  countryCode={data.location.country ?? ""} city={data.location.city ?? ""} placeId={data.location.placeId}
+                  latitude={data.location.latitude ?? 0} longitude={data.location.longitude ?? 0}
+                  onChoose={choosePlace} selectorPrefix="onboarding:location" />
                 <div className="grid grid-cols-2 gap-2">
                   <CoordinateInput label={t("latitude")} value={data.location.latitude ?? 0} selectorName="onboarding:location:latitude" onCommit={(latitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
                   <CoordinateInput label={t("longitude")} value={data.location.longitude ?? 0} selectorName="onboarding:location:longitude" onCommit={(longitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, longitude }, true)} />

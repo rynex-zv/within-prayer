@@ -170,6 +170,7 @@ public sealed class NativeAppBackend {
     }
 
     public async Task<object?> HandleAsync(NativeAppOperation operation, JsonElement payload, CancellationToken cancellationToken) {
+            if (operation.Method == "geo.transport") return await GeoCatalogueTransport.ExecuteAsync(payload, cancellationToken).ConfigureAwait(false);
             var method = operation.Method;
             var currentRevision = _revisions.Snapshot();
             if (method != "app.bootstrap" && operation.Kind == PrayAdFree.Core.Contracts.RpcOperationKind.Query && operation.IfRevision > 0 &&

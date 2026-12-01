@@ -65,6 +65,12 @@ public static class WebContractExporter {
         "permissions.requestAll",
         "location.refresh",
         "location.reverseGeocode",
+        "geo.initialize",
+        "geo.getSnapshot",
+        "geo.loadCountry",
+        "geo.search",
+        "geo.cancelSearch",
+        "geo.transport",
         "adhan.sound.addCustom",
         "adhan.sound.preview",
         "adhan.sound.stopPreview",
@@ -112,7 +118,8 @@ public static class WebContractExporter {
         "qibla.startSensor" or "qibla.stopSensor" or
         "tasbih.getSnapshot" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
-        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" => RpcOperationKind.Query,
+        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
+        "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
         "alarm.test" or "notification.test" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or

@@ -40,23 +40,23 @@ public sealed class LocationService {
         // Catalog first (authoritative coordinates), then places this device resolved, then the current place
         // so the picker can always show where the user is (e.g. an IP-resolved town that is not in the catalog).
         var places = WebCatalog.Places
-            .Concat(_rememberedPlaces())
+            .Concat(_rememberedPlaces().Where(place => place.Id is not null || !WebCatalog.Places.Any(known => SamePlace(known, place.CountryCode, place.Country, place.City))))
             .Where(place => !string.IsNullOrWhiteSpace(place.Country) && !string.IsNullOrWhiteSpace(place.City))
-            .GroupBy(place => $"{place.CountryCode}|{place.City}", StringComparer.OrdinalIgnoreCase)
+            .GroupBy(place => place.Id is { } id ? $"id:{id}" : $"name:{place.CountryCode}|{place.City}", StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToList();
         if (!string.IsNullOrWhiteSpace(location.City) &&
-            !places.Any(place => SamePlace(place, location.CountryCode, location.Country, location.City))) {
+            !places.Any(place => location.PlaceId is { } id ? place.Id == id : SamePlace(place, location.CountryCode, location.Country, location.City))) {
             places.Insert(0, new WebPlaceOption(
                 string.IsNullOrWhiteSpace(location.Country) ? T("UnknownCountry") : location.Country.Trim(),
                 string.IsNullOrWhiteSpace(location.CountryCode) ? location.Country.Trim() : location.CountryCode.Trim(),
                 location.City.Trim(),
                 location.Latitude,
                 location.Longitude,
-                location.TimeZoneId));
+                location.TimeZoneId, location.PlaceId, location.Region));
         }
 
-        var countries = places
+        var countryPlaces = places
             .GroupBy(place => string.IsNullOrWhiteSpace(place.CountryCode) ? place.Country : place.CountryCode, StringComparer.OrdinalIgnoreCase)
             .Select(group => new {
                 code = group.First().CountryCode,
@@ -64,6 +64,8 @@ public sealed class LocationService {
                 cities = group.Select(place => place.City).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             })
             .ToArray();
+        var countries = countryPlaces.Concat(GeoStarter.Countries.Select(country => new { code = country.Code, name = country.Name, cities = country.Cities }))
+            .GroupBy(country => country.code, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).OrderBy(country => country.name).ToArray();
 
         var source = SourceOf(location);
         return new {
@@ -75,6 +77,8 @@ public sealed class LocationService {
             country = location.CountryCode,
             countryName = location.Country,
             city = location.City,
+            placeId = location.PlaceId,
+            region = location.Region,
             vpnWarning = source == "ip",
             qiblaReadingMode = settings.Qibla.ReadingMode.ToString(),
             qiblaFilterMode = settings.Qibla.FilterMode.ToString(),
@@ -86,7 +90,8 @@ public sealed class LocationService {
                 countryCode = place.CountryCode,
                 city = place.City,
                 latitude = place.Latitude,
-                longitude = place.Longitude
+                longitude = place.Longitude,
+                id = place.Id, region = place.Region, timeZoneId = place.TimeZoneId
             }).ToArray()
         };
     }
@@ -124,10 +129,16 @@ public sealed class LocationService {
         var placeChanged = (countryCode.Length > 0 || country.Length > 0 || city.Length > 0) &&
             (!Same(countryCode, current.CountryCode) || !Same(country, current.Country) || !Same(city, current.City));
         var timeZoneId = Clean(CorePayload.String(payload, "timeZoneId"));
+        var placeId = payload.TryGetProperty("placeId", out var idValue)
+            ? idValue.ValueKind == JsonValueKind.Null ? (long?)null : idValue.GetInt64()
+            : coordinatesChanged || placeChanged ? null : current.PlaceId;
+        if (placeId is <= 0) throw new ArgumentException("Place ID must be positive.", "placeId");
+        var region = Clean(CorePayload.String(payload, "region") ?? (coordinatesChanged || placeChanged ? "" : current.Region));
 
         if (!useGps && placeChanged && !coordinatesChanged) {
             // A place picked from the list: its catalog coordinates and time zone are authoritative.
             var known = WebCatalog.FindPlace(countryCode, country, city);
+            if (placeId is { } selectedId) known = WebCatalog.Places.FirstOrDefault(place => place.Id == selectedId);
             if (known is not null) {
                 latitude = known.Latitude;
                 longitude = known.Longitude;
@@ -136,12 +147,13 @@ public sealed class LocationService {
                 city = known.City;
                 if (timeZoneId.Length == 0) timeZoneId = known.TimeZoneId;
             }
-        } else if (coordinatesChanged && !placeChanged) {
+        } else if (coordinatesChanged && !placeChanged && placeId is null) {
             countryCode = country = city = "";
         }
 
         // A catalog name must describe the stored coordinates; otherwise it is dropped (reverse geocoding names it).
         var named = WebCatalog.FindPlace(countryCode, country, city);
+        if (placeId is { } namedId) named = WebCatalog.Places.FirstOrDefault(place => place.Id == namedId);
         if (named is not null) {
             var nearest = WebCatalog.FindNearestPlace(latitude, longitude, CatalogMatchRadiusKm);
             if (nearest is null || !SamePlace(nearest, named.CountryCode, named.Country, named.City)) {
@@ -164,6 +176,8 @@ public sealed class LocationService {
             CountryCode = countryCode,
             Country = country,
             City = city,
+            PlaceId = placeId,
+            Region = region,
             TimeZoneId = timeZoneId.Length > 0 ? timeZoneId : current.TimeZoneId,
             Source = source,
             LastUpdatedUtc = utcNow

@@ -1,0 +1,14 @@
+{
+  "downloadedUtc": "2026-12-01T15:16:02.594930+00:00",
+  "sources": [
+    "https://download.geonames.org/export/dump/countryInfo.txt",
+    "https://download.geonames.org/export/dump/cities15000.zip"
+  ],
+  "rule": "All source countries; up to five largest cities per country plus capitals/government seats in cities15000.",
+  "countries": 252,
+  "places": 997,
+  "bytes": 57748,
+  "gzipBytes": 26668,
+  "sha256": "b15f9b70656f0150f9083dc7a3fb751dbf141d97d60f8d8242ea57c854da37c0",
+  "attribution": "GeoNames, CC BY 4.0"
+}

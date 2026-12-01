@@ -24,6 +24,7 @@ import { Route as SettingsTasbihRouteImport } from './routes/settings.tasbih'
 import { Route as SettingsPermissionsRouteImport } from './routes/settings.permissions'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsLocationsRouteImport } from './routes/settings.locations'
+import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
 import { Route as SettingsAlarmsRouteImport } from './routes/settings.alarms'
 import { Route as SettingsAdhanRouteImport } from './routes/settings.adhan'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
@@ -103,6 +104,11 @@ const SettingsLocationsRoute = SettingsLocationsRouteImport.update({
   path: '/locations',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsAlarmsRoute = SettingsAlarmsRouteImport.update({
   id: '/alarms',
   path: '/alarms',
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -362,6 +374,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsLocationsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/credits': {
+      id: '/settings/credits'
+      path: '/credits'
+      fullPath: '/settings/credits'
+      preLoaderRoute: typeof SettingsCreditsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/alarms': {
       id: '/settings/alarms'
       path: '/alarms'
@@ -390,6 +409,7 @@ interface SettingsRouteChildren {
   SettingsAboutRoute: typeof SettingsAboutRoute
   SettingsAdhanRoute: typeof SettingsAdhanRoute
   SettingsAlarmsRoute: typeof SettingsAlarmsRoute
+  SettingsCreditsRoute: typeof SettingsCreditsRoute
   SettingsLocationsRoute: typeof SettingsLocationsRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPermissionsRoute: typeof SettingsPermissionsRoute
@@ -402,6 +422,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAboutRoute: SettingsAboutRoute,
   SettingsAdhanRoute: SettingsAdhanRoute,
   SettingsAlarmsRoute: SettingsAlarmsRoute,
+  SettingsCreditsRoute: SettingsCreditsRoute,
   SettingsLocationsRoute: SettingsLocationsRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPermissionsRoute: SettingsPermissionsRoute,

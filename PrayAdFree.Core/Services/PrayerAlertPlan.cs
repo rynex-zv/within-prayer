@@ -14,7 +14,6 @@ public static class PrayerAlertPlan {
         if (!notifications.EnableAdhan) return new { enabled = false, items = Array.Empty<object>() };
 
         var utc = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
-        var zone = LocationClock.Zone(settings.Location.TimeZoneId) ?? TimeZoneInfo.Local;
         var today = DateOnly.FromDateTime(LocationClock.Now(settings, utc));
         var planner = new PrayerSchedulePlanner();
         var items = new List<object>();
@@ -22,7 +21,7 @@ public static class PrayerAlertPlan {
             var day = factory.TryBuildDay(settings, date); // polar days have no times: nothing to alert
             if (day is null) continue;
             foreach (var alert in planner.BuildSchedule(day, notifications)) {
-                var at = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(alert.Time, DateTimeKind.Unspecified), zone);
+                var at = LocationClock.ToUtc(alert.Time, settings.Location.TimeZoneId);
                 if (at <= utc) continue;
                 var name = WebCatalog.Translate(language, alert.Prayer.ToString());
                 var sound = notifications.PrayerOverrides.FirstOrDefault(item => item.Prayer == alert.Prayer)?.SoundKey ?? notifications.SoundKey;

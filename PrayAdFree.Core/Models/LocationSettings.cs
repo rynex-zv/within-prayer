@@ -6,6 +6,8 @@ public enum LocationMode {
 }
 
 public sealed record LocationSettings {
+    public long? PlaceId { get; init; }
+    public string Region { get; init; } = "";
     public LocationMode Mode { get; init; } = LocationMode.Gps;
     public string City { get; init; } = "";
     public string Country { get; init; } = "";
