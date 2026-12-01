@@ -53,6 +53,8 @@ try {
   await waitForServer(baseUrl);
   browser = await chromium.launch({ executablePath: findBrowser(), headless: true });
   await testVersionFirstWorkerUpdate(browser);
+  await testVersionFirstWorkerUpdate(browser, true);
+  if (!process.argv.includes("--update-only")) {
   await testForeignExtensionFailureIgnored(browser);
   await testEntryAssetRecovery(browser);
   await testPartiallyLoadedRuntimeRecovery(browser);
@@ -60,6 +62,7 @@ try {
   await testExtremeBandwidth(browser);
   await testOfflineStatus(browser);
   await testWarmRefreshWorksFromServiceWorkerCache(browser);
+  }
   process.stdout.write("degraded network tests passed\n");
 } finally {
   if (browser) await browser.close();
@@ -117,7 +120,7 @@ async function testForeignExtensionFailureIgnored(browser) {
   await context.close();
 }
 
-async function testVersionFirstWorkerUpdate(browser) {
+async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
   const versionPath = resolve(testDist, "version.web.info");
   const metadataPath = resolve(testDist, "version.web.json");
   const workerPath = resolve(testDist, "pray-sw.js");
@@ -128,7 +131,8 @@ async function testVersionFirstWorkerUpdate(browser) {
   const currentVersion = String(originalMetadata.version || originalVersionFile.trim());
   const currentBuild = Number(originalMetadata.build || originalVersionFile.trim() || "0");
   const nextBuild = currentBuild + 1000;
-  const nextVersion = `0.0.99.${nextBuild}`;
+  const nextEpoch = Number(originalMetadata.cacheEpoch) + (autoRepair ? 1 : 0);
+  const nextVersion = `0.0.${nextEpoch}.${nextBuild}`;
   const context = await browser.newContext();
   const page = await context.newPage();
   const requestOrder = [];
@@ -144,20 +148,44 @@ async function testVersionFirstWorkerUpdate(browser) {
     assert.ok(requestOrder.indexOf("wasm") < 0 || requestOrder.indexOf("version") < requestOrder.indexOf("wasm"), "The version metadata check must happen before WebAssembly starts.");
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), currentVersion);
 
+    await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+    await page.evaluate(async () => {
+      await window.prayerCompanion.call("settings.update", { section: "locations", field: "value", value: {
+        useGps: false, locationSource: "manual", country: "NL", countryName: "Netherlands", city: "Utrecht",
+        latitude: 52.09083, longitude: 5.12222, timeZoneId: "Europe/Amsterdam", placeId: 2745912
+      } });
+    });
+    const assertSavedLocation = async () => {
+      await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+      const saved = await page.evaluate(() => window.prayerCompanion.call("settings.getSnapshot", { section: "locations" }));
+      assert.equal(saved.placeId, 2745912);
+      assert.equal(saved.latitude, 52.09083);
+      assert.equal(saved.longitude, 5.12222);
+    };
     await writeFile(versionPath, `${nextBuild}\n`, "utf8");
     await writeFile(metadataPath, `${JSON.stringify({
       ...originalMetadata,
       version: nextVersion,
       build: nextBuild,
       legacyVersion: String(nextBuild),
-      cacheEpoch: 99,
-      minimumSupportedVersion: nextVersion,
+      cacheEpoch: nextEpoch,
+      minimumSupportedVersion: `0.0.${nextEpoch}.0`,
       serviceWorker: `/pray-sw.js?v=${encodeURIComponent(nextVersion)}`,
       generatedAt: new Date().toISOString(),
     }, null, 2)}\n`, "utf8");
     await writeFile(workerPath, originalWorker
       .replace(`const VERSION = ${JSON.stringify(currentVersion)};`, `const VERSION = ${JSON.stringify(nextVersion)};`)
       .replace(`const LEGACY_VERSION = ${JSON.stringify(String(currentBuild))};`, `const LEGACY_VERSION = ${JSON.stringify(String(nextBuild))};`), "utf8");
+    if (autoRepair) {
+      const worker = await readFile(workerPath, "utf8");
+      await writeFile(workerPath, worker.replace(`const FULL_RELEASE_EPOCH = ${originalMetadata.cacheEpoch};`, `const FULL_RELEASE_EPOCH = ${nextEpoch};`));
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(expected => new URL(navigator.serviceWorker.controller?.scriptURL || location.href).searchParams.get("v") === expected, nextVersion, { timeout: 180_000 });
+      await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
+      await assertSavedLocation();
+      console.log("PASS full release automatically activates after complete download; saved location preserved");
+      return;
+    }
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => window.__prayWebUpdate?.getSnapshot().status === "ready" && window.__prayWebUpdate.getSnapshot().availableVersion === expected, nextVersion, { timeout: 180_000 });
@@ -170,9 +198,16 @@ async function testVersionFirstWorkerUpdate(browser) {
       return (await caches.keys()).includes(`pray-web-${expected}`);
     }, nextVersion, { timeout: 15_000 });
 
+    // Route rendering and even a destroyed React root cannot hide or disable updates.
     await page.evaluate(() => {
-      void window.__prayWebUpdate?.apply();
+      document.documentElement.lang = "ar";
+      document.getElementById("app").replaceChildren(Object.assign(document.createElement("div"), { textContent: "تعذّر تحميل مواقيت الصلاة" }));
     });
+    const prompt = page.locator('[data-selector-name="app:update-dialog"]');
+    await prompt.waitFor({ state: "visible" });
+    assert.equal(await prompt.getAttribute("role"), "dialog");
+    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-over-failed-page.png") });
+    await page.locator('[data-selector-name="app:update-apply"]').click();
     await page.waitForURL((url) => url.searchParams.get("pray-version") === nextVersion, { timeout: 30_000 });
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), nextVersion, { timeout: 30_000 });
@@ -181,6 +216,8 @@ async function testVersionFirstWorkerUpdate(browser) {
       return versionCaches.includes(`pray-web-${expected}`) && versionCaches.every((key) => key === `pray-web-${expected}`);
     }, nextVersion, { timeout: 30_000 });
 
+    await assertSavedLocation();
+    console.log("PASS subversion popup works above a failed page; saved location preserved");
     await writeFile(versionPath, originalVersionFile, "utf8");
     await writeFile(metadataPath, originalMetadataFile, "utf8");
     await writeFile(workerPath, originalWorker, "utf8");

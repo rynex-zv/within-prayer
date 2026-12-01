@@ -192,7 +192,7 @@ public sealed class MauiWebberUpdater {
 
             Directory.Move(staging, active);
             _logger.Log("UpdateCheck.Success", $"version={remoteManifest.Version};ms={(DateTime.UtcNow - started).TotalMilliseconds:F0}");
-            return MauiWebberUpdateResult.Updated(remoteManifest.Version);
+            return MauiWebberUpdateResult.Updated(remoteManifest.Version) with { Automatic = CacheEpoch(remoteManifest.CacheVersion) > CacheEpoch(installedManifest.CacheVersion) };
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.CheckForUpdates");
             DeleteDirectory(SlotPath(StagingSlot));
@@ -204,6 +204,11 @@ public sealed class MauiWebberUpdater {
         } finally {
             _gate.Release();
         }
+    }
+
+    private static int CacheEpoch(string version) {
+        var parts = version.Split('.');
+        return parts.Length >= 3 && int.TryParse(parts[2], out var epoch) ? epoch : 0;
     }
 
     public async Task<MauiWebberUpdateResult> PullRemoteAndActivateAsync(CancellationToken cancellationToken = default) {
@@ -561,6 +566,8 @@ public sealed record MauiWebberUpdateResult(
     string? Version,
     string? StartupFile,
     string? Error) {
+    public bool Automatic { get; init; }
+
     public static MauiWebberUpdateResult Updated(string version) {
         return new("updated", version, null, null);
     }
