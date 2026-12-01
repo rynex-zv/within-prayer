@@ -134,6 +134,11 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
   const nextEpoch = Number(originalMetadata.cacheEpoch) + (autoRepair ? 1 : 0);
   const nextVersion = `0.0.${nextEpoch}.${nextBuild}`;
   const context = await browser.newContext();
+  let geoFailures = 0;
+  await context.route("https://api-app.rynex.nl/api/v1/geo/**", route => {
+    geoFailures += 1;
+    return route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*", "Retry-After": "60" }, json: { error: "catalogue_unavailable" } });
+  });
   const page = await context.newPage();
   const requestOrder = [];
   page.on("request", (request) => {
@@ -149,6 +154,9 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), currentVersion);
 
     await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+    // Prove the optional catalogue actually failed, rather than merely not being called.
+    for (let attempt = 0; geoFailures === 0 && attempt < 50; attempt++) await page.waitForTimeout(100);
+    assert.ok(geoFailures > 0, "The geo-503 failure must be exercised during the update test.");
     await page.evaluate(async () => {
       await window.prayerCompanion.call("settings.update", { section: "locations", field: "value", value: {
         useGps: false, locationSource: "manual", country: "NL", countryName: "Netherlands", city: "Utrecht",
@@ -183,7 +191,7 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
       await page.waitForFunction(expected => new URL(navigator.serviceWorker.controller?.scriptURL || location.href).searchParams.get("v") === expected, nextVersion, { timeout: 180_000 });
       await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
       await assertSavedLocation();
-      console.log("PASS full release automatically activates after complete download; saved location preserved");
+      console.log("PASS full release auto-updates with geo API 503; saved location preserved");
       return;
     }
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -217,7 +225,7 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
     }, nextVersion, { timeout: 30_000 });
 
     await assertSavedLocation();
-    console.log("PASS subversion popup works above a failed page; saved location preserved");
+    console.log("PASS subversion popup works above a failed page with geo API 503; saved location preserved");
     await writeFile(versionPath, originalVersionFile, "utf8");
     await writeFile(metadataPath, originalMetadataFile, "utf8");
     await writeFile(workerPath, originalWorker, "utf8");
