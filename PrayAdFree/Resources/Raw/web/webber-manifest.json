@@ -1,7 +1,7 @@
 {
-  "version": "641",
-  "displayVersion": "0.0.3.641",
-  "cacheVersion": "0.0.3.641",
+  "version": "642",
+  "displayVersion": "0.0.3.642",
+  "cacheVersion": "0.0.3.642",
   "minimumSupportedVersion": "0.0.3.0",
   "contractVersion": 7,
   "target": "phone",
@@ -57,7 +57,7 @@
     },
     {
       "path": "assets/app.js",
-      "sha256": "23d462df886b468c8d6c4a19d01d34831d28bc22271d996dda8a4ac33d0eb95c"
+      "sha256": "2bc8922872ee942b62fdf184547e261e91fd6e48b6d978ddc36c7e2db2405a69"
     },
     {
       "path": "assets/chunk-main.js",

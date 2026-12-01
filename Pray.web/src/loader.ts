@@ -247,8 +247,10 @@ async function applyStagedUpdate(): Promise<void> {
   waiting.postMessage({ type: "SKIP_WAITING" });
   await waitForControllerVersion(targetVersion, 30_000);
   const next = new URL(sessionStorage.getItem("pray.web.resumeUrl") || location.href);
-  next.searchParams.set("pray-version", targetVersion);
-  location.replace(next.href);
+  next.searchParams.delete("pray-version");
+  next.searchParams.delete("pray-restart");
+  history.replaceState(history.state, "", next.href);
+  location.reload();
 }
 
 async function findOrStageWaitingWorker(registration: ServiceWorkerRegistration, version: string): Promise<ServiceWorker | undefined> {
