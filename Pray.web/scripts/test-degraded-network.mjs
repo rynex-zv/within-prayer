@@ -52,9 +52,13 @@ let browser;
 try {
   await waitForServer(baseUrl);
   browser = await chromium.launch({ executablePath: findBrowser(), headless: true });
-  await testVersionFirstWorkerUpdate(browser);
-  await testVersionFirstWorkerUpdate(browser, true);
-  if (!process.argv.includes("--update-only")) {
+  if (!process.argv.includes("--recovery-only")) {
+    await testVersionFirstWorkerUpdate(browser);
+    await testVersionFirstWorkerUpdate(browser, true);
+  }
+  await testLegacyLinkCleanup(browser);
+  if (process.argv.includes("--recovery-only") || process.argv.includes("--url-only")) await testPartiallyLoadedRuntimeRecovery(browser);
+  if (!process.argv.includes("--update-only") && !process.argv.includes("--recovery-only") && !process.argv.includes("--url-only")) {
   await testForeignExtensionFailureIgnored(browser);
   await testEntryAssetRecovery(browser);
   await testPartiallyLoadedRuntimeRecovery(browser);
@@ -221,8 +225,17 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
     const updateButton = page.locator('[data-selector-name="about:web-update"]');
     await updateButton.waitFor({ state: "visible" });
     await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-in-about.png") });
+    await page.evaluate(() => {
+      const url = new URL(location.href);
+      url.searchParams.set("keep", "yes"); url.hash = "saved";
+      history.replaceState(history.state, "", url.href);
+    });
+    const reloaded = page.waitForEvent("framenavigated", { predicate: frame => frame === page.mainFrame(), timeout: 30_000 });
     await updateButton.click();
-    await page.waitForURL((url) => url.searchParams.get("pray-version") === nextVersion, { timeout: 30_000 });
+    await reloaded;
+    assert.equal(new URL(page.url()).searchParams.get("keep"), "yes");
+    assert.equal(new URL(page.url()).hash, "#saved");
+    assert.doesNotMatch(page.url(), /[?&]pray-(?:version|restart)=/);
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), nextVersion, { timeout: 30_000 });
     await page.waitForFunction(async (expected) => {
@@ -244,6 +257,34 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
   }
 }
 
+async function testLegacyLinkCleanup(browser) {
+  for (const failMain of [true, false]) {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    let failed = false;
+    if (failMain) await page.route("**/assets/main-*.js", route => {
+      failed = true;
+      return route.fulfill({ contentType: "text/javascript", body: 'throw new Error("Deliberate startup failure");' });
+    });
+    try {
+      await page.goto(`${baseUrl}/?pray-version=0.0.3.638&pray-restart=2-1796158207608&keep=yes#saved`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => !/[?&]pray-(?:version|restart)=/.test(location.href));
+      assert.equal(new URL(page.url()).searchParams.get("keep"), "yes");
+      assert.equal(new URL(page.url()).hash, "#saved");
+      if (failMain) {
+        for (let i = 0; !failed && i < 50; i++) await page.waitForTimeout(100);
+        assert.ok(failed, "URL cleanup must be tested when application startup fails.");
+      } else {
+        await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+        assert.doesNotMatch(page.url(), /[?&]pray-(?:version|restart)=/);
+      }
+    } finally { await context.close(); }
+  }
+  console.log("PASS old version/restart links clean before startup, including failed startup; other query/hash preserved");
+}
+
 async function testPartiallyLoadedRuntimeRecovery(browser) {
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -255,9 +296,10 @@ async function testPartiallyLoadedRuntimeRecovery(browser) {
   const page = await context.newPage();
   let injectedFailure = false;
   let mainDocumentNavigations = 0;
+  const navigationUrls = [];
   const bootWarnings = [];
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) mainDocumentNavigations += 1;
+    if (frame === page.mainFrame()) { mainDocumentNavigations += 1; navigationUrls.push(frame.url()); }
   });
   page.on("console", (message) => {
     if (message.text().includes("[pray.boot]")) bootWarnings.push(message.text());
@@ -281,6 +323,8 @@ async function testPartiallyLoadedRuntimeRecovery(browser) {
   assert.ok(bootWarnings.some((line) => line.includes("runtime_restart")), "The runtime restart must be diagnosed.");
   await page.waitForFunction(() => !/[?&]pray-restart=/.test(location.href));
   assert.doesNotMatch(page.url(), /[?&]pray-restart=/, "The recovery query marker must be removed after a successful boot.");
+  assert.ok(navigationUrls.every(url => !/[?&]pray-(?:version|restart)=/.test(url)), "Runtime retries must never add markers to the address.");
+  console.log("PASS contaminated runtime recovers by clean reload without URL markers");
   await context.close();
 }
 
