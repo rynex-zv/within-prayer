@@ -23,6 +23,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Exercise the production updater with in-memory platform ports. -->
+    <Compile Include="..\MauiWebber\MauiWebberUpdater.cs" Link="Updates\MauiWebberUpdater.cs" />
+    <Compile Include="..\MauiWebber\MauiWebberManifest.cs" Link="Updates\MauiWebberManifest.cs" />
+    <Compile Include="..\MauiWebber\MauiWebberOptions.cs" Link="Updates\MauiWebberOptions.cs" />
+    <Compile Include="..\MauiWebber\IMauiWebberLogger.cs" Link="Updates\IMauiWebberLogger.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- NOAA's official World Magnetic Model test values (see PrayAdFree.Core/Resources/Geomagnetic/README.md). -->
     <None Include="Location\TestData\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Prayer\TestData\*.json" CopyToOutputDirectory="PreserveNewest" />

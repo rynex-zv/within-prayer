@@ -1,9 +1,9 @@
 {
-  "version": "0.0.1.634",
-  "build": 634,
-  "legacyVersion": "634",
-  "cacheEpoch": 1,
-  "minimumSupportedVersion": "0.0.1.634",
-  "manifest": "/webber-manifest.json?v=634",
-  "generatedAt": "2026-12-01T19:27:08.192Z"
+  "version": "0.0.2.636",
+  "build": 636,
+  "legacyVersion": "636",
+  "cacheEpoch": 2,
+  "minimumSupportedVersion": "0.0.2.0",
+  "manifest": "/webber-manifest.json?v=636",
+  "generatedAt": "2026-12-01T20:28:54.991Z"
 }
