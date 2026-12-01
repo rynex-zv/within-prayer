@@ -216,3 +216,5 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Functional coverage is not official timetable certification. Known city differences and polar limits remain; no assertion of universal religious agreement or minute-perfect national calendars. No production deployment or physical-phone runtime verification performed.
 
 - Live verification: https://pray.rynex.nl/ returned 200 and already served index-Bp_NM1L1.js. Fresh isolated browser context on the live origin passed the same Auto/reload/country/manual-selection checks; no explicit deployment command was run. Evidence: artifacts/prayer-country-audit/live/results.json and runtime-global-production.log.
+
+- PASS: final Android Debug build completed with 0 errors and 4 pre-existing MauiWebber API-level warnings (7m58s, all configured architectures). Physical Android/iOS execution remains unverified.
