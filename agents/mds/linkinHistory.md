@@ -218,3 +218,16 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Live verification: https://pray.rynex.nl/ returned 200 and already served index-Bp_NM1L1.js. Fresh isolated browser context on the live origin passed the same Auto/reload/country/manual-selection checks; no explicit deployment command was run. Evidence: artifacts/prayer-country-audit/live/results.json and runtime-global-production.log.
 
 - PASS: final Android Debug build completed with 0 errors and 4 pre-existing MauiWebber API-level warnings (7m58s, all configured architectures). Physical Android/iOS execution remains unverified.
+
+
+## 2026-12-01 — Full release 0.0.2.636 and independent update prompt
+
+- Fixed Today hiding its update control on prayer errors. The new loader-owned DOM dialog survives route errors, a destroyed React root and Core bootstrap failure. It provides retry feedback and keyboard focus handling.
+- Restored full/subversion behavior: release.web.json persists cacheEpoch=2. Same-epoch subversions finish downloading before showing an optional independent prompt. A higher full epoch finishes downloading, automatically activates and reloads clients. Minimum supported version defaults to the full epoch floor 0.0.2.0. Cache cleanup happens after successful boot; authoritative user settings remain.
+- Native SDK now consumes background update results: independent native prompt for subversions and automatic reload for full releases. HTTPS default and download timeout corrected. These native-host changes require a newly built native binary; web-shell updates do not replace the installed native Core.
+- PASS: 521 Core/SDK tests, including production updater full/sub classification, legacy missing-epoch upgrade and corrupt-bundle rejection. TypeScript and architecture checks passed.
+- PASS: actual service-worker subversion/full-release upgrade checks. The prompt remained usable above a failed page after removing the React root; full release activated automatically. Both retained the saved GeoNames ID and exact coordinates across reload.
+- PASS: web and phone builds, fresh Windows build and runtime country regression; Android Compile target with zero errors. No new APK/ZIP installer publication or physical-phone runtime claim.
+- PUBLISHED AND VERIFIED: https://pray.rynex.nl/ serves 0.0.2.636, epoch 2, minimum 0.0.2.0. Its remote manifest matches the local release and all 107 remote asset SHA-256 hashes match. Installer downloads remain independent of full web versions.
+- Evidence: artifacts/update-release-2026-12-01/{test-update.log,update-over-failed-page.png,tests.log,live-metadata.json,live-integrity.json,build-*.log,runtime-windows.log}.
+- Loaded web scripts: /assets/index-BVvk7lo-.js. Native embedded version: 0.0.2.636. Native chunk SHA-256 e6f8e612eb12d9ec83c5088a1954c973a93cb59322dee4c348d597d56b907e6b.
