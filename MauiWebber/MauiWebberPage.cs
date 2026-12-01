@@ -245,7 +245,7 @@ public class MauiWebberPage : ContentPage {
         base.OnAppearing();
         StartShakeDetection();
         if (_loaded) {
-            _ = CheckAndOfferUpdateAsync();
+            _ = CheckAndApplyFullUpdateAsync();
             return;
         }
 
@@ -275,15 +275,15 @@ public class MauiWebberPage : ContentPage {
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={((UrlWebViewSource)_webView.Source).Url}");
 #endif
             });
-            _ = CheckAndOfferUpdateAsync();
+            _ = CheckAndApplyFullUpdateAsync();
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.Startup");
             _logger.Log("WebView.ReleaseBlocker", $"reason=startup-failed;error={ex.Message}");
         }
     }
 
-    // Native UI remains available even when the web app cannot bootstrap or render.
-    private async Task CheckAndOfferUpdateAsync() {
+    // Full releases apply automatically; optional subversions are offered only in About.
+    private async Task CheckAndApplyFullUpdateAsync() {
         if (DateTime.UtcNow - _lastUpdateCheckUtc < TimeSpan.FromMinutes(5)
             || Interlocked.CompareExchange(ref _updateCheckRunning, 1, 0) != 0) return;
         _lastUpdateCheckUtc = DateTime.UtcNow;
@@ -291,18 +291,22 @@ public class MauiWebberPage : ContentPage {
             var result = await _updater.CheckForUpdatesAsync().ConfigureAwait(false);
             if (!string.Equals(result.Status, "updated", StringComparison.Ordinal)) return;
             await MainThread.InvokeOnMainThreadAsync(async () => {
-                var apply = result.Automatic || await DisplayAlertAsync("تحديث التطبيق / App update",
-                    $"{result.Version}\nتحديث جاهز. إعادة التحميل الآن؟\nUpdate ready. Reload now?",
-                    "تحديث / Update", "لاحقًا / Later");
-                if (!apply) return;
+                if (!result.Automatic) {
+                    var snapshot = JsonSerializer.Serialize(new {
+                        status = "ready", currentVersion = "", latestVersion = result.Version,
+                        availableVersion = result.Version, required = false, error = ""
+                    });
+                    await EvaluateJavaScriptAsync($"window.__prayNativeWebUpdate={snapshot};window.dispatchEvent(new Event('pray:native-web-update'));");
+                    return;
+                }
                 var activated = await _updater.PullRemoteAndActivateAsync().ConfigureAwait(true);
                 if (!string.IsNullOrWhiteSpace(activated.StartupFile))
-                    SetWebViewSource(activated.StartupFile, "WebView.UpdatePromptActivated");
+                    SetWebViewSource(activated.StartupFile, "WebView.FullUpdateActivated");
                 else
-                    await DisplayAlertAsync("Update", "تعذّر تطبيق التحديث. حاول مجددًا. / Could not apply update.", "OK");
+                    _logger.Log("UpdateApply.Fail", activated.Error ?? "No active startup file.");
             });
         } catch (Exception ex) {
-            _logger.LogException(ex, "MauiWebber.UpdatePrompt");
+            _logger.LogException(ex, "MauiWebber.FullUpdate");
         } finally {
             Interlocked.Exchange(ref _updateCheckRunning, 0);
         }

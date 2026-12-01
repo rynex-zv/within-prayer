@@ -15,7 +15,7 @@ Rebuild the tiny bundled data with `python scripts/build-geo-starter.py` from th
 
 Public base: `https://api-app.rynex.nl/api/v1/geo`.
 
-After successful application bootstrap, refresh countries and the starter in the background. Bootstrap and calculations never await these requests. A server starter is downloaded only when **both** declared compressed and decoded sizes are below 300,000 bytes; the API's general 2 MB publication budget is not the app's budget. Otherwise retain the bundled/last valid starter.
+Initialize countries and the starter in the background only when the place picker opens (Settings or the manual-location onboarding step). Application startup, refresh, resume, prayer calculation and app updates do not initialize the catalogue or contact the geo API. A server starter is downloaded only when **both** declared compressed and decoded sizes are below 300,000 bytes; the API's general 2 MB publication budget is not the app's budget. Otherwise retain the bundled/last valid starter.
 
 Selecting a country explicitly starts loading all its manifest chunks in the background. This follows the user's instruction for this app and overrides the server documentation's generic instruction not to download packs on selection. Country packs are never fetched at startup. Existing first-local-city selection remains; countries without an available local city stay a picker draft until a place is chosen, avoiding saving a new country against old coordinates.
 
