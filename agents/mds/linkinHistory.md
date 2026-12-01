@@ -231,3 +231,5 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - PUBLISHED AND VERIFIED: https://pray.rynex.nl/ serves 0.0.2.636, epoch 2, minimum 0.0.2.0. Its remote manifest matches the local release and all 107 remote asset SHA-256 hashes match. Installer downloads remain independent of full web versions.
 - Evidence: artifacts/update-release-2026-12-01/{test-update.log,update-over-failed-page.png,tests.log,live-metadata.json,live-integrity.json,build-*.log,runtime-windows.log}.
 - Loaded web scripts: /assets/index-BVvk7lo-.js. Native embedded version: 0.0.2.636. Native chunk SHA-256 e6f8e612eb12d9ec83c5088a1954c973a93cb59322dee4c348d597d56b907e6b.
+
+- 2026-12-01 follow-up: forced every geo API request to 503 and asserted that the failure was actually exercised. Both real service-worker update tests passed: independent subversion prompt above a failed page, and automatic full-epoch upgrade; saved location ID/coordinates survived. Evidence: artifacts/update-release-2026-12-01/test-update-geo503.log. No application or release-version change was needed.
