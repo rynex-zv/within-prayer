@@ -247,3 +247,16 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - PUBLISHED AND VERIFIED: https://pray.rynex.nl/ serves 0.0.3.641, full epoch unchanged at 3; manifest matches locally and all 107 remote asset hashes match. No native APK/ZIP installers were published.
 - Evidence: artifacts/geo-startup-isolation/sub638/{live-runtime.json,test-picker.log}, sub641/{test-update.log,build-*.log,runtime-windows.log,live-integrity.json}, and artifacts/update-release-2026-12-01/{update-badges.png,update-in-about.png}. Badge screenshot visually inspected.
 - Native embedded chunk-main.js SHA-256: 0fb1c3b74e6c3460a48f7dfc59ce0f392bf249e2e90a723f7691b323cfc47212.
+
+
+## 2026-12-01 — Clean update/recovery URLs, subversion 0.0.3.642
+
+- Removed generation of pray-version and pray-restart address-bar parameters. Update application keeps commit/resume state in sessionStorage, replaces the URL with its clean route/query/hash, then explicitly reloads. Bounded runtime retries use sessionStorage and clean reloads without URL nonces.
+- Clean legacy shared/bookmarked links synchronously in the HTML bootstrap before loading app code. Fixed the old successful-boot cleanup, which tested the return value of URLSearchParams.delete (undefined) and never called history.replaceState. Cleanup now also works when the main bundle fails to start.
+- PASS: TypeScript, architecture, web/phone builds, freshly rebuilt Windows runtime country regression. No new Core calculation or storage schema changes.
+- PASS: actual service-worker subversion activation through About, red badge clearing, full-epoch automatic update, saved location preservation, geo-503 isolation. Update reload preserves a legitimate query parameter and hash while adding no update markers.
+- PASS: old-link cleanup with deliberate main-bundle failure and healthy startup/reload; contaminated WASM runtime recovery by document reload, with every navigation free of version/restart markers.
+- PASS live: the user's exact old 3.638/restart URL cleans on a cold context and with an active current service worker. Existing-user flow ends at https://pray.rynex.nl/; a fresh user correctly proceeds to /onboarding. No page errors.
+- PUBLISHED AND VERIFIED: subversion 0.0.3.642, full epoch unchanged at 3. Remote manifest matches locally and all 107 remote asset hashes match. No installer publication or physical-phone runtime claim.
+- Evidence: artifacts/url-cleanup-sub642/{test-urls.log,live-runtime.json,live-integrity.json,build-*.log,runtime-windows.log}.
+- Native embedded chunk-main.js SHA-256 0fb1c3b74e6c3460a48f7dfc59ce0f392bf249e2e90a723f7691b323cfc47212.
