@@ -1,5 +1,8 @@
 import { callBrowserBackend, getLastWasmCoreLoadError } from "./browserAppBackend";
 import { coreContract } from "../generated/core-contract";
+import { GeoCatalogueBackend, createBrowserGeoPort, type GeoWireResponse } from "./geoCatalogueBackend";
+
+let geoBackend: GeoCatalogueBackend | undefined;
 
 export type BridgeResponse<T = unknown> =
   | { ok: true; data: T; events?: unknown[] }
@@ -36,6 +39,33 @@ export async function mauiCall<T = unknown>(
 
   try {
     const backend = await selectBackend();
+    // Shared optional-catalogue backend; native ports own HTTP/cache I/O. Never enters a settings transaction.
+    if (["geo.initialize", "geo.getSnapshot", "geo.loadCountry", "geo.search", "geo.cancelSearch"].includes(method)) {
+      geoBackend ??= new GeoCatalogueBackend(backend.kind === "browser" ? createBrowserGeoPort() : {
+        request: async (path, etag, signal, archive) => {
+          const id = createId();
+          const abort = () => { void mauiCall("geo.transport", { action: "cancel", id }); };
+          if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+          signal?.addEventListener("abort", abort, { once: true });
+          try {
+            const response = await mauiCall<GeoWireResponse>("geo.transport", { action: "request", path, etag, id, archive });
+            if (!response.ok) throw new Error(response.error);
+            return response.data;
+          } finally { signal?.removeEventListener("abort", abort); }
+        },
+        read: async key => {
+          const response = await mauiCall<{ value?: unknown }>("geo.transport", { action: "readCache", key });
+          return response.ok ? response.data.value : undefined;
+        },
+        write: async (key, value) => {
+          const response = await mauiCall("geo.transport", { action: "writeCache", key, value });
+          if (!response.ok) throw new Error(response.error);
+        },
+      });
+      const data = await geoBackend.handle(method, payload as { country?: string; q?: string }) as T;
+      logBridge("success", { callId, requestId, method, source: backend.kind, elapsedMs: elapsed(started) });
+      return { ok: true, data };
+    }
     if (backend.kind === "maui") {
       try {
         const res = await withBridgeTimeout(backend.bridge.call(method, correlatedPayload), timeoutMs, method, "maui");

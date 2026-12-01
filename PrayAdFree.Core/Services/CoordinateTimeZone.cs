@@ -18,13 +18,15 @@ public static class CoordinateTimeZone {
         }
         try {
             var id = TimeZoneLookup.GetTimeZone(latitude, longitude).Result;
-            return LocationClock.Zone(id) is null ? null : id; // only zones this runtime can convert
+            return LocationClock.IsKnown(id) ? id : null;
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
             return null;
         }
     }
 
     public static AppSettings Normalize(AppSettings settings) {
+        // A selected catalogue place carries its own IANA ID. Preserve it across load/save and API outages.
+        if (settings.Location.PlaceId is > 0 && LocationService.SourceOf(settings.Location) == "manual" && LocationClock.IsKnown(settings.Location.TimeZoneId)) return settings;
         var zone = For(settings.Location.Latitude, settings.Location.Longitude);
         return zone is null || string.Equals(zone, settings.Location.TimeZoneId, StringComparison.Ordinal)
             ? settings

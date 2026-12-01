@@ -24,6 +24,7 @@ const INSPECTABLE_ROUTES = [
   "/settings/alarms",
   "/settings/tasbih",
   "/settings/about",
+  "/settings/credits",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets" as const] : []),
   ...(WIDGET_EDITOR_ENABLED ? ["/widget-companion" as const] : []),
   "/onboarding",

@@ -176,3 +176,15 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 | Buttons | Back/next | Step navigation works. | WORKING GOOD | Console click advanced to permissions step. |
 | Inputs | Language picker | Values come from backend `languages`. | WORKING GOOD | Picker lists backend languages. |
 | Status saved | `onboarding.complete` | Completion not forced during check. | NOT-CHECKED | Avoided changing onboarding completion state. |
+
+## 2026-12-01 — Optional geo catalogue and credits
+
+- Preserved the original six canonical places, native remembered places, current saved location, GPS and coordinate-entry flow. Added a 57,748-byte embedded starter (252 source countries, 997 major places).
+- PASS: 506 Core tests; TypeScript check; client architecture check; catalogue failure/size/identity/ETag/checksum/multi-chunk/resume/quota tests; runtime-defect and location-resume checks.
+- PASS: fresh browser onboarding, automatic country-chunk load after selection, same-name villages by ID/region, alias search, selected ID/coordinates/timezone and country cache after reload with API 503, About → Credits, Arabic credits after reload.
+- PASS: Windows automation executable rebuilt after syncing current phone assets; native geo HTTP returned real 503 while bundled choices remained usable; About → Credits worked. The unrelated native-download manifest was stubbed to avoid its existing CORS failure.
+- PASS: web and phone builds, Windows build, Android build. Android/iOS physical-device runtime is NOT VERIFIED. No production deployment was performed.
+- Live read-only check: pray.rynex.nl returned 200 and still served /assets/index-B-8veaLi.js. Geo health returned 200 with datasetVersion null; successful country-pack transfers use fixtures until activation.
+- Current screenshots/results: artifacts/geo-verification/browser and artifacts/geo-verification/windows. Existing older evidence above remains historical.
+- Browser loaded web version 624: http://127.0.0.1:4381/assets/main-BXWdswvA.js SHA-256 a6d1a352d83af497aeb2895bb19882c178e1eba60995fde20b3349ca4fe462bc
+- Windows loaded web version 625: https://app.prayadfree.local/assets/chunk-main.js SHA-256 f7a1418817bf054b0fbeff6d2cc53b1f32301e95823079cbc47797c9a79bd7e7

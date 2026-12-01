@@ -68,6 +68,7 @@ public sealed partial class BackendParityTests {
     /// <summary>Browser routing = browser platform adapter (capabilities) + Core dispatcher.</summary>
     private static HashSet<string> BrowserRoutedMethods() {
         var methods = ReadDispatchedMethods(Path.Combine("PrayAdFree.Core", "Services", "WebCoreRpcDispatcher.cs"));
+        AddSharedCatalogueMethods(methods);
         var adapter = ReadRepoFile(Path.Combine("Pray.web", "src", "native", "webPlatformAdapter.ts"));
         foreach (Match match in TsMethodEquals().Matches(adapter)) methods.Add(match.Groups[1].Value);
         return methods;
@@ -76,9 +77,26 @@ public sealed partial class BackendParityTests {
     /// <summary>Native routing = MauiWebber transport page (host updater/diagnostics) + NativeAppBackend.</summary>
     private static HashSet<string> NativeRoutedMethods() {
         var methods = ReadDispatchedMethods(Path.Combine("PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        AddSharedCatalogueMethods(methods);
+        var host = ReadRepoFile(Path.Combine("PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        Assert.Contains("operation.Method == \"geo.transport\"", host);
+        methods.Add("geo.transport");
         var page = ReadRepoFile(Path.Combine("MauiWebber", "MauiWebberPage.cs"));
         foreach (Match match in CsRequestMethodEquals().Matches(page)) methods.Add(match.Groups[1].Value);
         return methods;
+    }
+
+    // Both selected hosts dispatch the optional catalogue through the same TS backend, before Core/settings.
+    private static void AddSharedCatalogueMethods(HashSet<string> methods) {
+        var backend = ReadRepoFile(Path.Combine("Pray.web", "src", "native", "geoCatalogueBackend.ts"));
+        var transport = ReadRepoFile(Path.Combine("Pray.web", "src", "native", "mauiWebberClient.ts"));
+        foreach (Match match in Regex.Matches(backend, "case \\\"(geo\\.[a-zA-Z]+)\\\"")) {
+            var name = match.Groups[1].Value;
+            Assert.Contains($"\"{name}\"", transport);
+            methods.Add(name);
+        }
+        // The raw native port is never called by browser UI; its browser equivalent is createBrowserGeoPort.
+        methods.Add("geo.transport");
     }
 
     private static HashSet<string> ReadDispatchedMethods(string relativePath) {
