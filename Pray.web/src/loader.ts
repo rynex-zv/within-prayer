@@ -1,4 +1,3 @@
-import { installWebUpdatePrompt } from "./native/webUpdatePrompt";
 import type { WebUpdateApi, WebUpdateSnapshot, WebVersionMetadata } from "./native/webUpdateTypes";
 
 const isRemoteWeb =
@@ -93,7 +92,6 @@ function installUpdateApi(): void {
     },
   };
   window.__prayWebUpdate = api;
-  installWebUpdatePrompt(api);
   let lastCheck = Date.now();
   const check = () => {
     if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() - lastCheck < 60_000

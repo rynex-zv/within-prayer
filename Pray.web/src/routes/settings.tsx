@@ -1,3 +1,4 @@
+import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
 import { MapPin, Palette, Volume2, Bell, ShieldCheck, AlarmClock, Circle, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
@@ -68,8 +69,9 @@ function SettingsIndex() {
                   direction === "rtl" && "flex-row-reverse",
                 )}
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
                   <Icon className="h-4 w-4" />
+                  {it.titleKey === "about" ? <UpdateBadge /> : null}
                 </div>
                 <div className="flex-1">
                   <div className="text-sm font-semibold">{t(it.titleKey)}</div>

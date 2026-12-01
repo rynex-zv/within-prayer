@@ -1,3 +1,4 @@
+import { UpdateBadge } from "./UpdateBadge";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Sun, Calendar, Compass, Circle, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,10 @@ export function BottomTabs({ labels }: { labels: Record<string, string> }) {
                 {active && (
                   <span className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-primary" />
                 )}
-                <Icon className={cn("h-5 w-5 transition-transform", active && "scale-110 stroke-[2.5]")} />
+                <span className="relative inline-flex">
+                  <Icon className={cn("h-5 w-5 transition-transform", active && "scale-110 stroke-[2.5]")} />
+                  {t.key === "settings" ? <UpdateBadge /> : null}
+                </span>
                 <span>{labels[t.key] ?? t.key}</span>
               </button>
             </li>

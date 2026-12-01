@@ -22,6 +22,8 @@ export function PlacePicker({ countries, places, countryCode, city, placeId, lat
   const [searching, setSearching] = useState(false);
   const revision = useRef(0);
   const countryRevision = useRef(0);
+  // The optional catalogue belongs to place selection, never app bootstrap, reload or updates.
+  useEffect(() => { void geoClient.read("geo.initialize").catch(() => undefined); }, []);
   useEffect(() => { setCountry(countryCode); }, [countryCode]);
   useEffect(() => {
     let active = true;
