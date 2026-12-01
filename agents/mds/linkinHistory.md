@@ -188,3 +188,9 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Current screenshots/results: artifacts/geo-verification/browser and artifacts/geo-verification/windows. Existing older evidence above remains historical.
 - Browser loaded web version 624: http://127.0.0.1:4381/assets/main-BXWdswvA.js SHA-256 a6d1a352d83af497aeb2895bb19882c178e1eba60995fde20b3349ca4fe462bc
 - Windows loaded web version 625: https://app.prayadfree.local/assets/chunk-main.js SHA-256 f7a1418817bf054b0fbeff6d2cc53b1f32301e95823079cbc47797c9a79bd7e7
+
+## 2026-12-01 — Remove location-picker explanatory copy
+
+- Removed the permanent starter/offline coverage paragraphs, API availability paragraph and refresh-places button from the shared picker (Settings and onboarding). Idle state now shows only country, search, city and coordinate fields.
+- Kept short loading/search/no-result messages only while relevant; updated all five languages. No catalogue or saved-location behaviour changed.
+- TypeScript check and web/phone builds passed. Browser screenshots confirm the paragraphs/button are absent. All UI functional checks completed (selection, chunks, aliases, outage reload, credits, Arabic reload); the strict console gate failed on existing settings.getSnapshot budget diagnostics of 310.6 and 390.0 ms against its 300 ms limit. No performance threshold was relaxed.
