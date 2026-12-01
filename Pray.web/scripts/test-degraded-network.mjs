@@ -154,14 +154,18 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), currentVersion);
 
     await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
-    // Prove the optional catalogue actually failed, rather than merely not being called.
+    assert.equal(geoFailures, 0, "Cold boot must not request the optional geo API.");
+    // Separately exercise catalogue failure, without making it part of startup or update logic.
+    await page.evaluate(() => window.prayerCompanion.call("geo.initialize", {}));
     for (let attempt = 0; geoFailures === 0 && attempt < 50; attempt++) await page.waitForTimeout(100);
-    assert.ok(geoFailures > 0, "The geo-503 failure must be exercised during the update test.");
+    assert.ok(geoFailures > 0, "The explicit geo-503 failure must be exercised.");
+    const failuresBeforeUpgrade = geoFailures;
     await page.evaluate(async () => {
       await window.prayerCompanion.call("settings.update", { section: "locations", field: "value", value: {
         useGps: false, locationSource: "manual", country: "NL", countryName: "Netherlands", city: "Utrecht",
         latitude: 52.09083, longitude: 5.12222, timeZoneId: "Europe/Amsterdam", placeId: 2745912
       } });
+      await window.prayerCompanion.call("onboarding.complete", {});
     });
     const assertSavedLocation = async () => {
       await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
@@ -169,6 +173,7 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
       assert.equal(saved.placeId, 2745912);
       assert.equal(saved.latitude, 52.09083);
       assert.equal(saved.longitude, 5.12222);
+      assert.equal(geoFailures, failuresBeforeUpgrade, "Reload and update must not trigger geo API requests.");
     };
     await writeFile(versionPath, `${nextBuild}\n`, "utf8");
     await writeFile(metadataPath, `${JSON.stringify({
@@ -206,16 +211,17 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
       return (await caches.keys()).includes(`pray-web-${expected}`);
     }, nextVersion, { timeout: 15_000 });
 
-    // Route rendering and even a destroyed React root cannot hide or disable updates.
-    await page.evaluate(() => {
-      document.documentElement.lang = "ar";
-      document.getElementById("app").replaceChildren(Object.assign(document.createElement("div"), { textContent: "تعذّر تحميل مواقيت الصلاة" }));
-    });
-    const prompt = page.locator('[data-selector-name="app:update-dialog"]');
-    await prompt.waitFor({ state: "visible" });
-    assert.equal(await prompt.getAttribute("role"), "dialog");
-    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-over-failed-page.png") });
-    await page.locator('[data-selector-name="app:update-apply"]').click();
+    assert.equal(await page.locator('[data-selector-name="app:update-dialog"]').count(), 0, "Subversions must not open a popup.");
+    await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+    await page.locator('[data-selector-name="tab:settings"] [data-selector-name="update:badge"]').waitFor();
+    await page.locator('[data-selector-name="tab:settings"]').click();
+    await page.locator('[data-selector-name="settings:row:about"] [data-selector-name="update:badge"]').waitFor();
+    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-badges.png") });
+    await page.locator('[data-selector-name="settings:row:about"]').click();
+    const updateButton = page.locator('[data-selector-name="about:web-update"]');
+    await updateButton.waitFor({ state: "visible" });
+    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-in-about.png") });
+    await updateButton.click();
     await page.waitForURL((url) => url.searchParams.get("pray-version") === nextVersion, { timeout: 30_000 });
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), nextVersion, { timeout: 30_000 });
@@ -225,7 +231,8 @@ async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
     }, nextVersion, { timeout: 30_000 });
 
     await assertSavedLocation();
-    console.log("PASS subversion popup works above a failed page with geo API 503; saved location preserved");
+    assert.equal(await page.locator('[data-selector-name="update:badge"]').count(), 0, "Update badges must clear after activation.");
+    console.log("PASS subversion: small Settings/About badges, no popup, update via About, badges clear, no geo requests on reload");
     await writeFile(versionPath, originalVersionFile, "utf8");
     await writeFile(metadataPath, originalMetadataFile, "utf8");
     await writeFile(workerPath, originalWorker, "utf8");

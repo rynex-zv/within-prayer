@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { appClient, type BootstrapResult } from "@/client/appClient";
-import { geoClient } from "@/client/geoClient";
 import { readBrowserPermissionStates, watchBrowserPermissionChanges, type BrowserPermissionStates } from "@/native/webPlatformAdapter";
 import bundledEnglishLabels from "../../../PrayAdFree/Resources/Raw/i18n/en.json";
 import bundledArabicLabels from "../../../PrayAdFree/Resources/Raw/i18n/ar.json";
@@ -206,8 +205,6 @@ async function performBootstrap() {
   });
 
   installPermissionWatcher();
-  // Optional data refresh must never delay the first render, GPS, or saved-location calculations.
-  void geoClient.read("geo.initialize").catch(() => undefined);
   void synchronizeLocationAfterBootstrap();
 }
 

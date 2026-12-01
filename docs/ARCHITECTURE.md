@@ -56,7 +56,7 @@ The standalone web app must not trap users on a broken cached build.
 - `version.web.json`, `version.web.info`, `pray-sw.js`, and `webber-manifest.json` are never precached and must be served with cache disabled.
 - A new remote web version is downloaded into a separate `pray-web-<version>` cache while the current app keeps running.
 - `Pray.web/release.web.json` persists the full-release `cacheEpoch`. Normal builds increment only the final build number (subversion); a full release increments the epoch. The default minimum supported version is the epoch floor `0.0.<cacheEpoch>.0`, not each subversion.
-- A full release automatically activates only after its complete cache downloads, claims clients and reloads them. Same-epoch subversions wait for acceptance in a loader-owned dialog outside React, routes and Core startup. Page errors cannot hide it. No partial cache state is shown as ready.
+- A full release automatically activates only after its complete cache downloads, claims clients and reloads them. Same-epoch subversions wait for acceptance in Settings → About. No automatic popup, backdrop, focus trap or route interruption is shown. No partial cache state is shown as ready.
 - Pressing Update posts `SKIP_WAITING`, reloads the current URL, and stores `pray.web.commitVersion`.
 - Only after the new app boots successfully does the active worker receive `COMMIT_VERSION` and delete older `pray-web-*` caches.
 - If a route no longer exists after a future route change, the app should fall back to Today rather than leaving the shell blank.

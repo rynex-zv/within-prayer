@@ -233,3 +233,17 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Loaded web scripts: /assets/index-BVvk7lo-.js. Native embedded version: 0.0.2.636. Native chunk SHA-256 e6f8e612eb12d9ec83c5088a1954c973a93cb59322dee4c348d597d56b907e6b.
 
 - 2026-12-01 follow-up: forced every geo API request to 503 and asserted that the failure was actually exercised. Both real service-worker update tests passed: independent subversion prompt above a failed page, and automatic full-epoch upgrade; saved location ID/coordinates survived. Evidence: artifacts/update-release-2026-12-01/test-update-geo503.log. No application or release-version change was needed.
+
+
+## 2026-12-01 — Geo startup isolation and unobtrusive subversion updates (0.0.3.641)
+
+- Removed geo.initialize from application bootstrap. Optional countries/starter refresh now starts only when PlacePicker mounts in Settings or manual-location onboarding. Startup, ordinary refresh, resume and update do not initialize the catalogue.
+- Removed the update popup entirely, including the native-host optional-update alert. Optional updates are applied from Settings → About. Added a 14px red RefreshCw badge on the Settings tab icon and About row only while an update is ready/applying; badges clear after activation. Native host readiness is published as a transient snapshot/event so its Settings/About indicators use the same presentation.
+- Preserved full-release automatic activation after complete download. The user corrected an earlier unsolicited full-epoch increment: epoch 3 was already public at 3.637; subsequent work changed only the subversion, ending at 0.0.3.641. Do not increment the full epoch unless explicitly requested.
+- PASS: TypeScript and architecture checks; web/phone builds; Windows Debug build and runtime country regression; Android Compile target. Native optional-update event path compiled; no physical-phone acceptance claim.
+- PASS: actual service-worker upgrade tests assert zero geo requests on cold startup and no additional requests on reload/update. They separately force geo 503, verify both Settings/About red badges, apply the subversion via About with zero popups, check badges clear and saved ID/coordinates survive. Full-epoch automatic upgrade remains passing.
+- PASS: picker browser checks (sub638) including onboarding, all country chunks, aliases, duplicate IDs, outage/reload persistence and credits. The preceding concurrent sub637 run hit the pre-existing alerts.getUpcoming performance ceiling at 304.9ms; the final isolated sub638 run passed without changing the ceiling.
+- PASS: live sub638 isolation check recorded zero geo requests on startup/reload, one request only after opening the picker, saved ID 2745912 and no page errors. The same isolation assertions also pass against the final sub641 bundle in the service-worker suite.
+- PUBLISHED AND VERIFIED: https://pray.rynex.nl/ serves 0.0.3.641, full epoch unchanged at 3; manifest matches locally and all 107 remote asset hashes match. No native APK/ZIP installers were published.
+- Evidence: artifacts/geo-startup-isolation/sub638/{live-runtime.json,test-picker.log}, sub641/{test-update.log,build-*.log,runtime-windows.log,live-integrity.json}, and artifacts/update-release-2026-12-01/{update-badges.png,update-in-about.png}. Badge screenshot visually inspected.
+- Native embedded chunk-main.js SHA-256: 0fb1c3b74e6c3460a48f7dfc59ce0f392bf249e2e90a723f7691b323cfc47212.
