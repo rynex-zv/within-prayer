@@ -676,15 +676,11 @@
   "geoSearchPlaces": "البحث عن الأماكن",
   "geoSearchHint": "اكتب اسم مدينة أو قرية",
   "geoChoosePlace": "اختر مكانًا",
-  "geoLoadingCountry": "جارٍ تحميل أماكن هذا البلد…",
-  "geoSearching": "جارٍ البحث عبر الإنترنت…",
-  "geoCountryOffline": "جميع الأماكن المحمّلة لهذا البلد متاحة دون إنترنت.",
-  "geoStarterCoverage": "القائمة الأساسية دون إنترنت: أماكن رئيسية مختارة. اختر بلدًا لتحميل جميع أماكنه عند الاتصال.",
-  "geoApiUnavailable": "الأماكن عبر الإنترنت غير متاحة. تظل الأماكن المحفوظة والمدمجة متاحة.",
-  "geoNoOnlineMatch": "لم يتم العثور على مكان مطابق عبر الإنترنت.",
-  "geoNoOfflineMatch": "لا توجد نتيجة في الأماكن المتاحة دون إنترنت.",
-  "geoRefineSearch": "اكتب المزيد من اسم المكان لتقليل النتائج.",
-  "geoRefreshPlaces": "تحديث الأماكن المتاحة",
+  "geoLoadingCountry": "جارٍ التحميل…",
+  "geoSearching": "جارٍ البحث…",
+  "geoNoOnlineMatch": "لا توجد نتائج.",
+  "geoNoOfflineMatch": "لا توجد نتائج.",
+  "geoRefineSearch": "اكتب المزيد من الاسم.",
   "thirdPartyCredits": "المصادر الخارجية والشكر",
   "thirdPartyDescription": "يستخدم رفيق الصلاة البيانات والمكتبات التالية. روابط المصادر والتراخيص أدناه.",
   "geoCreditsDescription": "أسماء الأماكن وبيانات البلدان والإحداثيات. © مساهمو GeoNames. بترخيص CC BY 4.0. القائمة المدمجة مختصرة وقد تتضمن البيانات أخطاء.",
@@ -692,5 +688,6 @@
   "photonCreditsDescription": "خدمة البحث عن الأماكن باستخدام بيانات OpenStreetMap.",
   "adhanCreditsDescription": "الحسابات الفلكية لأوقات الصلاة.",
   "timezoneCreditsDescription": "حدود المناطق الزمنية لتحديد المنطقة حسب الإحداثيات.",
-  "tzdbCreditsDescription": "قواعد المناطق الزمنية، بما فيها التوقيت الصيفي ومعرّفات IANA."
+  "tzdbCreditsDescription": "قواعد المناطق الزمنية، بما فيها التوقيت الصيفي ومعرّفات IANA.",
+  "geoSearchUnavailable": "تعذّر البحث الآن."
 }

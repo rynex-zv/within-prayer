@@ -60,6 +60,8 @@ export function PlacePicker({ countries, places, countryCode, city, placeId, lat
   const visible = filtered.slice(0, 100);
   if (selectedKey && !visible.some(p => keyOf(p) === selectedKey) && country === countryCode) visible.unshift(saved);
   const status = remote?.status ?? snapshot?.status ?? "local";
+  const noMatch = !!query.trim() && filtered.length === 0 && !searching;
+  const refineSearch = !!query.trim() && (filtered.length > 100 || remote?.hasMore || snapshot?.hasMore);
 
   const changeCountry = (code: string) => {
     const request = ++countryRevision.current;
@@ -93,16 +95,12 @@ export function PlacePicker({ countries, places, countryCode, city, placeId, lat
           {visible.map(p => <option key={keyOf(p)} value={keyOf(p)}>{p.city}{p.region ? ` · ${p.region}` : ""}{!country ? ` · ${p.country}` : ""}</option>)}
         </select>
       </label>
-      <div role="status" aria-live="polite" className="space-y-1 text-sm text-muted-foreground" data-selector-name={`${selectorPrefix}:catalogue-status`}>
-        {snapshot?.loading ? <p>{t("geoLoadingCountry")} {snapshot.total ? `${snapshot.loaded.toLocaleString()} / ${snapshot.total.toLocaleString()}` : ""}</p> : null}
+      {snapshot?.loading || searching || noMatch || refineSearch ? <div role="status" aria-live="polite" className="space-y-1 text-sm text-muted-foreground" data-selector-name={`${selectorPrefix}:catalogue-status`}>
+        {snapshot?.loading ? <p>{t("geoLoadingCountry")}</p> : null}
         {searching ? <p>{t("geoSearching")}</p> : null}
-        <p>{t(snapshot?.complete ? "geoCountryOffline" : "geoStarterCoverage")}</p>
-        {["unavailable", "rateLimited", "error", "offline"].includes(status) ? <p>{t("geoApiUnavailable")}</p> : null}
-        {query.trim() && filtered.length === 0 && !searching ? <p>{t(remote?.status === "online" ? "geoNoOnlineMatch" : "geoNoOfflineMatch")}</p> : null}
-        {filtered.length > 100 || remote?.hasMore || snapshot?.hasMore ? <p>{t("geoRefineSearch")}</p> : null}
-        <button type="button" className="min-h-10 rounded-md border border-border px-3 py-2" data-selector-name={`${selectorPrefix}:catalogue-retry`}
-          onClick={() => { void geoClient.read("geo.initialize", country); if (country) void geoClient.read("geo.loadCountry", country); }}>{t("geoRefreshPlaces")}</button>
-      </div>
+        {noMatch ? <p>{t(["unavailable", "rateLimited", "error", "offline"].includes(status) ? "geoSearchUnavailable" : "geoNoOnlineMatch")}</p> : null}
+        {refineSearch ? <p>{t("geoRefineSearch")}</p> : null}
+      </div> : null}
     </div>
   );
 }

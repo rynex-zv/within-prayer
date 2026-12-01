@@ -606,15 +606,11 @@
   "geoSearchPlaces": "Rechercher un lieu",
   "geoSearchHint": "Saisissez une ville ou un village",
   "geoChoosePlace": "Choisir un lieu",
-  "geoLoadingCountry": "Chargement des lieux de ce pays…",
-  "geoSearching": "Recherche en ligne…",
-  "geoCountryOffline": "Tous les lieux téléchargés de ce pays sont disponibles hors ligne.",
-  "geoStarterCoverage": "Liste hors ligne : principaux lieux sélectionnés. Choisissez un pays pour charger tous ses lieux en ligne.",
-  "geoApiUnavailable": "Les lieux en ligne sont indisponibles. Les lieux enregistrés et intégrés restent disponibles.",
-  "geoNoOnlineMatch": "Aucun lieu correspondant trouvé en ligne.",
-  "geoNoOfflineMatch": "Aucun résultat dans les lieux hors ligne disponibles.",
-  "geoRefineSearch": "Précisez le nom du lieu pour réduire les résultats.",
-  "geoRefreshPlaces": "Actualiser les lieux disponibles",
+  "geoLoadingCountry": "Chargement…",
+  "geoSearching": "Recherche…",
+  "geoNoOnlineMatch": "Aucun résultat.",
+  "geoNoOfflineMatch": "Aucun résultat.",
+  "geoRefineSearch": "Précisez le nom.",
   "thirdPartyCredits": "Ressources tierces et crédits",
   "thirdPartyDescription": "Prayer Companion utilise les données et bibliothèques suivantes. Les sources et licences figurent ci-dessous.",
   "geoCreditsDescription": "Noms de lieux, pays et coordonnées. © Contributeurs GeoNames. CC BY 4.0. La liste intégrée est une sélection réduite ; les données peuvent contenir des erreurs.",
@@ -622,5 +618,6 @@
   "photonCreditsDescription": "Service de recherche de lieux basé sur OpenStreetMap.",
   "adhanCreditsDescription": "Calcul astronomique des horaires de prière.",
   "timezoneCreditsDescription": "Limites des fuseaux horaires pour identifier le fuseau d’un point.",
-  "tzdbCreditsDescription": "Règles des fuseaux horaires, heure d’été et identifiants IANA."
+  "tzdbCreditsDescription": "Règles des fuseaux horaires, heure d’été et identifiants IANA.",
+  "geoSearchUnavailable": "Recherche indisponible pour le moment."
 }
