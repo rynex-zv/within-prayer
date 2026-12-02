@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from
 import { useToday, type TodaySnapshot } from "@/domains/today/todayClient";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 import { useTasbih } from "@/domains/tasbih/tasbihClient";
+import { useQada } from "@/domains/qada/qadaClient";
+import { Link } from "@tanstack/react-router";
 import { useProjection } from "@/hooks/useProjection";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
@@ -420,6 +422,47 @@ export function TasbihCounterWidget(_: WidgetProps) {
   );
 }
 
+// ---------- Qada ----------
+
+/**
+ * Today's qada at a glance: the plan's "done of planned" (✓ once done) or, without a plan, how many were made up
+ * today. Never shows what is owed, so it is safe on Home in quiet mode too. Tapping opens the tracker; nothing is
+ * recorded from Home, so a stray tap can't change the count.
+ */
+export function QadaWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data } = useQada();
+  if (!data) return <WidgetSkeleton label={L("homeWidget_qada")} />;
+  const plan = data.todayPlan && !data.todayPlan.rest && data.todayPlan.total > 0 ? data.todayPlan : null;
+  const value = plan ? (plan.complete ? `${plan.total} ✓` : `${plan.done} / ${plan.total}`) : String(data.totals.prayedToday);
+  return (
+    <WidgetFrame label={L("homeWidget_qada")} className="p-0">
+      <div className="flex h-full w-full items-stretch">
+        <Link to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-between gap-1 rounded-3xl p-4 transition active:scale-[0.98]">
+          <span className="truncate text-xs text-muted-foreground">{L("qadaTitle")}</span>
+          {data.hasData ? (
+            <>
+              <span dir="ltr" className={cn("self-start text-3xl font-bold tabular-nums rtl:self-end", plan?.complete && "text-primary")}>{value}</span>
+              <span className="truncate text-xs text-muted-foreground">{L(plan ? "qadaWidgetPlan" : "qadaWidgetToday")}</span>
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground">{L("qadaWidgetEmpty")}</span>
+          )}
+        </Link>
+        {data.hasData && !plan?.complete ? (
+          <Link
+            to="/qada/session"
+            data-selector-name="home:qada-session"
+            className="m-3 hidden items-center self-center rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground @[260px]:flex"
+          >
+            {L("qadaSessionStart")}
+          </Link>
+        ) : null}
+      </div>
+    </WidgetFrame>
+  );
+}
+
 // ---------- Qibla ----------
 
 export function QiblaWidget(_: WidgetProps) {
@@ -557,6 +600,7 @@ export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   hijriDate: HijriDateWidget,
   fasting: FastingWidget,
   tasbihCounter: TasbihCounterWidget,
+  qada: QadaWidget,
   qibla: QiblaWidget,
   calendarMonth: CalendarMonthWidget,
   moonPhase: MoonPhaseWidget,

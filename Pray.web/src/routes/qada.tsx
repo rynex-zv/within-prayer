@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, History, Pencil, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Card, CardTitle } from "@/components/Card";
@@ -13,17 +13,24 @@ import { useAppStore } from "@/state/appStore";
 import { cn } from "@/lib/utils";
 import {
   useQada,
+  type QadaBackupSummary,
   type QadaCounts,
   type QadaHistoryRow,
   type QadaLastAction,
   type QadaOverlap,
+  type QadaPlan,
+  type QadaPlanMode,
   type QadaPrayer,
   type QadaPrayerId,
+  type QadaReminderAnchor,
+  type QadaReminderItem,
   type QadaPreview,
   type QadaSegment,
   type QadaSegmentInput,
   type QadaSnapshot,
 } from "@/domains/qada/qadaClient";
+import { Num, fill } from "@/domains/qada/qadaText";
+import { nativeBackendReady } from "@/client/applicationClient";
 
 export const Route = createFileRoute("/qada")({
   head: () => ({ meta: [] }),
@@ -43,21 +50,6 @@ const FREQUENCIES = [
 ] as const;
 const UNDO_MS = 6000;
 
-/** Numbers, dates and counts are LTR data: isolate them inside RTL text. */
-function Num({ value, className }: { value: ReactNode; className?: string }) {
-  return <bdi dir="ltr" className={cn("tabular-nums", className)}>{value}</bdi>;
-}
-
-/** Fills "{n}"-style placeholders with isolated values. */
-function fill(template: string, values: Record<string, ReactNode>): ReactNode {
-  const parts = template.split(/(\{\w+\})/g);
-  return parts.map((part, index) => {
-    const match = /^\{(\w+)\}$/.exec(part);
-    return match && match[1] in values
-      ? <Num key={index} value={values[match[1]]} />
-      : <Fragment key={index}>{part}</Fragment>;
-  });
-}
 
 /**
  * One-shot actions (add, save, remove, revert) run once at a time: clicks while one is saving are ignored, so a
@@ -166,6 +158,7 @@ function QadaPage() {
               <SummaryCard t={t} data={data} />
               <TodayCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
               <BucketsCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
+              <ActivityCard t={t} data={data} />
             </>
           ) : (
             <EmptyCard t={t} onPick={(mode) => openAdd(mode)} />
@@ -184,7 +177,10 @@ function QadaPage() {
             />
           </div>
           {data.segments.length ? <PeriodsCard t={t} data={data} qada={qada} onEdit={(segment) => openAdd(segment.method === "full" ? "period" : "estimate", segment)} /> : null}
+          {data.hasData && data.plan ? <PlanCard t={t} data={data} qada={qada} /> : null}
+          {data.hasData ? <RemindersCard t={t} data={data} qada={qada} /> : null}
           <PreferencesCard t={t} data={data} qada={qada} />
+          <BackupCard t={t} data={data} qada={qada} />
           {data.hasData ? <HistoryCard t={t} data={data} qada={qada} onUndoable={offerUndo} /> : null}
         </div>
       </div>
@@ -244,13 +240,89 @@ function EmptyCard({ t, onPick }: { t: T; onPick: (mode: AddMode) => void }) {
   );
 }
 
+/** "At your recent pace, you could finish around March – May 2027." Month and year only: it is an estimate. */
+function ForecastLine({ t, forecast }: { t: T; forecast: NonNullable<QadaSnapshot["forecast"]> }) {
+  const language = useAppStore((state) => state.language);
+  const month = (day: string) => new Intl.DateTimeFormat(`${language}-u-nu-latn`, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+  const from = month(forecast.from);
+  const to = month(forecast.to);
+  // Month names follow the page language, so the range keeps its own direction (not the LTR number isolate).
+  const [before, after = ""] = t("qadaForecast").split("{range}");
+  return (
+    <div className="text-sm text-muted-foreground" data-selector-name="qada:forecast">
+      {before}<bdi className="font-medium text-foreground">{from === to ? from : `${from} – ${to}`}</bdi>{after}
+    </div>
+  );
+}
+
+/**
+ * Six months of made-up prayers, one cell per day (weeks as columns, Monday on top). A single soft hue that
+ * deepens with the count; empty days stay neutral, never red.
+ */
+function ActivityCard({ t, data }: { t: T; data: QadaSnapshot }) {
+  const language = useAppStore((state) => state.language);
+  const activity = data.activity;
+  if (!activity) return null;
+  const start = new Date(`${activity.from}T00:00:00Z`);
+  // Pad to Monday so each column is one week.
+  const lead = (start.getUTCDay() + 6) % 7;
+  const cells: ({ day: string; count: number } | null)[] = [
+    ...Array.from({ length: lead }, () => null),
+    ...activity.counts.map((count, index) => {
+      const date = new Date(start);
+      date.setUTCDate(start.getUTCDate() + index);
+      return { day: date.toISOString().slice(0, 10), count };
+    }),
+  ];
+  const weeks = Math.ceil(cells.length / 7);
+  const max = Math.max(...activity.counts, 0);
+  const level = (count: number) => (count <= 0 || max <= 0 ? 0 : Math.min(4, Math.ceil((count / max) * 4)));
+  const shade = ["bg-muted", "bg-primary/25", "bg-primary/45", "bg-primary/70", "bg-primary"];
+  const format = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const label = (cell: { day: string; count: number }) => t("qadaActivityDay")
+    .replace("{date}", format.format(new Date(`${cell.day}T00:00:00Z`))).replace("{n}", String(cell.count));
+  const total = activity.counts.reduce((sum, count) => sum + count, 0);
+  const days = activity.counts.filter((count) => count > 0).length;
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="qada:activity">
+      <CardTitle>{t("qadaActivity")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("qadaActivityNote")}</p>
+      <div
+        className="grid grid-flow-col gap-[2px]"
+        style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)" }}
+        role="img"
+        aria-label={t("qadaActivitySummary").replace("{n}", String(total)).replace("{days}", String(days))}
+        data-selector-name="qada:activity-grid"
+      >
+        {cells.map((cell, index) => (
+          <div
+            key={cell?.day ?? `pad-${index}`}
+            title={cell ? label(cell) : undefined}
+            className={cn("aspect-square rounded-[2px]", cell ? shade[level(cell.count)] : "bg-transparent")}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{fill(t("qadaActivitySummary"), { n: total, days })}</span>
+        <span className="flex items-center gap-1">
+          {t("qadaActivityLess")}
+          {shade.map((tone) => <span key={tone} className={cn("inline-block h-2.5 w-2.5 rounded-[2px]", tone)} />)}
+          {t("qadaActivityMore")}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
 function SummaryCard({ t, data }: { t: T; data: QadaSnapshot }) {
   const { totals, preferences } = data;
   const quiet = preferences.quietMode;
   const finished = !quiet && (totals.owed ?? 0) > 0 && totals.remaining === 0;
+  // Nothing owed (e.g. every estimate was removed or undone): "0 days left" would be misleading, so show what was done.
+  const nothingOwed = !quiet && (totals.owed ?? 0) === 0;
   return (
     <Card className="flex flex-col gap-2" data-selector-name="qada:summary">
-      {quiet ? (
+      {quiet || nothingOwed ? (
         <>
           <div className="text-3xl font-bold">{fill(t("qadaPrayedTotal"), { n: totals.prayed })}</div>
           <div className="text-sm text-muted-foreground">{fill(t("qadaPrayedThisWeek"), { n: totals.prayedThisWeek })}</div>
@@ -270,7 +342,8 @@ function SummaryCard({ t, data }: { t: T; data: QadaSnapshot }) {
           </div>
         </>
       )}
-      {!quiet && (totals.extra ?? 0) > 0 ? (
+      {!quiet && !finished && data.forecast ? <ForecastLine t={t} forecast={data.forecast} /> : null}
+      {!quiet && !nothingOwed && (totals.extra ?? 0) > 0 ? (
         <div className="text-sm text-muted-foreground" data-selector-name="qada:extra">{fill(t("qadaExtra"), { n: totals.extra })}</div>
       ) : null}
     </Card>
@@ -349,6 +422,14 @@ function TodayCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; qa
         <CardTitle>{t("qadaToday")}</CardTitle>
         <span className="text-sm text-muted-foreground">{fill(t("qadaPrayedTodayCount"), { n: data.totals.prayedToday })}</span>
       </div>
+      <TodayPlanLine t={t} plan={data.todayPlan ?? null} />
+      <Link
+        to="/qada/session"
+        data-selector-name="qada:session"
+        className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
+      >
+        {t("qadaSessionStart")}
+      </Link>
       <button
         type="button"
         data-selector-name="qada:full-day"
@@ -371,7 +452,7 @@ function TodayCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; qa
             className={`${tapSpan(index, all.length)} flex min-w-0 flex-col items-center gap-0.5 rounded-xl border border-border bg-card px-2 py-2.5 hover:bg-muted/60 active:scale-95 @[34rem]:col-span-1`}
           >
             <span className="flex items-center gap-1 text-sm font-semibold"><Plus className="h-3.5 w-3.5" />{prayerLabel(t, prayer.id)}</span>
-            <Num value={prayer.prayedToday} className="text-xs text-muted-foreground" />
+            <Num value={planMark(prayer.prayedToday, data.todayPlan?.counts[prayer.id])} className="text-xs text-muted-foreground" />
           </button>
         ))}
       </div>
@@ -520,11 +601,12 @@ function NumberInput({ value, onChange, min, max, selectorName, step }: { value:
   );
 }
 
-function TextInput({ value, onChange, selectorName, type = "text", max }: { value: string; onChange: (v: string) => void; selectorName?: string; type?: string; max?: string }) {
+function TextInput({ value, onChange, selectorName, type = "text", max, min }: { value: string; onChange: (v: string) => void; selectorName?: string; type?: string; max?: string; min?: string }) {
   return (
     <input
       type={type}
       max={max}
+      min={min}
       dir={type === "date" ? "ltr" : "auto"}
       value={value}
       onChange={(event) => onChange(event.currentTarget.value)}
@@ -884,7 +966,7 @@ function PeriodsCard({ t, data, qada, onEdit }: { t: T; data: QadaSnapshot; qada
                 )}
               </span>
             </div>
-            <span className="text-xs text-muted-foreground">{fill(t("qadaDaysCounted"), { n: segment.effectiveDays })}{segment.note ? <> · <bdi>{segment.note}</bdi></> : null}</span>
+            <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{fill(t("qadaDaysCounted"), { n: segment.effectiveDays })}{segment.note ? <> · <bdi>{segment.note}</bdi></> : null}</span>
             {segment.counts ? <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{countsLine(t, segment.counts)}</span> : null}
           </li>
         ))}
@@ -902,6 +984,423 @@ function durationText(t: T, segment: QadaSegment): ReactNode {
   return parts.filter(([value]) => value > 0).map(([value, key], index) => (
     <Fragment key={key}>{index > 0 ? " · " : ""}{fill(t(key), { n: value })}</Fragment>
   ));
+}
+
+/** Today's plan, said gently: never a "behind" figure, and nothing carried over from earlier days. */
+/** "2 / 3" while today's suggestion for this prayer is open, "4 ✓" once it is reached. */
+function planMark(prayed: number, planned: number | undefined) {
+  if (!planned) return prayed;
+  return prayed >= planned ? `${prayed} ✓` : `${prayed} / ${planned}`;
+}
+
+function TodayPlanLine({ t, plan }: { t: T; plan: QadaSnapshot["todayPlan"] }) {
+  if (!plan || plan.finished) return null;
+  const text = plan.rest ? t("qadaRestDay")
+    : plan.expired ? t("qadaPlanExpired")
+    : plan.complete ? t("qadaTodayPlanDone")
+    : null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted/60 px-3 py-2 text-sm" data-selector-name="qada:today-plan">
+      {text ? <span>{text}</span> : (
+        <>
+          <span>{fill(t("qadaTodayPlan"), { n: plan.total })}</span>
+          <span className="text-muted-foreground">{fill(t("qadaTodayPlanProgress"), { done: plan.done, n: plan.total })}</span>
+        </>
+      )}
+      {plan.daysLeft != null && !plan.rest && !plan.expired ? (
+        <span className="w-full text-xs text-muted-foreground">{fill(t("qadaPlanDaysLeft"), { n: plan.daysLeft })}</span>
+      ) : null}
+    </div>
+  );
+}
+
+const PLAN_MODES: readonly QadaPlanMode[] = ["none", "eachFard", "daily", "finishBy"];
+/** Monday first; values are JavaScript/.NET weekday numbers (0 = Sunday). */
+const WEEK: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
+
+function addDays(day: string, days: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function PlanCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
+  const language = useAppStore((state) => state.language);
+  const saved = data.plan;
+  const [mode, setMode] = useState<QadaPlanMode>(saved.mode);
+  const [daily, setDaily] = useState(String(saved.dailyCount));
+  const tomorrow = addDays(data.today, 1);
+  const [finishBy, setFinishBy] = useState(saved.finishBy && saved.finishBy >= tomorrow ? saved.finishBy : "");
+  const [distribution, setDistribution] = useState(saved.distribution);
+  const [rest, setRest] = useState<number[]>(saved.restDays);
+  const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const once = useSingleFlight();
+  const weekday = (day: number) => new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1 + day)));
+  const hijri = (() => {
+    if (!finishBy) return null;
+    try {
+      return new Intl.DateTimeFormat(`${language}-u-ca-islamic-umalqura-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${finishBy}T00:00:00Z`));
+    } catch { return null; }
+  })();
+  const changed = mode !== saved.mode || (mode === "daily" && Number(daily) !== saved.dailyCount)
+    || (mode === "finishBy" && finishBy !== saved.finishBy) || distribution !== saved.distribution
+    || rest.join(",") !== saved.restDays.join(",");
+  const save = () => once.run(async () => {
+    setDone(false);
+    const patch: Partial<QadaPlan> = { mode, distribution, restDays: rest };
+    if (mode === "daily") patch.dailyCount = daily.trim() === "" ? 0 : Number(daily);
+    if (mode === "finishBy") patch.finishBy = finishBy;
+    const result = await qada.setPlan(patch);
+    setDone(!!result);
+    setFailed(!result);
+  });
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="qada:plan">
+      <CardTitle>{t("qadaPlanTitle")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("qadaPlanNote")}</p>
+      <div className="flex flex-wrap gap-2" role="radiogroup">
+        {PLAN_MODES.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={mode === id}
+            data-selector-name={`qada:plan-mode:${id}`}
+            onClick={() => { setMode(id); setDone(false); }}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+              mode === id ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t(`qadaPlanMode_${id}`)}
+          </button>
+        ))}
+      </div>
+      {mode === "daily" ? (
+        <Field label={t("qadaPlanDailyCount")}>
+          <NumberInput value={daily} onChange={(value) => { setDaily(value); setDone(false); }} min={1} max={1000} selectorName="qada:plan-daily" />
+        </Field>
+      ) : null}
+      {mode === "finishBy" ? (
+        <Field label={t("qadaPlanFinishBy")}>
+          <div className="flex flex-col gap-1">
+            <TextInput type="date" value={finishBy} onChange={(value) => { setFinishBy(value); setDone(false); }} min={tomorrow} selectorName="qada:plan-finish" />
+            {hijri ? <span className="text-xs text-muted-foreground"><bdi>{hijri}</bdi></span> : null}
+          </div>
+        </Field>
+      ) : null}
+      {mode === "daily" || mode === "finishBy" ? (
+        <Field label={t("qadaPlanDistribution")}>
+          <SegmentedControl
+            value={distribution}
+            onChange={(id) => { setDistribution(id as QadaPlan["distribution"]); setDone(false); }}
+            options={[{ id: "balanced", label: t("qadaDist_balanced") }, { id: "largest", label: t("qadaDist_largest") }]}
+            selectorPrefix="qada:plan-dist"
+            className="self-start"
+          />
+        </Field>
+      ) : null}
+      {mode !== "none" ? (
+        <Field label={t("qadaPlanRestDays")}>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEK.map((day) => {
+              const on = rest.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={on}
+                  data-selector-name={`qada:plan-rest:${day}`}
+                  onClick={() => { setRest((value) => (on ? value.filter((item) => item !== day) : [...value, day]).sort((a, b) => a - b)); setDone(false); }}
+                  className={cn(
+                    "min-w-11 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {weekday(day)}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          data-selector-name="qada:plan-save"
+          disabled={once.pending || !changed}
+          onClick={save}
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {t("qadaPlanSave")}
+        </button>
+        {done && !changed ? <span className="text-sm text-muted-foreground" role="status">{t("qadaPlanSaved")}</span> : null}
+      </div>
+      <CardError message={failed ? qada.error : null} />
+    </Card>
+  );
+}
+
+/** A save error shown next to the button that caused it (the page-level message can be far above on a phone). */
+function CardError({ message }: { message: string | null | undefined }) {
+  return message ? <p className="text-sm text-destructive [overflow-wrap:anywhere]" role="alert">{message}</p> : null;
+}
+
+const REMINDER_ANCHORS: QadaReminderAnchor[] = ["time", "fajr", "dhuhr", "asr", "maghrib", "isha"];
+const MAX_REMINDERS = 3;
+type ReminderDraft = { anchor: QadaReminderAnchor; time: string; minutes: string };
+const toDraft = (item: QadaReminderItem): ReminderDraft => ({ anchor: item.anchor, time: item.time, minutes: String(item.minutes) });
+const fromDraft = (item: ReminderDraft): QadaReminderItem => ({ anchor: item.anchor, time: item.time, minutes: item.minutes.trim() === "" ? -1 : Number(item.minutes) });
+const sameReminders = (a: QadaReminderItem[], b: QadaReminderItem[]) =>
+  a.length === b.length && a.every((item, index) => item.anchor === b[index].anchor && (item.anchor === "time" ? item.time === b[index].time : item.minutes === b[index].minutes));
+
+/**
+ * Gentle reminders: a quiet notification at a fixed time or some minutes after a prayer. Core decides the days
+ * (none on rest days, none once today's plan is done) and the text, which never mentions how many are owed.
+ */
+function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
+  const saved = data.reminders ?? { enabled: false, items: [] };
+  const [items, setItems] = useState<ReminderDraft[]>(() => saved.items.map(toDraft));
+  const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const once = useSingleFlight();
+  const browser = !nativeBackendReady();
+  const changed = !sameReminders(items.map(fromDraft), saved.items);
+  const askPermission = () => {
+    // Asked from the tap itself: browsers only show the prompt for a user gesture.
+    if (browser && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission().catch(() => undefined);
+  };
+  const toggle = (enabled: boolean) => once.run(async () => {
+    setDone(false);
+    if (enabled) askPermission();
+    const first = items.length ? undefined : [{ anchor: "time" as const, time: "20:00", minutes: 15 }];
+    const result = await qada.setReminders(first ? { enabled, items: first } : { enabled });
+    setFailed(!result);
+    if (result && first) setItems(first.map(toDraft));
+  });
+  const update = (index: number, patch: Partial<ReminderDraft>) => {
+    setDone(false);
+    setItems((value) => value.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  };
+  const save = () => once.run(async () => {
+    setDone(false);
+    const result = await qada.setReminders({ items: items.map(fromDraft) });
+    setDone(!!result);
+    setFailed(!result);
+  });
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="qada:reminders">
+      <CardTitle>{t("qadaRemindersTitle")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("qadaRemindersHint")}</p>
+      <Toggle checked={saved.enabled} onChange={(value) => void toggle(value)} label={t("qadaRemindersEnable")} selectorName="qada:reminders-enable" />
+      {saved.enabled ? (
+        <>
+          {items.map((item, index) => (
+            <div key={index} className="flex flex-wrap items-end gap-2" data-selector-name={`qada:reminder:${index}`}>
+              <Picker
+                value={item.anchor}
+                onChange={(anchor) => update(index, { anchor: anchor as QadaReminderAnchor })}
+                selectorName={`qada:reminder-anchor:${index}`}
+                ariaLabel={t("qadaRemindersTitle")}
+                className="min-w-0 flex-[1_1_10rem]"
+              >
+                {REMINDER_ANCHORS.map((anchor) => (
+                  <option key={anchor} value={anchor}>{anchor === "time" ? t("qadaReminderAtTime") : t("qadaReminderAfterPrayer").replace("{0}", prayerLabel(t, anchor))}</option>
+                ))}
+              </Picker>
+              <div className="min-w-0 flex-[1_1_7rem]">
+                {item.anchor === "time" ? (
+                  <TextInput type="time" value={item.time} onChange={(time) => update(index, { time })} selectorName={`qada:reminder-time:${index}`} />
+                ) : (
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    {t("qadaReminderMinutesAfter")}
+                    <NumberInput value={item.minutes} onChange={(minutes) => update(index, { minutes })} min={0} max={240} selectorName={`qada:reminder-minutes:${index}`} />
+                  </label>
+                )}
+              </div>
+              <button
+                type="button"
+                data-selector-name={`qada:reminder-remove:${index}`}
+                onClick={() => { setDone(false); setItems((value) => value.filter((_, i) => i !== index)); }}
+                className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-2 text-sm text-muted-foreground hover:text-foreground"
+                aria-label={t("qadaReminderRemove")}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-3">
+            {items.length < MAX_REMINDERS ? (
+              <button
+                type="button"
+                data-selector-name="qada:reminder-add"
+                onClick={() => { setDone(false); setItems((value) => [...value, { anchor: "isha", time: "20:00", minutes: "15" }]); }}
+                className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-medium"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                {t("qadaReminderAdd")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-selector-name="qada:reminders-save"
+              disabled={once.pending || !changed}
+              onClick={save}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {t("save")}
+            </button>
+            {done && !changed ? <span className="text-sm text-muted-foreground" role="status">{t("qadaRemindersSaved")}</span> : null}
+          </div>
+          {browser ? <p className="text-xs text-muted-foreground">{t("qadaRemindersBrowserNote")}</p> : null}
+        </>
+      ) : null}
+      <CardError message={failed ? qada.error : null} />
+    </Card>
+  );
+}
+
+/**
+ * Backup and restore. Saving a file works in browsers and on Windows; copying the text works everywhere
+ * (Android's WebView ignores file downloads). Restore always shows a preview first, and can be undone right after.
+ */
+function BackupCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
+  const language = useAppStore((state) => state.language);
+  const quiet = data.preferences.quietMode;
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [copyText, setCopyText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [candidate, setCandidate] = useState<{ json: string; preview: { backup: QadaBackupSummary; current: QadaBackupSummary } } | null>(null);
+  const [previous, setPrevious] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const once = useSingleFlight();
+
+  const saveFile = () => once.run(async () => {
+    const result = await qada.exportBackup();
+    if (!result) return;
+    const url = URL.createObjectURL(new Blob([result.json], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = result.fileName;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  const copy = () => once.run(async () => {
+    setCopied(false);
+    const result = await qada.exportBackup();
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.json);
+      setCopyText(null);
+      setCopied(true);
+    } catch {
+      // No clipboard access (e.g. file:// pages): show the text to copy by hand.
+      setCopyText(result.json);
+    }
+  });
+  const check = (json: string) => once.run(async () => {
+    setStatus(null);
+    const preview = await qada.previewBackup(json);
+    setCandidate(preview ? { json, preview } : null);
+  });
+  const restore = () => once.run(async () => {
+    if (!candidate) return;
+    const before = await qada.exportBackup();
+    if (!before) return;
+    if (await qada.importBackup(candidate.json)) {
+      setPrevious(before.json);
+      setCandidate(null);
+      setPasted("");
+      setPasting(false);
+      setStatus(t("qadaBackupRestored"));
+    }
+  });
+  const undoRestore = () => once.run(async () => {
+    if (!previous) return;
+    if (await qada.importBackup(previous)) {
+      setPrevious(null);
+      setStatus(t("qadaBackupUndone"));
+    }
+  });
+  const stats = (summary: QadaBackupSummary) => fill(t(quiet ? "qadaBackupStatsQuiet" : "qadaBackupStats"), {
+    entries: summary.entries, periods: summary.segments, prayed: summary.prayed, left: summary.remaining,
+  });
+  const when = (at: string | null) => {
+    if (!at) return "";
+    const date = new Date(at);
+    return Number.isNaN(date.getTime()) ? at : new Intl.DateTimeFormat(`${language}-u-nu-latn`, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  };
+  const button = "flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm hover:border-primary disabled:opacity-50";
+
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="qada:backup">
+      <CardTitle>{t("qadaBackup")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("qadaBackupNote")}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" disabled={once.pending} onClick={saveFile} className={button} data-selector-name="qada:backup-save">{t("qadaBackupSave")}</button>
+        <button type="button" disabled={once.pending} onClick={copy} className={button} data-selector-name="qada:backup-copy">{t("qadaBackupCopy")}</button>
+      </div>
+      {copied ? <p className="text-xs text-muted-foreground" role="status">{t("qadaBackupCopied")}</p> : null}
+      {copyText ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">{t("qadaBackupCopyFallback")}</span>
+          <textarea readOnly dir="ltr" value={copyText} onFocus={(event) => event.currentTarget.select()} rows={4}
+            className="w-full rounded-md border border-input bg-card p-2 font-mono text-xs" data-selector-name="qada:backup-text" />
+        </div>
+      ) : null}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" disabled={once.pending} onClick={() => fileInput.current?.click()} className={button} data-selector-name="qada:backup-choose">{t("qadaBackupChoose")}</button>
+        <button type="button" disabled={once.pending} onClick={() => setPasting((value) => !value)} className={button} data-selector-name="qada:backup-paste">{t("qadaBackupPaste")}</button>
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        data-selector-name="qada:backup-file"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void file.text().then(check);
+        }}
+      />
+      {pasting ? (
+        <div className="flex flex-col gap-2">
+          <textarea dir="ltr" value={pasted} onChange={(event) => setPasted(event.currentTarget.value)} rows={4}
+            className="w-full rounded-md border border-input bg-card p-2 font-mono text-xs" data-selector-name="qada:backup-input" />
+          <button type="button" disabled={once.pending || !pasted.trim()} onClick={() => check(pasted)} className={cn(button, "self-start")} data-selector-name="qada:backup-check">{t("qadaBackupCheck")}</button>
+        </div>
+      ) : null}
+      {candidate ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-muted/60 p-3 text-sm" data-selector-name="qada:backup-preview">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-semibold">{fill(t("qadaBackupFrom"), { date: when(candidate.preview.backup.exportedAt) })}</span>
+            <span className="text-muted-foreground">{stats(candidate.preview.backup)}</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-semibold">{t("qadaBackupHere")}</span>
+            <span className="text-muted-foreground">{stats(candidate.preview.current)}</span>
+          </div>
+          <button type="button" disabled={once.pending} onClick={restore} className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60" data-selector-name="qada:backup-replace">
+            {t("qadaBackupReplace")}
+          </button>
+        </div>
+      ) : null}
+      {status ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm" role="status" data-selector-name="qada:backup-status">
+          <span>{status}</span>
+          {previous ? (
+            <button type="button" disabled={once.pending} onClick={undoRestore} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-primary hover:bg-primary/10" data-selector-name="qada:backup-undo">
+              <Undo2 className="h-4 w-4" />{t("qadaUndo")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
 }
 
 function PreferencesCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
@@ -945,7 +1444,7 @@ function HistoryCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; 
                 {row.reverted ? <span className="text-xs text-muted-foreground">· {t("qadaReverted")}</span> : null}
               </span>
               <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs">{countsLine(t, row.counts, row.kind === "owed")}</span>
-              {row.note ? <bdi className="text-xs text-muted-foreground">{row.note}</bdi> : null}
+              {row.note ? <bdi className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.note}</bdi> : null}
             </div>
             {row.revertible ? (
               <button

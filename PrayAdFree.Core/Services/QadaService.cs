@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PrayAdFree.Core.Models;
 
 namespace PrayAdFree.Core.Services;
@@ -14,6 +15,9 @@ public sealed class QadaService {
     public static readonly string[] Prayers = ["fajr", "dhuhr", "asr", "maghrib", "isha", "witr"];
     public static readonly string[] Presets = ["none", "hanafi", "shafii", "maliki", "hanbali", "custom"];
     public static readonly string[] OverlapChoices = ["keep", "replace", "trim"];
+    public static readonly string[] PlanModes = ["none", "eachFard", "daily", "finishBy"];
+    public static readonly string[] Distributions = ["balanced", "largest"];
+    public const int MaxDailyPlan = 1000;
     public const int MaxCount = 1_000_000;
     public const int MaxYears = 120;
     public const int RecentHistory = 30;
@@ -23,7 +27,7 @@ public sealed class QadaService {
         "qada.getSnapshot", "qada.getHistory", "qada.preview",
         "qada.addSegment", "qada.updateSegment", "qada.removeSegment",
         "qada.addManual", "qada.importBalance", "qada.setMargin", "qada.setOwed",
-        "qada.pray", "qada.prayFullDay", "qada.undo", "qada.revert", "qada.setPreferences"
+        "qada.pray", "qada.prayFullDay", "qada.undo", "qada.revert", "qada.setPreferences", "qada.setPlan", "qada.export", "qada.previewBackup", "qada.importBackup", "qada.setReminders"
     ];
 
     private readonly ISettingsRepository _settings;
@@ -57,10 +61,16 @@ public sealed class QadaService {
 
     private object ExecuteCore(string method, JsonElement payload, string language) {
         var settings = _settings.Load();
-        var qada = settings.Qada ?? new QadaSettings();
+        var qada = Normalize(settings.Qada);
         var now = DateTime.SpecifyKind(_utcNow(), DateTimeKind.Utc);
         var today = LocationClock.Now(settings, now).Date;
         if (method == "qada.preview") return Preview(qada, payload, today);
+        if (method == "qada.export") return new { json = Export(qada, now), fileName = $"pray-ad-free-qada-{today:yyyy-MM-dd}.json" };
+        if (method == "qada.previewBackup") {
+            var json = CorePayload.String(payload, "json");
+            var current = BackupSummary(qada, null);
+            return new { backup = BackupSummary(ReadBackup(json), ExportedAt(json)), current };
+        }
         if (method == "qada.getHistory") return History(qada, CorePayload.Int(payload, "offset") ?? 0, CorePayload.Int(payload, "limit") ?? 50);
 
         var ctx = new Ctx(now, today);
@@ -79,6 +89,9 @@ public sealed class QadaService {
             "qada.undo" => Undo(qada, payload),
             "qada.revert" => Revert(qada, RequiredString(payload, "id"), ctx),
             "qada.setPreferences" => SetPreferences(qada, payload),
+            "qada.setPlan" => SetPlan(qada, payload, ctx),
+            "qada.setReminders" => SetReminders(qada, payload),
+            "qada.importBackup" => ReadBackup(CorePayload.String(payload, "json")),
             _ => throw new ArgumentException($"Unknown Qada method '{method}'.", nameof(method))
         };
         if (!ReferenceEquals(next, settings.Qada)) _settings.Save(settings with { Qada = next });
@@ -93,7 +106,31 @@ public sealed class QadaService {
 
     public object Snapshot(string language) {
         var settings = _settings.Load();
-        return Snapshot(settings.Qada ?? new QadaSettings(), LocationClock.Now(settings, _utcNow()).Date, null);
+        return Snapshot(Normalize(settings.Qada), LocationClock.Now(settings, _utcNow()).Date, null);
+    }
+
+    /// <summary>
+    /// State saved by an older version has no value for parts added later, and the JSON reader leaves those null
+    /// (it does not keep the property defaults). Fill them in so old data always loads.
+    /// </summary>
+    public static QadaSettings Normalize(QadaSettings? qada) {
+        if (qada is null) return new QadaSettings();
+        var plan = qada.Plan ?? new QadaPlan();
+        var reminders = qada.Reminders ?? new QadaReminders();
+        if (reminders.Items is null) reminders = reminders with { Items = new() };
+        if (plan.RestDays is null || plan.Mode is null || plan.FinishBy is null || plan.Distribution is null) {
+            plan = plan with {
+                RestDays = plan.RestDays ?? new(), Mode = plan.Mode ?? "none", FinishBy = plan.FinishBy ?? "", Distribution = plan.Distribution ?? "balanced"
+            };
+        }
+        if (qada.Plan == plan && qada.Reminders == reminders && qada.Entries is not null && qada.Segments is not null && qada.Preferences is not null) return qada;
+        return qada with {
+            Entries = qada.Entries ?? new(),
+            Segments = qada.Segments ?? new(),
+            Preferences = qada.Preferences ?? new(),
+            Plan = plan,
+            Reminders = reminders
+        };
     }
 
     private sealed record Ctx(DateTime Now, DateTime Today) {
@@ -161,14 +198,514 @@ public sealed class QadaService {
                 // Days of prayer left: the largest bucket decides how many full days remain.
                 remainingDays = quiet ? (int?)null : shown.Select(bucket => bucket.Remaining).DefaultIfEmpty(0).Max(),
                 prayedToday = prayedToday.Values.Sum(),
-                prayedThisWeek = qada.Entries.Where(entry => entry.Kind == "prayed" && InLastDays(entry.Day, today, 7))
-                    .Sum(entry => entry.Counts.Values.Where(count => count > 0).Sum())
+                // Net of undo/revert entries (they are "prayed" entries with negative counts), never below zero.
+                prayedThisWeek = Math.Max(0, qada.Entries.Where(entry => entry.Kind == "prayed" && InLastDays(entry.Day, today, 7))
+                    .Sum(entry => entry.Counts.Values.Sum()))
             },
             segments = qada.Segments.Select(segment => SegmentView(segment, qada, quiet)).ToArray(),
             recent = HistoryRows(qada).Take(RecentHistory).ToArray(),
             historyCount = qada.Entries.Count,
+            plan = new {
+                mode = qada.Plan.Mode,
+                dailyCount = qada.Plan.DailyCount,
+                finishBy = qada.Plan.FinishBy,
+                distribution = qada.Plan.Distribution,
+                restDays = qada.Plan.RestDays
+            },
+            todayPlan = TodayPlanView(TodayPlan(qada, today, shown, prayedToday)),
+            reminders = new {
+                enabled = qada.Reminders.Enabled,
+                items = qada.Reminders.Items.Select(item => new { anchor = item.Anchor, time = item.Time, minutes = item.Minutes }).ToArray()
+            },
+            forecast = Forecast(qada, today, shown.Sum(bucket => (long)bucket.Remaining), quiet),
+            activity = Activity(qada, today),
             lastAction
         };
+    }
+
+    // ---------- Backup ----------
+
+    public const string BackupFormat = "prayadfree.qada";
+    public const int BackupVersion = 1;
+    private const int MaxBackupLength = 50_000_000;
+    private const int MaxBackupEntries = 1_000_000;
+    private static readonly string[] Sources = ["period", "estimate", "segmentEdit", "segmentRemove", "manual", "import", "margin", "edit", "tap", "revert"];
+
+    /// <summary>The whole Qada state as a readable, versioned JSON document (independent of how the app stores it).</summary>
+    public static string Export(QadaSettings qada, DateTime now) {
+        static JsonObject Counts(Dictionary<string, int> counts) {
+            var node = new JsonObject();
+            foreach (var (id, value) in counts.Where(pair => pair.Value != 0)) node[id] = value;
+            return node;
+        }
+        var segments = new JsonArray();
+        foreach (var segment in qada.Segments) {
+            segments.Add(new JsonObject {
+                ["id"] = segment.Id, ["method"] = segment.Method, ["from"] = segment.From, ["to"] = segment.To,
+                ["years"] = segment.Years, ["months"] = segment.Months, ["durationDays"] = segment.DurationDays, ["totalDays"] = segment.TotalDays,
+                ["calendar"] = segment.Calendar, ["missedPercent"] = Counts(segment.MissedPercent),
+                ["excusedDaysPerMonth"] = segment.ExcusedDaysPerMonth, ["otherExcusedDays"] = segment.OtherExcusedDays,
+                ["overlapDaysExcluded"] = segment.OverlapDaysExcluded, ["note"] = segment.Note
+            });
+        }
+        var entries = new JsonArray();
+        foreach (var entry in qada.Entries) {
+            entries.Add(new JsonObject {
+                ["id"] = entry.Id, ["kind"] = entry.Kind, ["source"] = entry.Source, ["counts"] = Counts(entry.Counts),
+                ["segmentId"] = entry.SegmentId, ["revertsId"] = entry.RevertsId, ["note"] = entry.Note,
+                ["at"] = entry.At.ToString("o", CultureInfo.InvariantCulture), ["day"] = entry.Day
+            });
+        }
+        var document = new JsonObject {
+            ["format"] = BackupFormat,
+            ["version"] = BackupVersion,
+            ["exportedAt"] = now.ToString("o", CultureInfo.InvariantCulture),
+            ["preferences"] = new JsonObject {
+                ["preset"] = qada.Preferences.Preset, ["includeWitr"] = qada.Preferences.IncludeWitr,
+                ["quietMode"] = qada.Preferences.QuietMode, ["showAsDays"] = qada.Preferences.ShowAsDays
+            },
+            ["plan"] = new JsonObject {
+                ["mode"] = qada.Plan.Mode, ["dailyCount"] = qada.Plan.DailyCount, ["finishBy"] = qada.Plan.FinishBy,
+                ["distribution"] = qada.Plan.Distribution, ["restDays"] = new JsonArray(qada.Plan.RestDays.Select(day => (JsonNode)day).ToArray())
+            },
+            ["reminders"] = new JsonObject {
+                ["enabled"] = qada.Reminders.Enabled,
+                ["items"] = new JsonArray(qada.Reminders.Items.Select(item => (JsonNode)new JsonObject {
+                    ["anchor"] = item.Anchor, ["time"] = item.Time, ["minutes"] = item.Minutes
+                }).ToArray())
+            },
+            ["segments"] = segments,
+            ["entries"] = entries,
+            ["nextId"] = qada.NextId
+        };
+        return document.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>
+    /// Strict restore: the whole document is checked before anything changes, and any problem rejects it with one
+    /// message in the person's language. Nothing is merged: a valid backup replaces the Qada data as a whole.
+    /// </summary>
+    public static QadaSettings ReadBackup(string? json) {
+        if (string.IsNullOrWhiteSpace(json) || json.Length > MaxBackupLength) throw Invalid("qadaErrorBackup");
+        try {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            return ParseBackup(document.RootElement);
+        } catch (Exception error) when (error is JsonException or FormatException or InvalidOperationException or OverflowException or KeyNotFoundException) {
+            if (error is QadaInputException { Key: not "qadaErrorBackup" }) throw;
+            throw Invalid("qadaErrorBackup");
+        }
+    }
+
+    private static QadaSettings ParseBackup(JsonElement root) {
+        static QadaInputException Bad() => Invalid("qadaErrorBackup");
+        static JsonElement Get(JsonElement node, string name, JsonValueKind kind) =>
+            node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) && value.ValueKind == kind ? value : throw Bad();
+        static string Text(JsonElement node, string name, int max = 200) {
+            var value = Get(node, name, JsonValueKind.String).GetString()!;
+            return value.Length <= max ? value : throw Bad();
+        }
+        static string? OptionalText(JsonElement node, string name, int max) {
+            if (!node.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null) return null;
+            if (value.ValueKind != JsonValueKind.String) throw Bad();
+            var text = value.GetString()!;
+            return text.Length <= max ? text : throw Bad();
+        }
+        static int Int(JsonElement node, string name, int min, int max) {
+            var value = Get(node, name, JsonValueKind.Number);
+            return value.TryGetInt32(out var number) && number >= min && number <= max ? number : throw Bad();
+        }
+        static bool Flag(JsonElement node, string name) =>
+            node.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : throw Bad();
+        static string Pick(string value, string[] allowed) => Array.IndexOf(allowed, value) >= 0 ? value : throw Bad();
+        static Dictionary<string, int> CountsOf(JsonElement node, int min, int max) {
+            if (node.ValueKind != JsonValueKind.Object) throw Bad();
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var property in node.EnumerateObject()) {
+                if (Array.IndexOf(Prayers, property.Name) < 0 || !property.Value.TryGetInt32(out var value) || value < min || value > max) throw Bad();
+                if (value != 0) counts[property.Name] = value;
+            }
+            return counts;
+        }
+        static string Day(string value, bool allowEmpty) {
+            if (allowEmpty && value.Length == 0) return value;
+            return DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? value : throw Bad();
+        }
+
+        if (Text(root, "format") != BackupFormat || Int(root, "version", 1, BackupVersion) < 1) throw Bad();
+
+        var prefsNode = Get(root, "preferences", JsonValueKind.Object);
+        var preferences = new QadaPreferences {
+            Preset = Pick(Text(prefsNode, "preset"), Presets),
+            IncludeWitr = Flag(prefsNode, "includeWitr"),
+            QuietMode = Flag(prefsNode, "quietMode"),
+            ShowAsDays = Flag(prefsNode, "showAsDays")
+        };
+
+        var planNode = Get(root, "plan", JsonValueKind.Object);
+        var restDays = new SortedSet<int>();
+        foreach (var day in Get(planNode, "restDays", JsonValueKind.Array).EnumerateArray()) {
+            restDays.Add(day.TryGetInt32(out var number) && number is >= 0 and <= 6 ? number : throw Bad());
+        }
+        if (restDays.Count == 7) throw Bad();
+        var plan = new QadaPlan {
+            Mode = Pick(Text(planNode, "mode"), PlanModes),
+            DailyCount = Int(planNode, "dailyCount", 1, MaxDailyPlan),
+            FinishBy = Day(Text(planNode, "finishBy"), allowEmpty: true),
+            Distribution = Pick(Text(planNode, "distribution"), Distributions),
+            RestDays = restDays.ToList()
+        };
+
+        // Reminders were added after the first backups: absent means off.
+        var reminders = new QadaReminders();
+        if (root.TryGetProperty("reminders", out var remindersNode)) {
+            reminders = new QadaReminders {
+                Enabled = Flag(remindersNode, "enabled"),
+                Items = ReadReminderItems(Get(remindersNode, "items", JsonValueKind.Array)) ?? throw Bad()
+            };
+        }
+
+        var segments = new List<QadaSegment>();
+        var segmentIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in Get(root, "segments", JsonValueKind.Array).EnumerateArray()) {
+            var from = Day(Text(node, "from", 10), allowEmpty: true);
+            var to = Day(Text(node, "to", 10), allowEmpty: true);
+            if ((from.Length == 0) != (to.Length == 0) || (from.Length > 0 && string.CompareOrdinal(from, to) > 0)) throw Bad();
+            var excused = Get(node, "excusedDaysPerMonth", JsonValueKind.Number).GetDouble();
+            if (excused is < 0 or > 30 || double.IsNaN(excused)) throw Bad();
+            var segment = new QadaSegment {
+                Id = Text(node, "id", 40),
+                Method = Pick(Text(node, "method"), ["full", "estimate"]),
+                From = from,
+                To = to,
+                Years = Int(node, "years", 0, 120),
+                Months = Int(node, "months", 0, 1440),
+                DurationDays = Int(node, "durationDays", 0, 44000),
+                TotalDays = Int(node, "totalDays", 0, 44000),
+                Calendar = Pick(Text(node, "calendar"), ["gregorian", "hijri"]),
+                MissedPercent = CountsOf(Get(node, "missedPercent", JsonValueKind.Object), 0, 100),
+                ExcusedDaysPerMonth = excused,
+                OtherExcusedDays = Int(node, "otherExcusedDays", 0, 44000),
+                OverlapDaysExcluded = Int(node, "overlapDaysExcluded", 0, 44000),
+                Note = OptionalText(node, "note", 200)
+            };
+            if (segment.Id.Length == 0 || !segmentIds.Add(segment.Id)) throw Bad();
+            segments.Add(segment);
+        }
+
+        var entriesNode = Get(root, "entries", JsonValueKind.Array);
+        if (entriesNode.GetArrayLength() > MaxBackupEntries) throw Bad();
+        var entries = new List<QadaEntry>(entriesNode.GetArrayLength());
+        var entryIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in entriesNode.EnumerateArray()) {
+            var at = DateTime.Parse(Text(node, "at", 40), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+            var entry = new QadaEntry {
+                Id = Text(node, "id", 40),
+                Kind = Pick(Text(node, "kind"), ["owed", "prayed"]),
+                Source = Pick(Text(node, "source"), Sources),
+                Counts = CountsOf(Get(node, "counts", JsonValueKind.Object), -MaxCount, MaxCount),
+                SegmentId = OptionalText(node, "segmentId", 40),
+                RevertsId = OptionalText(node, "revertsId", 40),
+                Note = OptionalText(node, "note", 200),
+                At = DateTime.SpecifyKind(at, DateTimeKind.Utc),
+                Day = Day(Text(node, "day", 10), allowEmpty: false)
+            };
+            if (entry.Id.Length == 0 || !entryIds.Add(entry.Id)) throw Bad();
+            entries.Add(entry);
+        }
+        // A revert must point at an entry in the same backup.
+        if (entries.Any(entry => entry.RevertsId is not null && !entryIds.Contains(entry.RevertsId))) throw Bad();
+
+        var highest = entries.Select(entry => NumericId(entry.Id)).Concat(segments.Select(segment => NumericId(segment.Id))).DefaultIfEmpty(0).Max();
+        var nextId = Int(root, "nextId", 1, int.MaxValue);
+        return new QadaSettings {
+            Entries = entries, Segments = segments, Preferences = preferences, Plan = plan, Reminders = reminders,
+            NextId = (int)Math.Max(nextId, Math.Min(highest + 1, int.MaxValue))
+        };
+    }
+
+    private static object BackupSummary(QadaSettings qada, string? exportedAt) {
+        var buckets = Buckets(qada);
+        return new {
+            exportedAt,
+            entries = qada.Entries.Count,
+            segments = qada.Segments.Count,
+            owed = buckets.Sum(bucket => (long)bucket.Owed),
+            prayed = buckets.Sum(bucket => (long)bucket.Prayed),
+            remaining = buckets.Sum(bucket => (long)bucket.Remaining)
+        };
+    }
+
+    private static string? ExportedAt(string? json) {
+        try {
+            using var document = JsonDocument.Parse(json ?? "", new JsonDocumentOptions { MaxDepth = 16 });
+            return document.RootElement.TryGetProperty("exportedAt", out var at) && at.ValueKind == JsonValueKind.String ? at.GetString() : null;
+        } catch (JsonException) {
+            return null;
+        }
+    }
+
+    // ---------- Activity ----------
+
+    /// <summary>Days shown in the activity heatmap (26 weeks).</summary>
+    public const int ActivityDays = 182;
+
+    /// <summary>Prayers made up per local day for the last <see cref="ActivityDays"/> days, oldest first (never below 0).</summary>
+    private static object Activity(QadaSettings qada, DateTime today) {
+        var from = today.AddDays(1 - ActivityDays);
+        var counts = new long[ActivityDays];
+        foreach (var entry in qada.Entries) {
+            if (entry.Kind != "prayed" || !DateTime.TryParseExact(entry.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
+            var index = (int)(day - from).TotalDays;
+            if (index is >= 0 and < ActivityDays) counts[index] += entry.Counts.Values.Sum(value => (long)value);
+        }
+        return new { from = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), counts = counts.Select(count => (int)Math.Clamp(count, 0, int.MaxValue)).ToArray() };
+    }
+
+    // ---------- Forecast ----------
+
+    /// <summary>Days of making up needed before a forecast is shown, so a single busy day never sets the pace.</summary>
+    public const int ForecastMinDays = 14;
+
+    /// <summary>
+    /// "At your recent pace you could finish around …", as a range from the last 14 and the last 30 days.
+    /// Null until there are <see cref="ForecastMinDays"/> days of history, when nothing is left, when nothing was
+    /// prayed recently, or in quiet mode. It only ever says when, never how far behind.
+    /// </summary>
+    private static object? Forecast(QadaSettings qada, DateTime today, long remaining, bool quiet) {
+        if (quiet || remaining <= 0) return null;
+        var perDay = new Dictionary<DateTime, long>();
+        DateTime? first = null;
+        foreach (var entry in qada.Entries) {
+            if (entry.Kind != "prayed" || !DateTime.TryParseExact(entry.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
+            var net = entry.Counts.Values.Sum(value => (long)value);
+            perDay[day] = perDay.GetValueOrDefault(day) + net;
+            if (net > 0 && (first is null || day < first)) first = day;
+        }
+        if (first is null || (today - first.Value).TotalDays + 1 < ForecastMinDays) return null;
+        double Pace(int days) {
+            // Count only days the tracker existed, so a new user is not averaged over empty weeks.
+            var window = (int)Math.Min(days, (today - first!.Value).TotalDays + 1);
+            var sum = perDay.Where(pair => pair.Key <= today && pair.Key > today.AddDays(-window)).Sum(pair => pair.Value);
+            return Math.Max(sum, 0) / (double)window;
+        }
+        var paces = new[] { Pace(14), Pace(30) }.Where(pace => pace > 0).ToArray();
+        if (paces.Length == 0) return null;
+        // Beyond a century the figure means nothing; say nothing rather than a far-off date.
+        var spans = paces.Select(pace => Math.Ceiling(remaining / pace)).Where(days => days <= 36500).ToArray();
+        if (spans.Length == 0) return null;
+        string Date(double days) => today.AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return new { from = Date(spans.Min()), to = Date(spans.Max()), pacePerDay = Math.Round(paces.Max(), 1) };
+    }
+
+    // ---------- Reminders ----------
+
+    public static readonly string[] ReminderAnchors = ["time", "fajr", "dhuhr", "asr", "maghrib", "isha"];
+    public const int MaxReminders = 3;
+
+    private static QadaSettings SetReminders(QadaSettings qada, JsonElement payload) {
+        var reminders = qada.Reminders;
+        if (Bool(payload, "enabled") is { } enabled) reminders = reminders with { Enabled = enabled };
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("items", out var items) && items.ValueKind != JsonValueKind.Null) {
+            reminders = reminders with { Items = ReadReminderItems(items) ?? throw Invalid("qadaErrorReminder") };
+        }
+        return reminders.Enabled == qada.Reminders.Enabled && reminders.Items.SequenceEqual(qada.Reminders.Items) ? qada : qada with { Reminders = reminders };
+    }
+
+    /// <summary>Null when anything is out of range (also used for backups).</summary>
+    private static List<QadaReminderItem>? ReadReminderItems(JsonElement items) {
+        if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > MaxReminders) return null;
+        var list = new List<QadaReminderItem>();
+        foreach (var node in items.EnumerateArray()) {
+            if (node.ValueKind != JsonValueKind.Object) return null;
+            var anchor = node.TryGetProperty("anchor", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString()! : "";
+            if (Array.IndexOf(ReminderAnchors, anchor) < 0) return null;
+            var item = new QadaReminderItem { Anchor = anchor };
+            if (anchor == "time") {
+                var time = node.TryGetProperty("time", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : "";
+                if (!TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return null;
+                item = item with { Time = time };
+            } else {
+                if (!node.TryGetProperty("minutes", out var m) || !m.TryGetInt32(out var minutes) || minutes is < 0 or > 240) return null;
+                item = item with { Minutes = minutes };
+            }
+            list.Add(item);
+        }
+        return list;
+    }
+
+    /// <summary>One reminder to show: when (in the clock of the <see cref="PrayerDay"/> it was made from) and what it says.</summary>
+    public sealed record ReminderAlert(int Index, DateTime Time, string Title, string Body);
+
+    /// <summary>
+    /// Today's (or a later day's) qada reminders. None when reminders are off, when everything estimated is made up,
+    /// on a rest day, or (for today) once today's plan is done. The text never mentions what was missed.
+    /// Fixed times are read on the same clock as the day's prayer times.
+    /// </summary>
+    public static IReadOnlyList<ReminderAlert> ReminderAlerts(QadaSettings? stored, PrayerDay day, DateOnly today, string language) {
+        var qada = Normalize(stored);
+        if (!qada.Reminders.Enabled || qada.Reminders.Items.Count == 0 || day.Date < today) return [];
+        if (ReminderState(qada, day.Date, today) != "on") return [];
+        var title = WebCatalog.Translate(language, "qadaTitle");
+        var body = WebCatalog.Translate(language, qada.Plan.Mode == "none" ? "qadaReminderBody" : "qadaReminderBodyPlan");
+        var alerts = new List<ReminderAlert>();
+        for (var index = 0; index < qada.Reminders.Items.Count; index++) {
+            var item = qada.Reminders.Items[index];
+            DateTime? at = item.Anchor switch {
+                "time" when TimeOnly.TryParseExact(item.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) => day.Date.ToDateTime(time),
+                "fajr" => day.Timings.Fajr.AddMinutes(item.Minutes),
+                "dhuhr" => day.Timings.Dhuhr.AddMinutes(item.Minutes),
+                "asr" => day.Timings.Asr.AddMinutes(item.Minutes),
+                "maghrib" => day.Timings.Maghrib.AddMinutes(item.Minutes),
+                "isha" => day.Timings.Isha.AddMinutes(item.Minutes),
+                _ => null
+            };
+            if (at is { } value && value != default) alerts.Add(new ReminderAlert(index, value, title, body));
+        }
+        return alerts;
+    }
+
+    /// <summary>
+    /// Everything that changes which reminders are scheduled. Native hosts reschedule notifications when this changes,
+    /// so it moves only when reminders, rest days, "today's plan is done" or "all made up" change, not on every tap.
+    /// </summary>
+    public static string ReminderScheduleKey(AppSettings settings, DateTime utcNow) {
+        var qada = Normalize(settings.Qada);
+        if (!qada.Reminders.Enabled || qada.Reminders.Items.Count == 0) return "off";
+        var today = DateOnly.FromDateTime(LocationClock.Now(settings, DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)));
+        var items = string.Join(',', qada.Reminders.Items.Select(item => $"{item.Anchor}:{item.Time}:{item.Minutes}"));
+        return $"{items}|{qada.Plan.Mode}|{today:yyyyMMdd}:{ReminderState(qada, today, today)}|{ReminderState(qada, today.AddDays(1), today)}";
+    }
+
+    private static string ReminderState(QadaSettings qada, DateOnly date, DateOnly today) {
+        var buckets = Buckets(qada);
+        var enabled = Enabled(qada).ToHashSet(StringComparer.Ordinal);
+        var shown = buckets.Where(bucket => enabled.Contains(bucket.Id)).ToArray();
+        if (shown.All(bucket => bucket.Remaining == 0)) return "finished";
+        if (qada.Plan.Mode != "none" && qada.Plan.RestDays.Contains((int)date.DayOfWeek)) return "rest";
+        if (date == today && qada.Plan.Mode != "none") {
+            var day = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var prayedToday = Prayers.ToDictionary(id => id, id => qada.Entries
+                .Where(entry => entry.Kind == "prayed" && entry.Day == day)
+                .Sum(entry => entry.Counts.TryGetValue(id, out var count) ? count : 0));
+            if (TodayPlan(qada, today.ToDateTime(TimeOnly.MinValue), shown, prayedToday) is { Complete: true }) return "done";
+        }
+        return "on";
+    }
+
+    // ---------- Plan ----------
+
+    private static QadaSettings SetPlan(QadaSettings qada, JsonElement payload, Ctx ctx) {
+        var plan = qada.Plan;
+        if (CorePayload.String(payload, "mode") is { } mode) plan = plan with { Mode = Choice(mode, PlanModes) };
+        if (CorePayload.String(payload, "distribution") is { } distribution) plan = plan with { Distribution = Choice(distribution, Distributions) };
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("dailyCount", out var daily) && daily.ValueKind != JsonValueKind.Null) {
+            if (daily.ValueKind != JsonValueKind.Number || !daily.TryGetDouble(out var number) || number is < 1 or > MaxDailyPlan) throw Invalid("qadaErrorPlanDaily");
+            plan = plan with { DailyCount = (int)Math.Floor(number) };
+        }
+        if (CorePayload.String(payload, "finishBy") is { Length: > 0 } finishBy) {
+            var date = ParseDate(finishBy, "finishBy");
+            if (date <= ctx.Today) throw Invalid("qadaErrorPlanDate");
+            if (date > ctx.Today.AddYears(100)) throw Invalid("qadaErrorPeriodTooLong");
+            plan = plan with { FinishBy = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+        }
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("restDays", out var rest) && rest.ValueKind != JsonValueKind.Null) {
+            if (rest.ValueKind != JsonValueKind.Array) throw Invalid("qadaErrorInvalid");
+            var days = new SortedSet<int>();
+            foreach (var item in rest.EnumerateArray()) {
+                if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var day) || day is < 0 or > 6) throw Invalid("qadaErrorInvalid");
+                days.Add(day);
+            }
+            if (days.Count == 7) throw Invalid("qadaErrorPlanRest");
+            plan = plan with { RestDays = days.ToList() };
+        }
+        // A finish-by plan needs a date ahead; one that has passed is renewed when the plan is saved again.
+        if (plan.Mode == "finishBy" && (string.IsNullOrEmpty(plan.FinishBy) || ParseDate(plan.FinishBy, "finishBy") <= ctx.Today)) throw Invalid("qadaErrorPlanDate");
+        return SamePlan(plan, qada.Plan) ? qada : qada with { Plan = plan };
+    }
+
+    private static bool SamePlan(QadaPlan a, QadaPlan b) =>
+        a.Mode == b.Mode && a.DailyCount == b.DailyCount && a.FinishBy == b.FinishBy && a.Distribution == b.Distribution && a.RestDays.SequenceEqual(b.RestDays);
+
+    private static string Choice(string value, string[] allowed) => Array.IndexOf(allowed, value) >= 0 ? value : throw Invalid("qadaErrorInvalid");
+
+    /// <summary>
+    /// Today's suggestion. It is worked out from what remained at the start of today, so it stays the same all day
+    /// while the person prays, and nothing from earlier days is ever added to it.
+    /// </summary>
+    private static PlanDay? TodayPlan(QadaSettings qada, DateTime today, IReadOnlyList<Bucket> shown, Dictionary<string, int> prayedToday) {
+        var plan = qada.Plan;
+        if (plan.Mode == "none") return null;
+        var start = shown.ToDictionary(bucket => bucket.Id,
+            bucket => Math.Max(bucket.Owed - Math.Max(bucket.Prayed - Math.Max(prayedToday[bucket.Id], 0), 0), 0));
+        var total = start.Values.Sum(value => (long)value);
+        var rest = plan.RestDays.Contains((int)today.DayOfWeek);
+        int? daysLeft = null;
+        var expired = false;
+        var counts = new Dictionary<string, int>();
+        if (total > 0 && !rest) {
+            switch (plan.Mode) {
+                case "eachFard":
+                    counts = start.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key, _ => 1);
+                    break;
+                case "daily":
+                    counts = Distribute(plan.DailyCount, start, plan.Distribution);
+                    break;
+                case "finishBy":
+                    var end = DateTime.TryParseExact(plan.FinishBy, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : today.AddDays(-1);
+                    if (end < today) { expired = true; break; }
+                    var left = 0;
+                    for (var day = today; day <= end; day = day.AddDays(1)) if (!plan.RestDays.Contains((int)day.DayOfWeek)) left++;
+                    left = Math.Max(left, 1);
+                    daysLeft = left;
+                    counts = plan.Distribution == "largest"
+                        ? Distribute((long)Math.Ceiling(total / (double)left), start, "largest")
+                        : start.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key, pair => (int)Math.Ceiling(pair.Value / (double)left));
+                    break;
+            }
+        }
+        return new PlanDay(plan.Mode, rest, expired, total == 0, daysLeft, counts,
+            counts.Sum(pair => Math.Min(Math.Max(prayedToday.GetValueOrDefault(pair.Key), 0), pair.Value)),
+            counts.Count > 0 && counts.All(pair => prayedToday.GetValueOrDefault(pair.Key) >= pair.Value));
+    }
+
+    private sealed record PlanDay(string Mode, bool Rest, bool Expired, bool Finished, int? DaysLeft, Dictionary<string, int> Counts, int Done, bool Complete);
+
+    private static object? TodayPlanView(PlanDay? day) => day is null ? null : new {
+        mode = day.Mode,
+        rest = day.Rest,
+        expired = day.Expired,
+        finished = day.Finished,
+        daysLeft = day.DaysLeft,
+        total = day.Counts.Values.Sum(),
+        counts = day.Counts,
+        done = day.Done,
+        complete = day.Complete
+    };
+
+    /// <summary>Spreads <paramref name="amount"/> over the prayers that still have something left.</summary>
+    private static Dictionary<string, int> Distribute(long amount, Dictionary<string, int> start, string distribution) {
+        var open = Prayers.Where(id => start.GetValueOrDefault(id) > 0).ToArray();
+        var result = open.ToDictionary(id => id, _ => 0);
+        var total = open.Sum(id => (long)start[id]);
+        amount = Math.Clamp(amount, 0, total);
+        if (amount == 0) return result;
+        if (distribution == "largest") {
+            // One at a time to whichever prayer has the most left after what is already planned for today.
+            for (var i = 0; i < amount; i++) {
+                var pick = open.MaxBy(id => start[id] - result[id])!;
+                result[pick]++;
+            }
+        } else {
+            // In proportion to what is left; the rounding remainder goes to the largest fractions.
+            var shares = open.Select(id => (Id: id, Exact: amount * (double)start[id] / total)).ToArray();
+            foreach (var share in shares) result[share.Id] = Math.Min((int)Math.Floor(share.Exact), start[share.Id]);
+            var rest = amount - result.Values.Sum(value => (long)value);
+            foreach (var share in shares.OrderByDescending(share => share.Exact - Math.Floor(share.Exact)).ThenByDescending(share => start[share.Id])) {
+                if (rest <= 0) break;
+                if (result[share.Id] < start[share.Id]) { result[share.Id]++; rest--; }
+            }
+        }
+        return result.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 
     private static bool InLastDays(string day, DateTime today, int days) =>

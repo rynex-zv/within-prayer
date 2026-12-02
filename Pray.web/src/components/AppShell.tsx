@@ -21,6 +21,7 @@ const INSPECTABLE_ROUTES = [
   "/qibla",
   "/tasbih",
   "/qada",
+  "/qada/session",
   "/settings",
   "/settings/home",
   "/settings/locations",

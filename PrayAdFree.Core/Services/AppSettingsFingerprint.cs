@@ -9,9 +9,10 @@ namespace PrayAdFree.Core.Services;
 /// rescheduling or widget redraws.
 /// </summary>
 public static class AppSettingsFingerprint {
-    /// <summary>Everything that changes prayer times, their labels, or the notification/alarm schedule.</summary>
+    /// <summary>Everything that changes prayer times, their labels, or the notification/alarm schedule.
+    /// Qada is excluded except for its reminder key, which moves only when reminders would change.</summary>
     public static string PrayerSchedule(AppSettings settings) =>
-        JsonSerializer.Serialize(settings with {
+        QadaService.ReminderScheduleKey(settings, DateTime.UtcNow) + "|" + JsonSerializer.Serialize(settings with {
             Tasbih = new TasbihSettings(),
             Qada = new QadaSettings(),
             Home = new HomeLayoutSettings(),

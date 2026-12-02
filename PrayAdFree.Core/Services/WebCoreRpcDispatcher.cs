@@ -94,7 +94,7 @@ public sealed class WebCoreRpcDispatcher {
 
             "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.addSegment" or "qada.updateSegment" or
             "qada.removeSegment" or "qada.addManual" or "qada.importBalance" or "qada.setMargin" or "qada.setOwed" or
-            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" =>
+            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" or "qada.setPlan" or "qada.export" or "qada.previewBackup" or "qada.importBackup" or "qada.setReminders" =>
                 _qada.Execute(method, payload, CurrentLanguage),
 
             "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or

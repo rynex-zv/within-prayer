@@ -11,6 +11,8 @@ public sealed record QadaSettings {
     /// <summary>Periods of life registered by date range (full or estimated). Each one owns the entries tagged with its id.</summary>
     public List<QadaSegment> Segments { get; init; } = new();
     public QadaPreferences Preferences { get; init; } = new();
+    public QadaPlan Plan { get; init; } = new();
+    public QadaReminders Reminders { get; init; } = new();
     /// <summary>Next numeric id for entries and segments; ids stay unique after removals.</summary>
     public int NextId { get; init; } = 1;
 }
@@ -66,4 +68,36 @@ public sealed record QadaPreferences {
     public bool QuietMode { get; init; }
     /// <summary>Show what remains as days of prayer instead of prayer counts.</summary>
     public bool ShowAsDays { get; init; } = true;
+}
+
+/// <summary>
+/// The person's repayment plan. It only ever produces today's suggestion, recomputed each day from what remained
+/// at the start of the day; a short day is never carried forward.
+/// </summary>
+public sealed record QadaPlan {
+    /// <summary>"none", "eachFard" (one per prayer), "daily" (<see cref="DailyCount"/> a day) or "finishBy" (<see cref="FinishBy"/>).</summary>
+    public string Mode { get; init; } = "none";
+    public int DailyCount { get; init; } = 5;
+    /// <summary>Last day of the plan (yyyy-MM-dd, Gregorian), for "finishBy".</summary>
+    public string FinishBy { get; init; } = "";
+    /// <summary>"balanced" (in proportion to what remains) or "largest" (the biggest prayer first).</summary>
+    public string Distribution { get; init; } = "balanced";
+    /// <summary>Weekdays without a suggestion (0 = Sunday … 6 = Saturday).</summary>
+    public List<int> RestDays { get; init; } = new();
+}
+
+/// <summary>Gentle reminders for qada. They never mention what was missed, and stay quiet on rest days and once today's plan is done.</summary>
+public sealed record QadaReminders {
+    public bool Enabled { get; init; }
+    /// <summary>Up to three reminders a day.</summary>
+    public List<QadaReminderItem> Items { get; init; } = new();
+}
+
+public sealed record QadaReminderItem {
+    /// <summary>"time" (at <see cref="Time"/>, the person's clock) or a prayer id (fajr … isha) for "after that prayer".</summary>
+    public string Anchor { get; init; } = "time";
+    /// <summary>"HH:mm", for a "time" reminder.</summary>
+    public string Time { get; init; } = "20:00";
+    /// <summary>Minutes after the prayer time, for a prayer-anchored reminder.</summary>
+    public int Minutes { get; init; } = 15;
 }
