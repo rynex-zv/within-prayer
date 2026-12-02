@@ -1,7 +1,7 @@
 {
-  "version": "672",
-  "displayVersion": "0.0.3.672",
-  "cacheVersion": "0.0.3.672",
+  "version": "677",
+  "displayVersion": "0.0.3.677",
+  "cacheVersion": "0.0.3.677",
   "minimumSupportedVersion": "0.0.3.0",
   "contractVersion": 7,
   "target": "phone",
@@ -57,15 +57,15 @@
     },
     {
       "path": "assets/app.js",
-      "sha256": "d0e89a29595c5ca80fb2d1ea8f30bcb96957b7d60da836e103d41c5cd50ed09a"
+      "sha256": "2bc8922872ee942b62fdf184547e261e91fd6e48b6d978ddc36c7e2db2405a69"
     },
     {
       "path": "assets/chunk-main.js",
-      "sha256": "e0d90b1264d0def20c407cb1fcc53e6de84eb58bb869ba46bb71cc8e155dd9b5"
+      "sha256": "6857e203ede71d326f5620b560c057856041c3d3a67c7f5bd062c67aeeccbb3f"
     },
     {
       "path": "assets/chunk-runner.js",
-      "sha256": "51237eba916e575267605aa692a81bff709594e33eca9e9463d2f492bc0f7d00"
+      "sha256": "6f39c3283b247fcb25bbe8e611d5fd91238cde53934200f12263af5d39ff1a41"
     },
     {
       "path": "assets/inter-cyrillic-400-normal.woff",
@@ -301,7 +301,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "182e7298a1e45271a6a149fb2f7d0f9e37a9a0c47d6f80bb894ed9c8d02f5f2a"
+      "sha256": "9347dac6754444e9659089da0e959ee3cdc2ecf45188cb89f4ab8ea641215382"
     }
   ]
 }
