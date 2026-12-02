@@ -26,6 +26,7 @@
     "qibla.commitManualHeading",
     "qibla.setDisplayMode",
     "qibla.setVisualFilter",
+    "qibla.setSkyGuides",
     "tasbih.getSnapshot",
     "tasbih.increment",
     "tasbih.reset",
@@ -206,6 +207,11 @@
     },
     {
       "name": "qibla.setVisualFilter",
+      "kind": "command",
+      "domain": "qibla"
+    },
+    {
+      "name": "qibla.setSkyGuides",
       "kind": "command",
       "domain": "qibla"
     },

@@ -15,7 +15,8 @@ public sealed record QiblaInputs(
     string VisualFilter,
     string Smoothing,
     string Deadband,
-    DateTime UtcNow);
+    DateTime UtcNow,
+    string SkyGuides = "sun,moon");
 
 /// <summary>
 /// The single definition of the Qibla screen, used by the browser (WASM) and native backends alike.
@@ -37,6 +38,31 @@ public static class QiblaProjection {
     public static readonly string[] VisualFilters = ["none", "night", "contrast"];
     public static readonly string[] SmoothingModes = ["Smooth", "Balanced", "Fast", "Raw"];
     public static readonly string[] DeadbandModes = ["Off", "Normal", "Strict"];
+    /// <summary>Real-world references the user can show next to the needle to check it (compass and map).</summary>
+    public static readonly string[] SkyGuideIds = ["sun", "moon", "shadow"];
+
+    /// <summary>Validates a sky-guide selection and returns its stored form (canonical order, "none" when empty).</summary>
+    public static string StoreSkyGuides(IEnumerable<string?> guides) {
+        var chosen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var guide in guides) chosen.Add(AppInputContract.RequiredChoice(guide, "qibla.skyGuides", SkyGuideIds));
+        var ordered = SkyGuideIds.Where(chosen.Contains).ToArray();
+        return ordered.Length == 0 ? "none" : string.Join(",", ordered);
+    }
+
+    /// <summary>The payload is { guides: ["sun", ...] }; anything else is rejected rather than guessed.</summary>
+    public static IEnumerable<string?> ReadSkyGuidesPayload(System.Text.Json.JsonElement payload) {
+        if (payload.ValueKind != System.Text.Json.JsonValueKind.Object || !payload.TryGetProperty("guides", out var guides) ||
+            guides.ValueKind != System.Text.Json.JsonValueKind.Array)
+            throw new ArgumentException("qibla.setSkyGuides needs a 'guides' array.", nameof(payload));
+        return guides.EnumerateArray().Select(item => item.ValueKind == System.Text.Json.JsonValueKind.String ? item.GetString() : null).ToArray();
+    }
+
+    /// <summary>Reads a stored selection; unknown entries (from a newer or damaged file) are dropped.</summary>
+    public static string[] ParseSkyGuides(string? stored) {
+        if (string.IsNullOrWhiteSpace(stored)) return ["sun", "moon"];
+        var parts = stored.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return SkyGuideIds.Where(parts.Contains).ToArray();
+    }
 
     public static bool HasLocation(double latitude, double longitude) =>
         double.IsFinite(latitude) && double.IsFinite(longitude) &&
@@ -131,6 +157,7 @@ public static class QiblaProjection {
             selectedFilterMode = visualFilter,
             selectedSmoothing = smoothing,
             selectedDeadband = deadband,
+            selectedSkyGuides = ParseSkyGuides(input.SkyGuides),
             displayMode = displayMode == "map" ? "Map" : "Compass",
             visualFilter = visualFilter switch { "night" => "Night", "contrast" => "Contrast", _ => "None" },
             state,
@@ -148,6 +175,7 @@ public static class QiblaProjection {
             filterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaVisualFilters, language),
             smoothingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaReadingModes, language),
             deadbandModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaFilterModes, language),
+            skyGuideOptions = WebCatalog.LocalizedOptions(WebCatalog.QiblaSkyGuides, language),
             labels = WebCatalog.Labels(language)
         };
     }

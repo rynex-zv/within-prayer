@@ -109,6 +109,12 @@ public static class WebCatalog {
         new WebLabeledOption("contrast", "filter_contrast")
     };
 
+    public static IReadOnlyList<WebLabeledOption> QiblaSkyGuides { get; } = new[] {
+        new WebLabeledOption("sun", "qiblaSkySun"),
+        new WebLabeledOption("moon", "qiblaSkyMoon"),
+        new WebLabeledOption("shadow", "qiblaSkyShadow")
+    };
+
     public static IReadOnlyList<WebReminderOption> BuiltInAlarmReminders { get; } = new[] {
         new WebReminderOption("wudu", "Make wudu before prayer", true),
         new WebReminderOption("qibla", "Face the Qibla", true)

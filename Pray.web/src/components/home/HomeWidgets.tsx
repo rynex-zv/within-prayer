@@ -5,6 +5,8 @@ import { useTasbih } from "@/domains/tasbih/tasbihClient";
 import { useProjection } from "@/hooks/useProjection";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
+import { MoonMark } from "@/components/SkyGuideIcons";
+import { moonPhase, moonPhaseName, upcomingMoonPhases } from "@/domains/qibla/sky";
 
 export type WidgetProps = { width: number; height: number };
 
@@ -474,6 +476,79 @@ export function CalendarMonthWidget(_: WidgetProps) {
   );
 }
 
+// ---------- Moon phases ----------
+
+/** Dates only: the low-precision moon model is good to a few hours, so a minute-exact time would claim too much. */
+function moonLocale() {
+  const lang = document.documentElement.lang || undefined;
+  return lang ? `${lang}-u-nu-latn` : undefined;
+}
+
+function moonDate(date: Date) {
+  return new Intl.DateTimeFormat(moonLocale(), { day: "numeric", month: "short" }).format(date);
+}
+
+/** Each language's own percent form (38%, %38, 38 %), always with Latin digits like the rest of the app. */
+function moonPercent(illumination: number) {
+  return new Intl.NumberFormat(moonLocale(), { style: "percent", maximumFractionDigits: 0 }).format(illumination);
+}
+
+export function MoonPhaseWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const now = useNow(60_000);
+  // Only which side is lit depends on the place (it flips south of the equator).
+  const { data } = useProjection<{ latitude: number }>("qibla.getSnapshot");
+  const southern = (data?.latitude ?? 0) < 0;
+  const dayKey = now.toDateString();
+  const { phase, illumination } = useMemo(() => moonPhase(now), [now]);
+  const upcoming = useMemo(() => upcomingMoonPhases(new Date()), [dayKey]);
+  const name = moonPhaseName(phase);
+  const big = width >= 2 && height >= 2;
+  const wide = width >= 2;
+  const nextFull = upcoming.find((event) => event.name === "full");
+  const nextNew = upcoming.find((event) => event.name === "new");
+  return (
+    <WidgetFrame label={L("homeWidget_moonPhase")} className={cn("gap-3", !big && "items-center justify-center", wide && !big && "flex-row")}>
+      <div className={cn("flex min-h-0 items-center gap-3", !wide && "flex-col gap-1 text-center", big && "flex-1")} data-selector-name="home:moon-phase">
+        <div className={cn("shrink-0", big ? "h-24 w-24" : wide ? "h-16 w-16" : "h-14 w-14")}>
+          <MoonMark fill label={L(`moonPhase_${name}`)} illumination={illumination} waxing={phase < 0.5} southern={southern} />
+        </div>
+        <div className="min-w-0">
+          <div className={cn("font-semibold", big ? "text-xl" : "text-sm")}>{L(`moonPhase_${name}`)}</div>
+          <div className="text-xs text-muted-foreground">
+            {L("moonIlluminated").split("{pct}").map((part, index) => (
+              <span key={index}>{index > 0 && <bdi dir="ltr">{moonPercent(illumination)}</bdi>}{part}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      {wide && !big && (
+        <div className="ms-auto flex min-w-0 flex-col gap-1 text-xs">
+          {[nextFull, nextNew].map((event) => event && (
+            <div key={event.name} className="flex items-center justify-end gap-2 whitespace-nowrap">
+              <span className="text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
+              <span className="font-semibold tabular-nums">{moonDate(event.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {big && (
+        <div className="grid grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center text-[11px]">
+          {upcoming.map((event) => (
+            <div key={event.name} className="flex min-w-0 flex-col items-center gap-1">
+              <span className="h-7 w-7">
+                <MoonMark fill illumination={event.name === "new" ? 0 : event.name === "full" ? 1 : 0.5} waxing={event.name === "firstQuarter" || event.name === "new"} southern={southern} />
+              </span>
+              <span className="w-full truncate text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
+              <span className="w-full truncate font-semibold tabular-nums">{moonDate(event.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </WidgetFrame>
+  );
+}
+
 export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   ruler: RulerWidget,
   sunPath: SunPathWidget,
@@ -484,4 +559,5 @@ export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   tasbihCounter: TasbihCounterWidget,
   qibla: QiblaWidget,
   calendarMonth: CalendarMonthWidget,
+  moonPhase: MoonPhaseWidget,
 };

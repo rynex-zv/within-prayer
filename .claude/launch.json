@@ -4,8 +4,27 @@
     {
       "name": "pray-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "Pray.web", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "Pray.web",
+        "run",
+        "dev"
+      ],
       "port": 8080
+    },
+    {
+      "name": "pray-web-8081",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "node_modules/vite/bin/vite.js",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8081",
+        "--strictPort"
+      ],
+      "port": 8081,
+      "cwd": "Pray.web"
     }
   ]
 }
