@@ -253,12 +253,18 @@ public sealed class BackendArchitectureTests {
         var androidManifest = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Platforms", "Android", "AndroidManifest.xml"));
         var downloadManifest = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "public", "downloads", "manifest.json"));
 
-        Assert.Contains("<ApplicationDisplayVersion>0.0.506</ApplicationDisplayVersion>", project, StringComparison.Ordinal);
-        Assert.Contains("<ApplicationVersion>8</ApplicationVersion>", project, StringComparison.Ordinal);
-        Assert.Contains("android:versionCode=\"8\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains("android:versionName=\"0.0.506\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains("PrayAdFree-Android-0.0.506-web424.apk", downloadManifest, StringComparison.Ordinal);
-        Assert.Contains("\"version\":  \"0.0.506 (web 424)\"", downloadManifest, StringComparison.Ordinal);
+        var projectXml = System.Xml.Linq.XDocument.Parse(project);
+        var version = projectXml.Descendants("ApplicationDisplayVersion").Single().Value;
+        var code = projectXml.Descendants("ApplicationVersion").Single().Value;
+        Assert.True(Version.TryParse(version, out _));
+        Assert.True(int.TryParse(code, out var versionCode) && versionCode > 0);
+        Assert.Contains($"android:versionCode=\"{code}\"", androidManifest, StringComparison.Ordinal);
+        Assert.Contains($"android:versionName=\"{version}\"", androidManifest, StringComparison.Ordinal);
+        using var downloads = System.Text.Json.JsonDocument.Parse(downloadManifest.TrimStart('\uFEFF'));
+        var android = downloads.RootElement.GetProperty("files").EnumerateArray()
+            .Single(file => file.GetProperty("platform").GetString() == "android");
+        Assert.StartsWith($"/downloads/android/PrayAdFree-Android-{version}-web", android.GetProperty("url").GetString());
+        Assert.StartsWith($"{version} (web ", android.GetProperty("version").GetString());
     }
 
     [Fact]
