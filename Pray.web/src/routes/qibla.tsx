@@ -5,6 +5,7 @@ import { executeProjectionCommand, platformIntents } from "@/client/applicationC
 import { Card, CardTitle } from "@/components/Card";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { QiblaCompass } from "@/components/QiblaCompass";
+import { FitSquare, ScaledSquare } from "@/components/FitSquare";
 import { QiblaMap } from "@/components/QiblaMap";
 import { cn } from "@/lib/utils";
 import { MapPin } from "lucide-react";
@@ -85,8 +86,11 @@ function QiblaPage() {
     : view.state === "permission" ? L.qiblaCompassPermission
     : data.statusMessage;
 
+  const fitClass = "flex min-h-0 w-full flex-1 items-center justify-center";
   const mapView = (
+    <FitSquare fallback={320} max={1100} className={fitClass}>{(size) => (
     <QiblaMap
+      size={size}
       latitude={data.latitude}
       longitude={data.longitude}
       bearing={data.bearing}
@@ -97,6 +101,7 @@ function QiblaPage() {
         attribution: L.qiblaMapAttribution,
       }}
     />
+    )}</FitSquare>
   );
 
   return (
@@ -164,10 +169,10 @@ function QiblaPage() {
           </button>
         </Card>
       ) : data.displayMode === "Map" && !wide ? (
-        <Card className="flex-1 p-2 lg:flex lg:items-center lg:justify-center">{mapView}</Card>
+        <Card className="flex flex-1 flex-col p-2">{mapView}</Card>
       ) : (
         <>
-        <Card className="flex-1 py-8 lg:flex lg:flex-col lg:items-center lg:justify-center lg:py-0" data-selector-name="qibla:compass-card">
+        <Card className="flex flex-1 flex-col items-center py-6 lg:py-8" data-selector-name="qibla:compass-card">
           {view.state === "permission" && (
             <div className="mb-4 text-center">
               <button
@@ -179,7 +184,9 @@ function QiblaPage() {
               </button>
             </div>
           )}
-          <div className="w-full lg:scale-[1.55] xl:scale-[1.8]">
+          <FitSquare fallback={280} max={820} className={fitClass}>{(size) => (
+          <ScaledSquare base={300} size={Math.max(240, size - 32)}>
+          <div className="p-[10px]">
           <QiblaCompass
             bearing={data.bearing}
             needleRotation={view.needle}
@@ -202,8 +209,10 @@ function QiblaPage() {
             }}
           />
           </div>
+          </ScaledSquare>
+          )}</FitSquare>
         </Card>
-        {wide ? <Card className="flex flex-1 items-center justify-center p-2" data-selector-name="qibla:map-card">{mapView}</Card> : null}
+        {wide ? <Card className="flex flex-1 flex-col p-2" data-selector-name="qibla:map-card">{mapView}</Card> : null}
         </>
       )}
       </section>

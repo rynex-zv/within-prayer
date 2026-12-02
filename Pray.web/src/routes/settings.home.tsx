@@ -59,6 +59,36 @@ function HomeSettingsPage() {
     if (ok) flash(L("homeImported"));
   };
 
+  const tools = (
+          <section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
+      <label className="flex items-center gap-2 text-sm">
+        <Copy className="h-4 w-4 text-muted-foreground" />
+        <span className="shrink-0">{L("homeCopyFrom")}</span>
+        <select
+          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5"
+          value=""
+          onChange={(event) => { if (event.target.value) void home.copyLayout(event.target.value as HomeDeviceId, device); }}
+          data-selector-name="home:copy-from"
+        >
+          <option value="">—</option>
+          {data.deviceOrder.filter((id) => id !== device).map((id) => <option key={id} value={id}>{data.devices[id].label}</option>)}
+        </select>
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => { void exportLayout(); }} className="flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-sm hover:border-primary" data-selector-name="home:export">
+          <Download className="h-4 w-4" />{L("homeExport")}
+        </button>
+        <button type="button" onClick={() => fileInput.current?.click()} className="flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-sm hover:border-primary" data-selector-name="home:import">
+          <Upload className="h-4 w-4" />{L("homeImport")}
+        </button>
+      </div>
+      <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => { void importLayout(event.target.files?.[0]); }} data-selector-name="home:import-file" />
+      <button type="button" onClick={() => { void home.reset(device); setSelectedId(null); }} className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm text-muted-foreground hover:text-foreground" data-selector-name="home:reset">
+        <RotateCcw className="h-4 w-4" />{L("homeReset")}
+      </button>
+    </section>
+  );
+
   return (
     <div className="flex flex-col gap-4 pb-6" data-selector-name="settings:home">
       <SettingsHeader title={L("homeScreen")} />
@@ -101,8 +131,22 @@ function HomeSettingsPage() {
       ) : null}
       {notice ? <div role="status" className="rounded-xl bg-primary/15 px-4 py-2 text-sm text-primary">{notice}</div> : null}
 
+      {layout.mode === "today" ? (
+        <section className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-border px-6 py-12 text-center" data-selector-name="home:today-locked">
+          <p className="max-w-xl text-base text-muted-foreground">{L("homeTodayLocked")}</p>
+          <button
+            type="button"
+            onClick={() => { void home.setMode(device, "custom"); }}
+            className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+            data-selector-name="home:use-custom"
+          >
+            {L("homeUseCustom")}
+          </button>
+          <div className="w-full max-w-sm text-start">{tools}</div>
+        </section>
+      ) : (
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        <section className={cn("min-w-0 flex-1 rounded-3xl border border-border bg-background/60 p-3", layout.mode === "today" && "opacity-60")} aria-label={L("homeEditLayout")}>
+        <section className="min-w-0 flex-1 rounded-3xl border border-border bg-background/60 p-3" aria-label={L("homeEditLayout")}>
           <p className="mb-3 text-xs text-muted-foreground">{L("homeSwapHint")}</p>
           <div className="overflow-x-auto">
             <div style={{ minWidth: layout.columns * MIN_CELL_WIDTH }}>
@@ -199,35 +243,10 @@ function HomeSettingsPage() {
             })}
           </section>
 
-          <section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
-            <label className="flex items-center gap-2 text-sm">
-              <Copy className="h-4 w-4 text-muted-foreground" />
-              <span className="shrink-0">{L("homeCopyFrom")}</span>
-              <select
-                className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5"
-                value=""
-                onChange={(event) => { if (event.target.value) void home.copyLayout(event.target.value as HomeDeviceId, device); }}
-                data-selector-name="home:copy-from"
-              >
-                <option value="">—</option>
-                {data.deviceOrder.filter((id) => id !== device).map((id) => <option key={id} value={id}>{data.devices[id].label}</option>)}
-              </select>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { void exportLayout(); }} className="flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-sm hover:border-primary" data-selector-name="home:export">
-                <Download className="h-4 w-4" />{L("homeExport")}
-              </button>
-              <button type="button" onClick={() => fileInput.current?.click()} className="flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-sm hover:border-primary" data-selector-name="home:import">
-                <Upload className="h-4 w-4" />{L("homeImport")}
-              </button>
-            </div>
-            <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => { void importLayout(event.target.files?.[0]); }} data-selector-name="home:import-file" />
-            <button type="button" onClick={() => { void home.reset(device); setSelectedId(null); }} className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm text-muted-foreground hover:text-foreground" data-selector-name="home:reset">
-              <RotateCcw className="h-4 w-4" />{L("homeReset")}
-            </button>
-          </section>
+          {tools}
         </aside>
       </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { MapPin, Plus, Minus } from "lucide-react";
 
 type Props = {
+  size?: number;
   latitude: number;
   longitude: number;
   bearing: number;
@@ -19,7 +20,7 @@ const TILE_SIZE = 256;
 const MIN_ZOOM = 2;
 const MAX_ZOOM = 12;
 const DEFAULT_ZOOM = 6;
-const VIEW = 320;
+const DEFAULT_VIEW = 320;
 
 type Vec3 = { x: number; y: number; z: number };
 type Point = { x: number; y: number };
@@ -80,7 +81,9 @@ function clipSegment(from: Point, to: Point, w: number, h: number): [Point, Poin
   ];
 }
 
-export function QiblaMap({ latitude, longitude, bearing, locationTitle, labels }: Props) {
+export function QiblaMap({ latitude, longitude, bearing, locationTitle, labels, size = DEFAULT_VIEW }: Props) {
+  // Square viewport in CSS px; desktop passes the space it has so the map fills its card.
+  const VIEW = Math.max(200, Math.round(size));
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
   const drag = useRef<{ pointerId: number; x: number; y: number; pan: Point } | null>(null);
@@ -156,7 +159,7 @@ export function QiblaMap({ latitude, longitude, bearing, locationTitle, labels }
     }
 
     return { tiles, userPx, kaabaPx, kaabaVisible, path: visible };
-  }, [latitude, longitude, zoom, pan.x, pan.y, valid]);
+  }, [latitude, longitude, zoom, pan.x, pan.y, valid, VIEW]);
 
   if (!valid || !geometry) {
     return (

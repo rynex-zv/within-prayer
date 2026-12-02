@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
+import { FitSquare, ScaledSquare } from "@/components/FitSquare";
+import { useDeviceClass } from "@/domains/home/homeClient";
 
 export const Route = createFileRoute("/tasbih")({
   head: () => ({
@@ -281,6 +283,8 @@ function TasbihPage() {
 
   const t = useAppLabels();
   const { data, increment, reset, selectPreset } = useTasbih();
+  const device = useDeviceClass();
+  const large = device === "desktop" || device === "wide";
 
   // Keyboard counting on computers: Space counts unless the user is typing in a field.
   const incrementRef = useRef(increment);
@@ -320,8 +324,9 @@ function TasbihPage() {
         <PageLog page="tasbih" />
       </div>
 
-      <Card className="flex flex-col items-center gap-4 py-6 lg:justify-center lg:py-10">
-        <div className="lg:my-[80px] lg:scale-[1.5] xl:my-[110px] xl:scale-[1.75]">
+      <Card className="flex flex-col items-center gap-4 py-6 lg:py-10">
+        <FitSquare fallback={280} min={240} max={large ? 760 : 280} className="flex w-full min-h-0 items-center justify-center lg:flex-1">{(size) => (
+        <ScaledSquare base={280} size={size}>
         <TasbihRing
           count={data.count}
           currentPhrase={data.currentPhrase}
@@ -329,7 +334,8 @@ function TasbihPage() {
           beadCount={33}
           onIncrement={increment}
         />
-        </div>
+        </ScaledSquare>
+        )}</FitSquare>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
         <button
@@ -340,7 +346,7 @@ function TasbihPage() {
           <RotateCcw className="h-4 w-4" />
           {t("reset")}
         </button>
-        <span className="hidden text-sm text-muted-foreground lg:inline">{t("tasbihSpaceHint")}</span>
+        <span className="hidden text-base text-muted-foreground lg:inline">{t("tasbihSpaceHint")}</span>
         </div>
       </Card>
 

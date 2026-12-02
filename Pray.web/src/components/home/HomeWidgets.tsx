@@ -129,7 +129,7 @@ export function PrayerListWidget({ width, height }: WidgetProps) {
           >
             <span className="truncate text-sm">{prayer(timing.id)}</span>
             <span className={cn("flex items-baseline gap-2", horizontal && "flex-col items-start gap-0")}>
-              {height >= 2 || horizontal ? <span className="text-[11px] font-normal text-muted-foreground">{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
+              {height >= 2 || horizontal ? <span className="text-[0.6875rem] font-normal text-muted-foreground">{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
               <Clock className="text-base">{timing.time}</Clock>
             </span>
           </li>
@@ -191,7 +191,7 @@ export function DayTimeline({ data, now, vertical = false, large = false }: { da
   }
 
   return (
-    <div className={cn("relative flex-1", large ? "min-h-[180px]" : "min-h-[96px]")} data-selector-name="day-timeline">
+    <div className={cn("relative flex-1", large ? "min-h-[12rem]" : "min-h-[6rem]")} data-selector-name="day-timeline">
       <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
       {sunrise && maghrib ? (
         <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded bg-primary/30" style={{ insetInlineStart: `${position(sunrise.at)}%`, width: `${position(maghrib.at) - position(sunrise.at)}%` }} />
@@ -199,7 +199,7 @@ export function DayTimeline({ data, now, vertical = false, large = false }: { da
       {hours.map((hour) => (
         <div key={hour.at} className="absolute top-1/2" style={{ insetInlineStart: `${position(hour.at)}%` }}>
           <span className="absolute h-3 w-px -translate-y-1/2 bg-border" />
-          <span dir="ltr" className="absolute top-3 font-mono text-[11px] text-muted-foreground/70 rtl:translate-x-1/2 ltr:-translate-x-1/2">{hour.label}</span>
+          <span dir="ltr" className="absolute top-3 font-mono text-[0.6875rem] text-muted-foreground/70 rtl:translate-x-1/2 ltr:-translate-x-1/2">{hour.label}</span>
         </div>
       ))}
       {marks.map((mark, index) => (
@@ -217,7 +217,7 @@ export function DayTimeline({ data, now, vertical = false, large = false }: { da
       ))}
       <div className="absolute top-[18%] h-[64%] border-s border-dashed border-primary" style={{ insetInlineStart: `${nowPos}%` }} aria-hidden="true" />
       <div className="absolute bottom-0" style={{ insetInlineStart: `${nowPos}%` }}>
-        <span dir="ltr" className="absolute bottom-0 block whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-mono text-[11px] text-primary-foreground" style={{ transform: `translateX(${data.isRtl ? 50 : -50}%)` }}>{nowLabel}</span>
+        <span dir="ltr" className="absolute bottom-0 block whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-mono text-[0.6875rem] text-primary-foreground" style={{ transform: `translateX(${data.isRtl ? 50 : -50}%)` }}>{nowLabel}</span>
       </div>
     </div>
   );
