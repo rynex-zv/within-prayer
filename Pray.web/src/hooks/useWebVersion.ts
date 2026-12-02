@@ -33,6 +33,14 @@ export function formatWebVersionLabel(label: (key: string) => string, version: s
 
 function readWebVersion(): Promise<string> {
   if (cachedVersion) return Promise.resolve(cachedVersion);
+  const bundledVersion = document.querySelector<HTMLMetaElement>('meta[name="pray-web-version"]')?.content ?? "";
+  if (bundledVersion) {
+    cachedVersion = bundledVersion;
+    return Promise.resolve(cachedVersion);
+  }
+  if (window.location.protocol === "file:") {
+    return Promise.resolve("");
+  }
   if (pendingVersion) return pendingVersion;
 
   pendingVersion = fetch(resolveAppAssetUrl("version.web.json"), { cache: "no-store" })

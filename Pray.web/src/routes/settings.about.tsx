@@ -10,6 +10,7 @@ import { useProjection } from "@/hooks/useProjection";
 import { clearApplicationCaches } from "@/lib/siteDataReset";
 import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hooks/useWebVersion";
 import { useWebUpdate } from "@/hooks/useWebUpdate";
+import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl } from "@/native/legacyWindowsUpdate";
 
 export const Route = createFileRoute("/settings/about")({
   component: AboutPage,
@@ -87,6 +88,11 @@ function AboutPage() {
       const data = "data" in res ? res.data : undefined;
       const version = data?.lastPulledVersion ?? data?.version ?? t("unknown");
       if (!res.ok) {
+        const bundledVersion = document.querySelector<HTMLMetaElement>('meta[name="pray-web-version"]')?.content ?? "";
+        if (canReloadLegacyWindowsUpdate(res.error, location.hostname, bundledVersion)) {
+          location.replace(legacyWindowsReloadUrl(location.href));
+          return;
+        }
         setPullStatus(`${res.error || t("webUpdateFailed")} ${t("lastPulledVersion")}: ${version}`);
         return;
       }

@@ -30,6 +30,8 @@ public class MauiWebberPage : ContentPage {
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private bool Tracing => _updater.Options.AppendJsLog;
     private bool _loaded;
+    private bool _navigationHealthy;
+    private string? _displayedVersion;
     private int _updateCheckRunning;
     private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
@@ -253,6 +255,18 @@ public class MauiWebberPage : ContentPage {
         try {
             var startupFile = await _updater.ResolveStartupFileAsync().ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(async () => {
+#if ANDROID
+            // Android blocks private file:// navigation until the platform
+            // WebView has its file-access settings. Setting Source before
+            // HandlerChanged races the first load of a downloaded bundle.
+            for (var attempt = 0; attempt < 80 && _webView.Handler?.PlatformView is not AndroidWebView; attempt++) {
+                await Task.Delay(25).ConfigureAwait(true);
+            }
+            if (_webView.Handler?.PlatformView is not AndroidWebView) {
+                throw new InvalidOperationException("Android WebView handler did not initialize before local update navigation.");
+            }
+            OnWebViewHandlerChanged(_webView, EventArgs.Empty);
+#endif
 #if WINDOWS
             for (var attempt = 0; attempt < 80 && _windowsLayoutView == null; attempt++) {
                 if (_webView.Handler?.PlatformView is WebView2 windowsWebView) {
@@ -269,10 +283,18 @@ public class MauiWebberPage : ContentPage {
             _windowsCoreWebView2!.Navigate(sourceUrl);
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
 #else
+#if ANDROID
+            var androidView = (AndroidWebView)_webView.Handler!.PlatformView!;
+            var androidSource = BuildSourceUrl(startupFile);
+            androidView.LoadUrl(androidSource);
+            _displayedVersion = _updater.InstalledVersion;
+            _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={androidSource};fileAccess={androidView.Settings.AllowFileAccess}");
+#else
             _webView.Source = new UrlWebViewSource {
                 Url = BuildSourceUrl(startupFile)
             };
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={((UrlWebViewSource)_webView.Source).Url}");
+#endif
 #endif
             });
             _ = CheckAndApplyFullUpdateAsync();
@@ -424,6 +446,8 @@ public class MauiWebberPage : ContentPage {
     }
 
     private async Task HandleNavigationCompletedAsync(bool succeeded, string url) {
+        _navigationHealthy = false;
+        if (succeeded) _displayedVersion = _updater.InstalledVersion;
         if (succeeded) {
             try {
                 _logger.Log("Bridge.Inject.Start", $"ms={_stopwatch.ElapsedMilliseconds}");
@@ -447,6 +471,7 @@ public class MauiWebberPage : ContentPage {
                         """)).ConfigureAwait(false);
                 _logger.Log("Bridge.PageDiagnostics", $"ms={_stopwatch.ElapsedMilliseconds};result={diagnostics}");
                 if (await WaitForReactRootAsync().ConfigureAwait(false)) {
+                    _navigationHealthy = true;
                     await CaptureWindowsVisualEvidenceAsync().ConfigureAwait(false);
                     _logger.Log("WebView.RuntimeHealthy", $"ms={_stopwatch.ElapsedMilliseconds};url={url}");
                     return;
@@ -609,6 +634,10 @@ public class MauiWebberPage : ContentPage {
 
         if (string.Equals(request.Method, "mauiWebber.pullRemote", StringComparison.Ordinal)) {
             var result = await _updater.PullRemoteAndActivateAsync(CancellationToken.None).ConfigureAwait(false);
+            // ToSourceUrl remaps a WebView2 virtual host and must run on its
+            // owning UI thread, even while preparing the RPC response.
+            var sourceUrl = string.IsNullOrWhiteSpace(result.StartupFile) ? null
+                : await MainThread.InvokeOnMainThreadAsync(() => ToSourceUrl(result.StartupFile)).ConfigureAwait(false);
             await ResolveAsync(request.Id, new MauiWebberRpcResponse {
                 Ok = !string.Equals(result.Status, "error", StringComparison.Ordinal),
                 Data = new {
@@ -616,7 +645,7 @@ public class MauiWebberPage : ContentPage {
                     status = result.Status,
                     version = result.Version,
                     lastPulledVersion = result.Version,
-                    url = string.IsNullOrWhiteSpace(result.StartupFile) ? null : ToSourceUrl(result.StartupFile)
+                    url = sourceUrl
                 },
                 Error = result.Error
             }).ConfigureAwait(false);
@@ -669,11 +698,12 @@ public class MauiWebberPage : ContentPage {
         if (string.Equals(request.Method, "mauiWebber.useEmbedded", StringComparison.Ordinal)) {
             _updater.UseEmbeddedOnNextStartup();
             var startupFile = await _updater.ResolveStartupFileAsync().ConfigureAwait(false);
+            var embeddedUrl = await MainThread.InvokeOnMainThreadAsync(() => ToSourceUrl(startupFile)).ConfigureAwait(false);
             await ResolveAsync(request.Id, new MauiWebberRpcResponse {
                 Ok = true,
                 Data = new {
                     source = "embedded",
-                    url = ToSourceUrl(startupFile)
+                    url = embeddedUrl
                 }
             }).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(async () => {
@@ -711,12 +741,25 @@ public class MauiWebberPage : ContentPage {
         method is "mauiWebber.pullRemote" or "mauiWebber.clearSiteData";
 
     private void SetWebViewSource(string startupFile, string logName) {
+        if (_navigationHealthy && string.Equals(_displayedVersion, _updater.InstalledVersion, StringComparison.Ordinal)) {
+            _logger.Log("WebView.NavigationSkipped", $"same_version={_displayedVersion}");
+            return;
+        }
+        _navigationHealthy = false;
+        _displayedVersion = _updater.InstalledVersion;
 #if WINDOWS
         if (_windowsCoreWebView2 == null) {
             throw new InvalidOperationException("Windows WebView2 is unavailable; refusing navigation fallback.");
         }
         var sourceUrl = ToSourceUrl(startupFile);
         _windowsCoreWebView2.Navigate(sourceUrl);
+        _logger.Log(logName, $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
+#elif ANDROID
+        if (_webView.Handler?.PlatformView is not AndroidWebView androidView)
+            throw new InvalidOperationException("Android WebView is not ready for update activation.");
+        OnWebViewHandlerChanged(_webView, EventArgs.Empty);
+        var sourceUrl = ToSourceUrl(startupFile);
+        androidView.LoadUrl(sourceUrl);
         _logger.Log(logName, $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
 #else
         _webView.Source = new UrlWebViewSource {

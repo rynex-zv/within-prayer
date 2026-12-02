@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useConfirmedProjection } from "@/hooks/useProjection";
+import { useProjection } from "@/hooks/useProjection";
 import { appClient } from "@/client/appClient";
-import { getClientState } from "@/client/clientStore";
 
 export type HomeDeviceId = "phone" | "tablet" | "desktop" | "wide";
 export type HomeMode = "today" | "custom";
@@ -62,14 +61,10 @@ export function useDeviceClass(): HomeDeviceId {
   return device;
 }
 
-export function useHome() {
-  const data = useConfirmedProjection<HomeSnapshot>(PROJECTION);
+export function useHome(required = false) {
+  const { data, error: loadError, loading, refresh } = useProjection<HomeSnapshot>("home.getSnapshot", undefined, PROJECTION, required);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    await appClient.query<HomeSnapshot>({ name: "home.getSnapshot", domain: "home", projectionKey: PROJECTION });
-  }, []);
-  useEffect(() => { if (!getClientState().confirmed[PROJECTION]) void refresh(); }, [refresh]);
 
   const run = useCallback(async (name: string, payload?: unknown) => {
     setError(null);
@@ -85,7 +80,8 @@ export function useHome() {
 
   return {
     data,
-    error,
+    error: error ?? loadError,
+    loading,
     clearError: () => setError(null),
     refresh,
     setMode: (device: HomeDeviceId, mode: HomeMode) => run("home.setMode", { device, mode }),

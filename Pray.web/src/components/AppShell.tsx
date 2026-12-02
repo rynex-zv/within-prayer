@@ -8,6 +8,7 @@ import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
 import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
+import { ProjectionBoundary } from "@/components/ProjectionBoundary";
 
 const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings"];
 /** Routes without app navigation (full-screen flows). */
@@ -20,6 +21,7 @@ const INSPECTABLE_ROUTES = [
   "/qibla",
   "/tasbih",
   "/settings",
+  "/settings/home",
   "/settings/locations",
   "/settings/theme",
   "/settings/adhan",
@@ -346,7 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {languageProxy.errorTryAgain}
               </button>
             </div>
-          ) : children}
+          ) : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
           </div>
         </main>
         <ShakeDataResetButton />
