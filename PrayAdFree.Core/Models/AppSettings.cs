@@ -19,6 +19,8 @@ public sealed record AppSettings {
     public ClockFormat ClockFormat { get; init; } = ClockFormat.Auto;
     public int TextScale { get; init; }
     public TasbihSettings Tasbih { get; init; } = new TasbihSettings();
+    /// <summary>Customizable Home screen: one independent widget layout per device class.</summary>
+    public HomeLayoutSettings Home { get; init; } = new HomeLayoutSettings();
     public string Language { get; init; } = "auto";
     public bool LanguageSelected { get; init; }
     public ThemeMode ThemeMode { get; init; } = ThemeMode.Auto;

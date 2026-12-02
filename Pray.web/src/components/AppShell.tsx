@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { BottomTabs } from "./BottomTabs";
+import { BottomTabs, SideNav } from "./BottomTabs";
 import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, useAppStore } from "@/state/appStore";
 import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
@@ -10,6 +10,10 @@ import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 
 const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings"];
+/** Routes without app navigation (full-screen flows). */
+const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
+/** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/settings/home"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
@@ -311,19 +315,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <>{shell.bootstrapStatus === "error" ? <div role="alert">{shell.bootstrapError}</div> : children}</>;
   }
 
+  const showSideNav = !CHROMELESS_ROUTES.some((route) => pathname.startsWith(route));
+  const wideRoute = FULL_WIDTH_ROUTES.includes(pathname);
+
   return (
-    <div className="min-h-screen w-full bg-background md:h-screen md:overflow-hidden md:bg-[radial-gradient(ellipse_at_top,_color-mix(in_oklab,var(--color-primary)_12%,transparent),transparent_60%),radial-gradient(ellipse_at_bottom_right,_color-mix(in_oklab,var(--color-primary)_8%,transparent),transparent_55%)] md:flex md:items-center md:justify-center md:py-6 md:px-6">
+    <div className="min-h-screen w-full bg-background md:flex md:h-screen md:overflow-hidden">
+      {showSideNav ? <SideNav labels={languageProxy} /> : null}
       <div
-        className="relative mx-auto flex min-h-screen w-full max-w-md flex-col bg-background md:min-h-0 md:h-[min(940px,94vh)] md:max-h-[min(940px,94vh)] md:max-w-3xl lg:max-w-4xl xl:max-w-5xl md:rounded-[2.25rem] md:shadow-[0_40px_100px_-30px_oklch(0.2_0.04_220_/_0.35)] md:ring-1 md:ring-border/60 md:overflow-hidden"
+        className="relative flex min-h-screen w-full min-w-0 flex-1 flex-col bg-background md:min-h-0"
         data-selector-name="app-shell"
       >
         <main
           key={pathname}
           className={cn(
-			  "safe-top min-h-0 flex-1 px-4 pt-3 pb-24 animate-in fade-in duration-150 md:px-8 overflow-y-auto overflow-x-clip"
+			  "safe-top min-h-0 flex-1 px-4 pt-3 pb-24 animate-in fade-in duration-150 md:px-8 md:pt-6 md:pb-8 xl:px-10 overflow-y-auto overflow-x-clip"
           )}
           data-selector-name={`route:${pathname}`}
         >
+          <div className={cn("mx-auto w-full", wideRoute ? "max-w-[2400px]" : "max-w-3xl")}>
           {shell.bootstrapStatus === "error" ? (
             <div role="alert" data-selector-name="app:bootstrap-error" className="mx-auto mt-12 max-w-md rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-center">
               <h1 className="text-lg font-semibold text-destructive">{languageProxy.errorSomethingWentWrong}</h1>
@@ -338,6 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           ) : children}
+          </div>
         </main>
         <ShakeDataResetButton />
         {showTabs ? <BottomTabs labels={languageProxy} /> : null}

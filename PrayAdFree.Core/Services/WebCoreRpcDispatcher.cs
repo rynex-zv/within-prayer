@@ -13,6 +13,7 @@ public sealed class WebCoreRpcDispatcher {
     // Shared model (same as native). Domains that moved off WebState read and write it through these.
     private readonly InMemorySettingsRepository _settingsService;
     private readonly TasbihService _tasbih;
+    private readonly HomeLayoutService _home;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
@@ -25,6 +26,7 @@ public sealed class WebCoreRpcDispatcher {
         _state.EnsureDefaults();
         _settingsService = new InMemorySettingsRepository(settings ?? WebStateMigration.ToAppSettings(_state));
         _tasbih = new TasbihService(_settingsService);
+        _home = new HomeLayoutService(_settingsService);
         _shell = new AppShellService(_settingsService, () => _deviceLanguage);
         _location = new LocationService(_settingsService);
         _alerts = new PrayerAlertSettingsService(_settingsService, PrayerAlertPlatform.Browser);
@@ -87,6 +89,10 @@ public sealed class WebCoreRpcDispatcher {
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, CurrentLanguage),
 
+            "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
+            "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
+                _home.Execute(method, payload, CurrentLanguage),
+
             "alarm.getSnapshot" or "alarm.snooze" or "alarm.stop" => AlarmSnapshot(),
             "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, CurrentLanguage, new WebPrayerMonthFactory()),
             "alarm.test" => NativeAction("testAlarm", ok: false),
@@ -144,6 +150,7 @@ public sealed class WebCoreRpcDispatcher {
         projections = new {
             shell = _shell.Shell(),
             today = _schedule.Today(),
+            home = _home.Snapshot(CurrentLanguage),
             capabilities = new { platform = "browser", native = false, events = true }
         }
     };
