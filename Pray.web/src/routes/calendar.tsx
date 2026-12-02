@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
 import { executeProjectionCommand } from "@/client/applicationClient";
 import { Card } from "@/components/Card";
@@ -31,6 +31,15 @@ type Day = {
   occasionImportance?: string | null;
 };
 
+type CalendarMonth = { number: number; year: number; startDate: string; startWeekday: number; dayCount: number };
+type CalendarPeriod = {
+  year: number; month: number; startDate: string; endDate: string;
+  previousMonth: string; nextMonth: string; previousYear: string; nextYear: string;
+  yearStartDate: string; yearEndDate: string; alternateYearLabel: string; months: CalendarMonth[];
+};
+
+const weekdayKeys = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
+
 type Snapshot = {
   selectedMonth: string;
   selectedMonthValue: string;
@@ -40,6 +49,12 @@ type Snapshot = {
   monthNumber: number;
   statusMessage: string;
   days: Day[];
+  hijriDays: Day[];
+  contextDays: Day[];
+  anchorDate: string;
+  todayDate: string;
+  gregorian: CalendarPeriod;
+  hijriPeriod: CalendarPeriod;
 };
 
 type ViewMode = "year" | "month" | "week" | "day";
@@ -48,7 +63,7 @@ type CalendarMode = "gregorian" | "hijri";
 function CalendarPage() {
   usePageLog("calendar");
   const t = useAppLabels();
-  const { data, refresh, setData } = useProjection<Snapshot>("calendar.getSnapshot");
+  const { data, setData } = useProjection<Snapshot>("calendar.getSnapshot");
 
   const [view, setView] = useState<ViewMode>("month");
   const [mode, setMode] = useState<CalendarMode>("gregorian");
@@ -58,47 +73,45 @@ function CalendarPage() {
   if (!data) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
   const snapshot = data;
 
-  const selectedDay = selectedIso ? data.days.find((d) => d.sourceDate === selectedIso) ?? null : null;
-  const todayDay = data.days.find((d) => d.isToday) ?? null;
+  const period = mode === "hijri" ? data.hijriPeriod : data.gregorian;
+  const visibleData = { ...data, days: mode === "hijri" ? data.hijriDays : data.days };
+  const anchorIso = selectedIso ?? data.anchorDate;
+  const selectedDay = data.contextDays.find((d) => d.sourceDate === anchorIso) ?? visibleData.days[0];
+  const primaryHeader = view === "year"
+    ? `${period.year} · ${t("calMode_" + mode)}`
+    : view === "day" || view === "week"
+      ? (mode === "hijri" ? selectedDay?.hijri : selectedDay?.date)
+      : mode === "hijri" ? `${t("hijriMonth_" + period.month)} ${period.year}` : data.selectedMonth;
+  const secondaryHeader = view === "year"
+    ? `${period.yearStartDate} — ${period.yearEndDate}`
+    : mode === "hijri" ? (view === "month" ? `${period.startDate} — ${period.endDate}` : selectedDay?.date)
+      : view === "month" ? localizedHijriHeader(data, t) : selectedDay?.hijri;
 
-  async function navigate(direction: -1 | 1) {
+  async function selectDate(date: string, pickMonth = false) {
     if (busy) return;
     setBusy(true);
     try {
-    if (view === "month") {
-      const result = await executeProjectionCommand<Snapshot>(direction < 0 ? "calendar.previousMonth" : "calendar.nextMonth", "calendar.snapshot");
-      if (result.ok) setData(result.data);
-      setSelectedIso(null);
+      const result = await executeProjectionCommand<Snapshot>("calendar.setMonth", "calendar.snapshot", { month: date });
+      if (result.ok) {
+        setData(result.data);
+        setSelectedIso(null);
+        if (pickMonth) setView("month");
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function navigate(direction: -1 | 1) {
+    if (view === "year" || view === "month") {
+      await selectDate(view === "year"
+        ? direction < 0 ? period.previousYear : period.nextYear
+        : direction < 0 ? period.previousMonth : period.nextMonth);
       return;
     }
-
-    if (view === "year") {
-      const target = new Date(snapshot.yearNumber + direction, snapshot.monthNumber - 1, 1);
-      const month = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}`;
-      const result = await executeProjectionCommand<Snapshot>("calendar.setMonth", "calendar.snapshot", { month });
-      if (result.ok) setData(result.data);
-      setSelectedIso(null);
-      return;
-    }
-
-    const anchor = selectedDay ?? todayDay ?? snapshot.days[0];
-    if (!anchor) return;
-    const target = new Date(`${anchor.sourceDate}T12:00:00`);
-    target.setDate(target.getDate() + direction * (view === "week" ? 7 : 1));
-    const iso = target.toISOString().slice(0, 10);
-    const month = iso.slice(0, 7);
-    if (month !== snapshot.selectedMonthValue) {
-      const result = await executeProjectionCommand<Snapshot>("calendar.setMonth", "calendar.snapshot", { month });
-      if (result.ok) setData(result.data);
-    }
-    setSelectedIso(iso);
-    } finally {
-      setBusy(false);
-    }
+    await selectDate(shiftDate(anchorIso, direction * (view === "week" ? 7 : 1)));
   }
 
   return (
-    <div className="flex flex-col gap-3 pb-4">
+    <div className="calendar-page flex flex-col gap-4 pb-4" data-selector-name="calendar:page">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{t("calendar")}</h1>
         <PageLog page="calendar" />
@@ -111,17 +124,17 @@ function CalendarPage() {
             data-selector-name="calendar:previous"
             disabled={busy}
             className="rounded-full p-2 hover:bg-muted"
-            aria-label={t("previousMonth")}
+            aria-label={view === "month" ? t("previousMonth") : `${t("back")}: ${t("calView_" + view)}`}
           >
             <span dir="ltr"><ChevronLeft className="h-5 w-5" /></span>
           </button>
           <div className="flex flex-col items-center leading-tight" dir="auto">
             <div className="flex items-center gap-2 font-semibold">
               <CalendarDays className="h-4 w-4 text-primary" />
-              <span>{mode === "gregorian" ? data.selectedMonth : localizedHijriHeader(data, t)}</span>
+              <span>{primaryHeader}</span>
             </div>
             <div className="text-xs text-muted-foreground">
-              {mode === "gregorian" ? localizedHijriHeader(data, t) : data.selectedMonth}
+              {secondaryHeader}
             </div>
           </div>
           <button
@@ -129,7 +142,7 @@ function CalendarPage() {
             data-selector-name="calendar:next"
             disabled={busy}
             className="rounded-full p-2 hover:bg-muted"
-            aria-label={t("nextMonth")}
+            aria-label={view === "month" ? t("nextMonth") : `${t("next")}: ${t("calView_" + view)}`}
           >
             <span dir="ltr"><ChevronRight className="h-5 w-5" /></span>
           </button>
@@ -161,7 +174,7 @@ function CalendarPage() {
               try {
                 const result = await executeProjectionCommand<Snapshot>("calendar.today", "calendar.snapshot");
                 if (result.ok) setData(result.data);
-                setSelectedIso(new Date().toISOString().slice(0, 10));
+                setSelectedIso(null);
               } finally {
                 setBusy(false);
               }
@@ -190,29 +203,19 @@ function CalendarPage() {
       </Card>
 
       {view === "year" && (
-        <YearView data={data} mode={mode} onPickMonth={async (monthValue) => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            const result = await executeProjectionCommand<Snapshot>("calendar.setMonth", "calendar.snapshot", { month: monthValue });
-            if (result.ok) setData(result.data);
-            setView("month");
-          } finally {
-            setBusy(false);
-          }
-        }} />
+        <YearView data={data} mode={mode} disabled={busy} onPickMonth={(date) => void selectDate(date, true)} />
       )}
       {view === "month" && (
-        <MonthView data={data} mode={mode} onSelect={(iso) => setSelectedIso(iso)} />
+        <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} />
       )}
       {view === "week" && (
-        <WeekView data={data} mode={mode} anchorIso={selectedIso ?? todayDay?.sourceDate ?? data.days[0]?.sourceDate} onSelect={(iso) => setSelectedIso(iso)} t={t} />
+        <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
       )}
       {view === "day" && (
-        <DayView day={selectedDay ?? todayDay ?? data.days[0]} mode={mode} t={t} />
+        <DayView day={selectedDay} mode={mode} t={t} />
       )}
 
-      {selectedDay && view === "month" && (
+      {selectedIso && selectedDay && view === "month" && (
         <DayBottomSheet day={selectedDay} mode={mode} onClose={() => setSelectedIso(null)} t={t} />
       )}
     </div>
@@ -231,7 +234,6 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
   ];
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const weekdayKeys = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
   const t = useAppLabels();
 
   return (
@@ -357,50 +359,32 @@ function DayView({ day, mode, t }: { day: Day; mode: CalendarMode; t: (k: string
   );
 }
 
-function YearView({ data, mode, onPickMonth }: { data: Snapshot; mode: CalendarMode; onPickMonth: (monthValue: string) => void }) {
-  // Render 12 mini-months around selected year.
-  // We only have the currently-loaded month's days; use them for the current month,
-  // and render skeletons for the rest with the ability to jump to any.
+function YearView({ data, mode, disabled, onPickMonth }: { data: Snapshot; mode: CalendarMode; disabled: boolean; onPickMonth: (date: string) => void }) {
   const t = useAppLabels();
-  const year = data.yearNumber;
-  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => i + 1), []);
-
+  const period = mode === "hijri" ? data.hijriPeriod : data.gregorian;
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-      {months.map((m) => {
-        const isCurrent = m === data.monthNumber;
-        const monthValue = `${year}-${String(m).padStart(2, "0")}`;
-        const daysInMonth = new Date(year, m, 0).getDate();
+    <div className="calendar-year-grid" data-selector-name="calendar:year-grid">
+      {period.months.map((month) => {
+        const name = t(`${mode === "hijri" ? "hijriMonth" : "month"}_${month.number}`);
+        // Six fixed rows keep every month's heading and weekdays aligned, including February.
+        const cells = Array.from({ length: 42 }, (_, index) => {
+          const day = index - month.startWeekday + 1;
+          return day >= 1 && day <= month.dayCount ? day : null;
+        });
         return (
-          <button
-            key={m}
-            onClick={() => onPickMonth(monthValue)}
-            className={cn(
-              "rounded-xl border p-2 text-left transition",
-              isCurrent ? "border-primary bg-primary/5 ring-1 ring-primary/40" : "border-border/40 bg-card hover:bg-muted/60"
-            )}
-          >
-            <div className="mb-1 text-xs font-semibold">{t("month_" + m)}</div>
-            <div className="grid grid-cols-7 gap-[2px]">
-              {Array.from({ length: daysInMonth }, (_, i) => {
-                const dayNum = i + 1;
-                const iso = `${monthValue}-${String(dayNum).padStart(2, "0")}`;
-                const day = isCurrent ? data.days.find((d) => d.sourceDate === iso) : undefined;
-                const hasOccasion = !!day?.occasionKey;
-                const isToday = !!day?.isToday;
-                return (
-                  <div
-                    key={dayNum}
-                    className={cn(
-                      "aspect-square rounded-[3px] text-[8px] leading-none flex items-center justify-center tabular-nums",
-                      isToday && "bg-primary text-primary-foreground font-bold",
-                      !isToday && hasOccasion && "bg-accent/30 text-accent-foreground",
-                      !isToday && !hasOccasion && "text-muted-foreground"
-                    )}
-                  >
-                    {mode === "gregorian" ? dayNum : day?.hijriDay ?? dayNum}
-                  </div>
-                );
+          <button key={month.number} disabled={disabled} onClick={() => onPickMonth(month.startDate)}
+            data-selector-name={`calendar:year-month:${month.number}`}
+            aria-label={`${name} ${period.year}`}
+            className={cn("calendar-mini-month rounded-xl border bg-card text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-primary",
+              month.number === period.month ? "border-primary ring-1 ring-primary/40" : "border-border")}>
+            <div className="calendar-month-heading font-bold">{name}</div>
+            <div className="grid grid-cols-7 gap-1">
+              {weekdayKeys.map(key => <span key={key} className="calendar-weekday text-center font-semibold text-muted-foreground">{t(key)}</span>)}
+              {cells.map((day, index) => {
+                const iso = day ? shiftDate(month.startDate, day - 1) : "";
+                return <span key={index} data-date={iso || undefined}
+                  className={cn("calendar-mini-day flex items-center justify-center rounded-md font-medium tabular-nums",
+                    iso === data.todayDate ? "bg-primary font-bold text-primary-foreground" : "text-foreground")}>{day}</span>;
               })}
             </div>
           </button>
@@ -411,6 +395,12 @@ function YearView({ data, mode, onPickMonth }: { data: Snapshot; mode: CalendarM
 }
 
 /* ---------- Helpers ---------- */
+
+function shiftDate(iso: string, offset: number) {
+  const date = new Date(`${iso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
 
 function localizedHijriHeader(data: Snapshot, t: (k: string) => string) {
   const first = data.days[0];

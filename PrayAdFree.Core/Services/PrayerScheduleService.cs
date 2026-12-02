@@ -171,7 +171,7 @@ public sealed class PrayerScheduleService {
         _calendar.NormalizeMonth(_getMonth() ?? LocalNow(settings));
 
     private object SetMonth(DateTime month) {
-        _setMonth(_calendar.NormalizeMonth(month));
+        _setMonth(month.Date);
         return Calendar(null);
     }
 
@@ -179,13 +179,22 @@ public sealed class PrayerScheduleService {
         var settings = Settings();
         var language = settings.Language;
         if (!string.IsNullOrWhiteSpace(monthValue)) {
-            if (!DateTime.TryParseExact(monthValue + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) {
-                throw new ArgumentException($"Invalid calendar month '{monthValue}'. Expected yyyy-MM.", "month");
+            if (!DateTime.TryParseExact(monthValue, new[] { "yyyy-MM", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) {
+                throw new ArgumentException($"Invalid calendar month '{monthValue}'. Expected yyyy-MM or yyyy-MM-dd.", "month");
             }
-            _setMonth(_calendar.NormalizeMonth(parsed));
+            _setMonth(parsed.Date);
         }
 
-        var selected = SelectedMonth(settings);
+        var anchor = (_getMonth() ?? LocalNow(settings)).Date;
+        var selected = _calendar.NormalizeMonth(anchor);
+        var gregorian = CalendarPeriodPresenter.Build(anchor, false);
+        var hijriPeriod = CalendarPeriodPresenter.Build(anchor, true);
+        var gregorianStart = DateTime.ParseExact(gregorian.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var hijriStart = DateTime.ParseExact(hijriPeriod.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var gregorianEnd = DateTime.ParseExact(gregorian.EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var hijriEnd = DateTime.ParseExact(hijriPeriod.EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var rangeStart = (gregorianStart < hijriStart ? gregorianStart : hijriStart).AddDays(-7);
+        var rangeEnd = (gregorianEnd > hijriEnd ? gregorianEnd : hijriEnd).AddDays(7);
         var today = DateOnly.FromDateTime(LocalNow(settings));
         var culture = DisplayCulture(language);
         // Every calendar day is shown; a polar day (no sunrise/sunset) keeps its dates and shows no times.
@@ -193,9 +202,9 @@ public sealed class PrayerScheduleService {
         var month = new PrayerMonth {
             Year = selected.Year,
             Month = selected.Month,
-            Days = Enumerable.Range(1, DateTime.DaysInMonth(selected.Year, selected.Month))
-                .Select(dayNumber => {
-                    var date = new DateOnly(selected.Year, selected.Month, dayNumber);
+            Days = Enumerable.Range(0, (rangeEnd - rangeStart).Days + 1)
+                .Select(offset => {
+                    var date = DateOnly.FromDateTime(rangeStart.AddDays(offset));
                     if (_months.TryBuildDay(settings, date) is { } day) return day;
                     unavailable.Add(date);
                     return _months.UnavailableDay(settings, date);
@@ -208,7 +217,7 @@ public sealed class PrayerScheduleService {
             .GroupBy(item => (item.HijriMonth, item.HijriDay))
             .ToDictionary(group => group.Key, group => group.First());
 
-        var days = rows.Select((row, index) => {
+        var contextDays = rows.Select((row, index) => {
             var hijri = month.Days[index].Hijri;
             var hijriDay = int.TryParse(hijri.Day, out var parsedDay) ? parsedDay : 0;
             var hijriMonth = HijriMonthNumber(hijri.Month);
@@ -218,7 +227,7 @@ public sealed class PrayerScheduleService {
                 sourceDate = row.SourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 weekday = (int)row.SourceDate.DayOfWeek,
                 dayNumber = row.SourceDate.Day,
-                date = row.Date,
+                date = row.SourceDate.ToDateTime(TimeOnly.MinValue).ToString("dd MMM yyyy", culture),
                 hijri = LocalizedHijri(hijri, language),
                 hijriDay,
                 hijriMonth,
@@ -237,6 +246,8 @@ public sealed class PrayerScheduleService {
             };
         }).ToArray();
 
+        var days = contextDays.Where(day => day.sourceDate.StartsWith(selected.ToString("yyyy-MM", CultureInfo.InvariantCulture), StringComparison.Ordinal)).ToArray();
+        var hijriDays = contextDays.Where(day => day.hijriMonth == hijriPeriod.Month && day.hijriYear == hijriPeriod.Year).ToArray();
         var first = days.FirstOrDefault();
         var last = days.LastOrDefault();
         var hijriMonthLabel = first is null ? ""
@@ -252,6 +263,12 @@ public sealed class PrayerScheduleService {
             hijriMonthLabel,
             statusMessage = unavailable.Count > 0 ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey) : "",
             days,
+            hijriDays,
+            contextDays,
+            anchorDate = anchor.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            todayDate = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            gregorian,
+            hijriPeriod,
             madhhab = settings.Madhhab.ToString(),
             isRtl = WebCatalog.IsRtl(language)
         };
