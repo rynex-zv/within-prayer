@@ -170,9 +170,9 @@ function AboutPage() {
         <Card className="space-y-2">
           <div className="text-sm font-semibold">{info.contact}</div>
           <div className="space-y-1 text-sm">
-            <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" />{info.email}</div>
-            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" />{info.phone}</div>
-            <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" />{info.website}</div>
+            <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.email}</bdi></div>
+            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.phone}</bdi></div>
+            <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.website}</bdi></div>
             <p className="text-xs text-muted-foreground">{info.websiteNote}</p>
           </div>
         </Card>
@@ -197,7 +197,7 @@ function AboutPage() {
         </Card>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => platformIntents.openEmail(info.email)} className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Mail className="h-4 w-4" /> {t("emailRynex")}</button>
-          <button onClick={() => platformIntents.call(info.phone)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Phone className="h-4 w-4" /> {t("callRynex")} {info.phone}</button>
+          <button onClick={() => platformIntents.call(info.phone)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Phone className="h-4 w-4" /> {t("callRynex")} <bdi dir="ltr">{info.phone}</bdi></button>
           <button onClick={() => platformIntents.openUrl(info.website)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Globe className="h-4 w-4" /> {t("openWebsite")}</button>
           <button onClick={() => platformIntents.reportIssue()} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Bug className="h-4 w-4" /> {t("report")}</button>
           <DownloadControl state={downloadState} label={t} />
@@ -205,13 +205,14 @@ function AboutPage() {
         </div>
         <div className="grid gap-2">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="remote-web-url">{t("remoteWebBundleUrl")}</label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <input
               id="remote-web-url"
+              dir="ltr"
               value={remoteUrl}
               onChange={(event) => setRemoteUrl(event.currentTarget.value)}
               data-selector-name="about:remote-web-url"
-              className="min-h-10 rounded-md border border-input bg-card px-3 py-2 text-sm"
+              className="w-full min-w-0 min-h-10 rounded-md border border-input bg-card px-3 py-2 text-sm"
               inputMode="url"
               spellCheck={false}
             />
