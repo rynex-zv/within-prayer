@@ -14,6 +14,13 @@ namespace PrayAdFree.Core.Services;
 public sealed class WebPrayerMonthFactory {
     public const string EngineId = "SharedCoreAdhan";
 
+    // Computed days, keyed by every input BuildDay reads. The calendar alone computes ~45 days per call (16-22 ms in
+    // interpreted WebAssembly); navigating months, reopening Today and widgets all reuse them. PrayerDay is
+    // immutable, so sharing instances is safe. null = polar day (no times).
+    private static readonly Dictionary<string, PrayerDay?> DayCache = new(StringComparer.Ordinal);
+    private static readonly Lock DayCacheGate = new();
+    private const int DayCacheLimit = 1500;
+
     public PrayerMonth BuildMonth(AppSettings settings, int year, int month) {
         return new PrayerMonth {
             Year = year,
@@ -38,6 +45,14 @@ public sealed class WebPrayerMonthFactory {
         }
     }
 
+    private static string DayKey(AppSettings settings, DateOnly date, Models.CalculationMethod method) {
+        var l = settings.Location;
+        var o = settings.Offsets;
+        var a = settings.SunAngles;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{date:yyyy-MM-dd}|{l.Latitude:R}|{l.Longitude:R}|{l.TimeZoneId}|{method}|{settings.Madhhab}|{settings.HighLatitudeRule}|{a.Fajr:R},{a.Isha:R}|{o.Imsak},{o.Fajr},{o.Sunrise},{o.Dhuhr},{o.Asr},{o.Maghrib},{o.Isha}");
+    }
+
     /// <summary>A day without prayer times (only its date and Hijri date), for calendars that show polar days.</summary>
     public PrayerDay UnavailableDay(AppSettings settings, DateOnly date) => new() {
         Date = date,
@@ -49,7 +64,24 @@ public sealed class WebPrayerMonthFactory {
         if (!IsValidCoordinate(settings.Location.Latitude, settings.Location.Longitude)) {
             throw new InvalidOperationException("Location is missing or invalid. Enable GPS or set a manual city.");
         }
+        var key = DayKey(settings, date, ResolveMethod(settings));
+        lock (DayCacheGate) {
+            if (DayCache.TryGetValue(key, out var cached)) return cached ?? throw new PrayerTimesUnavailableException(date);
+        }
+        PrayerDay? result;
+        try {
+            result = ComputeDay(settings, date);
+        } catch (PrayerTimesUnavailableException) {
+            result = null;
+        }
+        lock (DayCacheGate) {
+            if (DayCache.Count >= DayCacheLimit) DayCache.Clear();
+            DayCache[key] = result;
+        }
+        return result ?? throw new PrayerTimesUnavailableException(date);
+    }
 
+    private PrayerDay ComputeDay(AppSettings settings, DateOnly date) {
         var coordinates = new Coordinates(settings.Location.Latitude, settings.Location.Longitude);
         var parameters = BuildParameters(settings);
         var calculated = new Batoulapps.Adhan.PrayerTimes(

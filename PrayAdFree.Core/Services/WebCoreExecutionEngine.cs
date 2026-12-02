@@ -25,12 +25,24 @@ public static class WebCoreExecutionEngine {
 
     public static WebExecutionResult Execute(string? stateJson, string method, JsonElement payload) {
         lock (ResidentGate) {
-            var dispatcher = _resident is not null && stateJson is not null && string.Equals(stateJson, _residentState, StringComparison.Ordinal)
-                ? _resident
-                : Create(stateJson);
+            var reused = _resident is not null && stateJson is not null && string.Equals(stateJson, _residentState, StringComparison.Ordinal);
+            var dispatcher = reused ? _resident! : Create(stateJson);
             _resident = null; // a failed dispatch may leave partial changes; only a completed call is reusable
+            var settingsBefore = dispatcher.CaptureSettings();
             var data = dispatcher.Dispatch(method, payload);
             var events = dispatcher.DrainEvents();
+            // Read-only calls do not change the state (guarded by a test over every query), so the ~10 KB state is
+            // not serialized again just to find that out. Bootstrap resets session state and is always serialized.
+            // Only for a state this engine produced itself (canonical form); anything else is restored, migrated and
+            // re-captured as before.
+            // A query that saved settings (e.g. Tasbih writing its default presets on first read) is captured fully:
+            // every save replaces the settings instance, so an unchanged reference means nothing was saved.
+            if (reused && !ForceFullCapture && ReferenceEquals(settingsBefore, dispatcher.CaptureSettings()) &&
+                WebContractExporter.Classify(method) == RpcOperationKind.Query && method != "app.bootstrap") {
+                _resident = dispatcher;
+                _residentState = stateJson;
+                return new WebExecutionResult(data, events, stateJson, StateChanged: false);
+            }
             var replacement = JsonSerializer.Serialize(
                 new WebExecutionState(dispatcher.CaptureState(), dispatcher.CaptureRevision(), dispatcher.CaptureSettings(), WebStateMigration.CurrentLevel),
                 CoreJsonContext.Default.WebExecutionState);
@@ -39,6 +51,9 @@ public static class WebCoreExecutionEngine {
             return new WebExecutionResult(data, events, replacement, !string.Equals(replacement, stateJson, StringComparison.Ordinal));
         }
     }
+
+    /// <summary>Tests turn this on to prove that read-only calls really leave the state unchanged.</summary>
+    public static bool ForceFullCapture { get; set; }
 
     private static WebCoreRpcDispatcher Create(string? stateJson) {
         var persisted = Restore(stateJson);
