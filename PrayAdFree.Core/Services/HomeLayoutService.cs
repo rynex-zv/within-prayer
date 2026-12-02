@@ -34,7 +34,7 @@ public sealed class HomeLayoutService {
 
     /// <summary>Every Home widget and the only sizes it may take (width × height in grid cells).</summary>
     public static readonly IReadOnlyList<WidgetDefinition> Widgets = [
-        new("ruler", [new(3, 1), new(3, 2), new(1, 3)]),
+        new("ruler", [new(3, 1), new(3, 2), new(4, 1), new(2, 1), new(2, 2), new(1, 2), new(1, 3), new(1, 4)]),
         new("sunPath", [new(2, 1), new(2, 2), new(3, 2)]),
         new("nextPrayer", [new(1, 1), new(2, 1)]),
         new("prayerList", [new(1, 2), new(2, 2), new(3, 1)]),

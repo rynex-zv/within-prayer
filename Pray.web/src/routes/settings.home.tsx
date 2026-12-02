@@ -160,7 +160,13 @@ function HomeSettingsPage() {
                 onMove={(id, column, row) => { void home.moveWidget(device, id, column, row); }}
                 onSwap={(first, second) => { void home.swapWidgets(device, first, second); }}
                 onResize={(id, size) => { void home.resizeWidget(device, id, size); }}
-                onAddAt={(column, row) => { setAddCell({ column, row }); setSelectedId(null); }}
+                onAddAt={(column, row) => {
+                  setAddCell({ column, row });
+                  setSelectedId(null);
+                  // On phones the library sits below the grid: bring it into view so the "+" visibly does something.
+                  requestAnimationFrame(() => document.querySelector('[data-selector-name="home:library"]')?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                }}
+                onRemove={(id) => { void home.removeWidget(device, id); if (selectedId === id) setSelectedId(null); }}
               />
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Plus, ArrowLeftRight } from "lucide-react";
+import { Plus, ArrowLeftRight, X } from "lucide-react";
 import type { HomeDevice, HomeItem, HomeSize } from "@/domains/home/homeClient";
 import { HOME_WIDGETS } from "@/components/home/HomeWidgets";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -33,6 +33,7 @@ type Props = {
   onSwap?: (first: string, second: string) => void;
   onResize?: (id: string, size: HomeSize) => void;
   onAddAt?: (column: number, row: number) => void;
+  onRemove?: (id: string) => void;
 };
 
 /**
@@ -40,7 +41,7 @@ type Props = {
  * with the pointer (mouse or touch): dropped on another widget it swaps places, dropped on free cells it moves there,
  * and its corner handle snaps to the nearest size the widget allows.
  */
-export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, selectedId, onSelect, onMove, onSwap, onResize, onAddAt }: Props) {
+export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, selectedId, onSelect, onMove, onSwap, onResize, onAddAt, onRemove }: Props) {
   const L = useAppLabels();
   const rtl = useAppStore((state) => state.direction) === "rtl";
   const gridRef = useRef<HTMLDivElement>(null);
@@ -212,11 +213,27 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
                     <ArrowLeftRight className="h-5 w-5" />
                   </span>
                 ) : null}
-                {selected && item.sizes.length > 1 ? (
+                {onRemove ? (
+                  <button
+                    type="button"
+                    aria-label={`${L("homeRemove")}: ${item.label}`}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}
+                    className="absolute -top-2 -end-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-background bg-destructive text-destructive-foreground shadow"
+                    data-selector-name={`home:remove:${item.id}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+                {item.sizes.length > 1 ? (
                   <span
                     role="presentation"
+                    title={L("homeSize")}
                     onPointerDown={(event) => begin(event, item, "resize")}
-                    className="absolute -bottom-2 -end-2 h-6 w-6 cursor-nwse-resize rounded-full border-[3px] border-background bg-card-foreground"
+                    className={cn(
+                      "absolute -bottom-2 -end-2 z-10 h-7 w-7 cursor-nwse-resize rounded-full border-[3px] border-background",
+                      selected ? "bg-card-foreground" : "bg-muted-foreground/70",
+                    )}
                     data-selector-name={`home:resize:${item.id}`}
                   />
                 ) : null}
