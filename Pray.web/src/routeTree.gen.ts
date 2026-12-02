@@ -14,6 +14,7 @@ import { Route as TestRouteImport } from './routes/test'
 import { Route as TasbihRouteImport } from './routes/tasbih'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as QiblaRouteImport } from './routes/qibla'
+import { Route as QadaRouteImport } from './routes/qada'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as AlarmRouteImport } from './routes/alarm'
@@ -53,6 +54,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const QiblaRoute = QiblaRouteImport.update({
   id: '/qibla',
   path: '/qibla',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QadaRoute = QadaRouteImport.update({
+  id: '/qada',
+  path: '/qada',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AlarmRoute: typeof AlarmRoute
   CalendarRoute: typeof CalendarRoute
   OnboardingRoute: typeof OnboardingRoute
+  QadaRoute: typeof QadaRoute
   QiblaRoute: typeof QiblaRoute
   SettingsRoute: typeof SettingsRouteWithChildren
   TasbihRoute: typeof TasbihRoute
@@ -314,6 +327,13 @@ declare module '@tanstack/react-router' {
       path: '/qibla'
       fullPath: '/qibla'
       preLoaderRoute: typeof QiblaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qada': {
+      id: '/qada'
+      path: '/qada'
+      fullPath: '/qada'
+      preLoaderRoute: typeof QadaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -461,6 +481,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlarmRoute: AlarmRoute,
   CalendarRoute: CalendarRoute,
   OnboardingRoute: OnboardingRoute,
+  QadaRoute: QadaRoute,
   QiblaRoute: QiblaRoute,
   SettingsRoute: SettingsRouteWithChildren,
   TasbihRoute: TasbihRoute,

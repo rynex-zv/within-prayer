@@ -14,6 +14,7 @@ public sealed class WebCoreRpcDispatcher {
     private readonly InMemorySettingsRepository _settingsService;
     private readonly TasbihService _tasbih;
     private readonly HomeLayoutService _home;
+    private readonly QadaService _qada;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
@@ -27,6 +28,7 @@ public sealed class WebCoreRpcDispatcher {
         _settingsService = new InMemorySettingsRepository(settings ?? WebStateMigration.ToAppSettings(_state));
         _tasbih = new TasbihService(_settingsService);
         _home = new HomeLayoutService(_settingsService);
+        _qada = new QadaService(_settingsService);
         _shell = new AppShellService(_settingsService, () => _deviceLanguage);
         _location = new LocationService(_settingsService);
         _alerts = new PrayerAlertSettingsService(_settingsService, PrayerAlertPlatform.Browser);
@@ -89,6 +91,11 @@ public sealed class WebCoreRpcDispatcher {
             "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" => _tasbih.Execute(method, payload, CurrentLanguage),
+
+            "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.addSegment" or "qada.updateSegment" or
+            "qada.removeSegment" or "qada.addManual" or "qada.importBalance" or "qada.setMargin" or "qada.setOwed" or
+            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" =>
+                _qada.Execute(method, payload, CurrentLanguage),
 
             "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
             "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
