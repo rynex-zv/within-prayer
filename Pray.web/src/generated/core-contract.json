@@ -37,6 +37,17 @@
     "tasbih.updateItem",
     "tasbih.moveItem",
     "tasbih.removeItem",
+    "home.getSnapshot",
+    "home.export",
+    "home.import",
+    "home.setMode",
+    "home.addWidget",
+    "home.moveWidget",
+    "home.swapWidgets",
+    "home.resizeWidget",
+    "home.removeWidget",
+    "home.copyLayout",
+    "home.reset",
     "alarm.getSnapshot",
     "alerts.getUpcoming",
     "alarm.snooze",
@@ -252,6 +263,61 @@
       "name": "tasbih.removeItem",
       "kind": "command",
       "domain": "tasbih"
+    },
+    {
+      "name": "home.getSnapshot",
+      "kind": "query",
+      "domain": "home"
+    },
+    {
+      "name": "home.export",
+      "kind": "query",
+      "domain": "home"
+    },
+    {
+      "name": "home.import",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.setMode",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.addWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.moveWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.swapWidgets",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.resizeWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.removeWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.copyLayout",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.reset",
+      "kind": "command",
+      "domain": "home"
     },
     {
       "name": "alarm.getSnapshot",

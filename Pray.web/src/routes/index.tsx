@@ -11,6 +11,10 @@ import { useAppLabels } from "@/hooks/useAppLabels";
 import { Link } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
+import { useDeviceClass, useHome } from "@/domains/home/homeClient";
+import { HomeGrid } from "@/components/home/HomeGrid";
+import { LayoutGrid } from "lucide-react";
+import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
 const MAX_TIMER_MS = 2_147_000_000;
@@ -19,11 +23,51 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [],
   }),
-  component: TodayPage,
+  component: HomePage,
 });
 
 function Time({ children }: { children: string }) {
   return <span dir="ltr" className="font-medium tabular-nums">{children}</span>;
+}
+
+/** Home: the Today page by default, or this device class's own widget grid when the user customized it. */
+function HomePage() {
+  const device = useDeviceClass();
+  const { data: home } = useHome();
+  const layout = home?.devices[device];
+  if (layout?.mode === "custom") return <CustomHome device={device} />;
+  return <TodayPage />;
+}
+
+function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
+  usePageLog("home");
+  const L = useAppLabels();
+  const { data: today } = useToday();
+  const { data: home } = useHome();
+  const layout = home?.devices[device];
+  if (!layout) return <SkeletonToday />;
+  return (
+    <div className="flex flex-col gap-4" data-selector-name="home:custom">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold">{today?.gregorianDate ?? ""}</h1>
+          <p className="truncate text-sm text-muted-foreground">{[today?.hijriDate, today?.locationTitle].filter(Boolean).join(" · ")}</p>
+        </div>
+        <Link
+          to="/settings/home"
+          className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm hover:border-primary"
+          data-selector-name="home:edit"
+        >
+          <LayoutGrid className="h-4 w-4" />{L("homeEditLayout")}
+        </Link>
+      </header>
+      {layout.items.length ? (
+        <HomeGrid device={layout} />
+      ) : (
+        <Link to="/settings/home" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
+      )}
+    </div>
+  );
 }
 
 function TodayPage() {
@@ -132,7 +176,7 @@ function TodayPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       {locationRuntime.status === "choice-required" ? (
         <LocationRecovery error={locationRuntime.error} compact />
       ) : null}
@@ -146,7 +190,6 @@ function TodayPage() {
           {formatWebVersionLabel(L, webVersion)}
         </div>
       ) : null}
-
 
       <Card className="flex items-center justify-between">
         <div className="flex items-start gap-2">
@@ -327,63 +370,6 @@ function LocationRecovery({ error, compact = false }: { error?: string; compact?
       </Link>
     </div>
   );
-}
-
-function formatCountdown(now: Date, nextPrayerAt?: number, coreCountdown = ""): string {
-  if (!Number.isFinite(nextPrayerAt)) return coreCountdown;
-  const remaining = Math.max(0, Math.floor(((nextPrayerAt ?? 0) - now.getTime()) / 1000));
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const seconds = remaining % 60;
-  return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-}
-
-function readNextPrayerTimestampFromSnapshot(data?: { nextPrayerAt?: number; nextPrayerDayId?: string; todayTimings?: { timestamp?: number; isNext?: boolean }[] } | null): number | undefined {
-  const direct = explicitTimestamp(data?.nextPrayerAt);
-  if (direct) return direct;
-  if (data?.nextPrayerDayId === "tomorrow") return undefined;
-  return explicitTimestamp(data?.todayTimings?.find((timing) => timing.isNext)?.timestamp);
-}
-
-function calculatePrayerProgress(now: Date, data?: { nextPrayerAt?: number; nextPrayerDayId?: string; todayTimings: { id?: string; timestamp?: number; isNext?: boolean }[] } | null): { percent: number } {
-  const nextPrayerAt = readNextPrayerTimestampFromSnapshot(data);
-  if (!data || !nextPrayerAt) return { percent: 0 };
-  const current = now.getTime();
-  const nextIndex = data.nextPrayerDayId !== "tomorrow"
-    ? data.todayTimings.findIndex((timing) => timing.isNext)
-    : -1;
-  const previous = explicitTimestamp(
-    nextIndex > 0
-      ? data.todayTimings[nextIndex - 1]?.timestamp
-      : data.nextPrayerDayId === "tomorrow"
-        ? data.todayTimings[data.todayTimings.length - 1]?.timestamp
-        : data.todayTimings
-          .map((timing) => timing.timestamp)
-          .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value <= current)
-          .sort((a, b) => b - a)[0],
-  );
-  if (!previous || nextPrayerAt <= previous) return { percent: 0 };
-  const percent = ((current - previous) / (nextPrayerAt - previous)) * 100;
-  return { percent: Math.max(0, Math.min(100, percent)) };
-}
-
-function explicitTimestamp(value?: number): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function formatTimingRemaining(now: Date, timestamp: number | undefined, label: (key: string) => string): string {
-  if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return "";
-  const diffSeconds = Math.floor((timestamp - now.getTime()) / 1000);
-  if (diffSeconds <= 0) return label("prayerPassed");
-  const value = formatShortDuration(diffSeconds);
-  return label("remainingIn").replace("{0}", value);
-}
-
-function formatShortDuration(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours <= 0) return `${minutes}m`;
-  return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
 }
 
 function buildPrayerTimesShareText(

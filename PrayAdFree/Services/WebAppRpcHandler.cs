@@ -28,6 +28,7 @@ public sealed class NativeAppBackend {
     private readonly ApplicationOperationCoalescer _operations;
     private readonly WidgetProfileService _widgets;
     private readonly TasbihService _tasbihService;
+    private readonly HomeLayoutService _homeService;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
@@ -68,6 +69,7 @@ public sealed class NativeAppBackend {
         _today = today;
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
+        _homeService = new HomeLayoutService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
@@ -205,6 +207,9 @@ public sealed class NativeAppBackend {
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" =>
                 _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
+            "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
+            "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
+                _homeService.Execute(method, payload, _shell.Language()),
             "alarm.getSnapshot" => await GetAlarmSnapshotAsync().ConfigureAwait(false),
             "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, _shell.Language(), new WebPrayerMonthFactory()),
             "alarm.snooze" => await SnoozeAlarmAsync(payload).ConfigureAwait(false),
@@ -288,6 +293,7 @@ public sealed class NativeAppBackend {
             projections = new {
                 shell = _shell.Shell(),
                 today,
+                home = _homeService.Snapshot(_shell.Language()),
                 alarm = alarm.Snapshot,
                 // `automation` tells test drivers that writes go to the isolated automation data, never the user's settings.
                 capabilities = new { platform = DeviceInfo.Platform.ToString().ToLowerInvariant(), native = true, events = true, automation = AutomationRuntime.IsEnabled }
