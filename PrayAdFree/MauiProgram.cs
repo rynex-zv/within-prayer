@@ -23,6 +23,8 @@ namespace Pray_Ad_Free {
             LocalizationBootstrapper.EnsureInitialized();
 
             var builder = MauiApp.CreateBuilder();
+            // Label tables (~33 KB) inside bridge answers are serialized once per language (same bytes as before).
+            MauiWebberPage.AddJsonConverter(new PrayAdFree.Core.Services.CachedLabelsJsonConverter());
             builder
                 .UseMauiApp<App>()
                 .ConfigureMauiHandlers(handlers => {
