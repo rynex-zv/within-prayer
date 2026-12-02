@@ -39,6 +39,7 @@ async function walk(dir) {
       files.push(...await walk(path));
     } else if (
       entry.name !== 'webber-manifest.json' &&
+      entry.name !== 'pray-sw.js' &&
       entry.name !== 'version.web.info' &&
       entry.name !== 'version.web.json' &&
       entry.name !== 'web.config' &&
@@ -56,6 +57,12 @@ const release = JSON.parse(await readFile(resolve(rootPath, '..', 'release.web.j
 const cacheEpoch = Number.parseInt(process.env.PRAY_WEB_CACHE_EPOCH ?? String(release.cacheEpoch), 10);
 const safeCacheEpoch = Number.isFinite(cacheEpoch) && cacheEpoch >= 0 ? cacheEpoch : 1;
 const displayVersion = process.env.PRAY_WEB_VERSION || `0.0.${safeCacheEpoch}.${build}`;
+// fetch(file://...) is unsupported by Android WebView. Keep the downloaded
+// interface's own version readable without network or a newer native API.
+const entryPath = join(rootPath, 'index.html');
+const entryHtml = (await readFile(entryPath, 'utf8'))
+  .replace(/\s*<meta name="pray-web-version"[^>]*>/g, '');
+await writeFile(entryPath, entryHtml.replace('</head>', `    <meta name="pray-web-version" content="${displayVersion}" />\n  </head>`));
 const minimumSupportedVersion = process.env.PRAY_WEB_MIN_VERSION || `0.0.${safeCacheEpoch}.0`;
 const contract = JSON.parse(await readFile(contractPath, 'utf8'));
 const versionMetadata = {

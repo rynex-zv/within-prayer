@@ -78,6 +78,9 @@ function CalendarPage() {
   const sidePanel = device === "desktop" || device === "wide";
 
   if (!data) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+  if (!data.gregorian || !data.hijriPeriod || !data.contextDays) {
+    return <InstalledCalendarMonth data={data} setData={setData} />;
+  }
   const snapshot = data;
 
   const period = mode === "hijri" ? data.hijriPeriod : data.gregorian;
@@ -236,6 +239,37 @@ function CalendarPage() {
       {!sidePanel && selectedIso && selectedDay && view === "month" && (
         <DayBottomSheet day={selectedDay} mode={mode} onClose={() => setSelectedIso(null)} t={t} />
       )}
+    </div>
+  );
+}
+
+// Installed hosts can return the original monthly projection. Display those
+// authoritative prayer rows directly; newer period projections are optional.
+function InstalledCalendarMonth({ data, setData }: { data: Snapshot; setData: (data: Snapshot) => void }) {
+  const t = useAppLabels();
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const selected = data.days.find(day => day.sourceDate === selectedIso);
+  const update = async (method: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await executeProjectionCommand<Snapshot>(method, "calendar.snapshot");
+      if (result.ok) { setData(result.data); setSelectedIso(null); }
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className="calendar-page flex flex-col gap-4" data-selector-name="calendar:page">
+      <h1 className="text-xl font-bold">{t("calendar")}</h1>
+      <Card className="flex items-center justify-between gap-3">
+        <button type="button" disabled={busy} onClick={() => void update("calendar.previousMonth")} aria-label={t("previousMonth")} data-selector-name="calendar:previous" className="rounded-full p-3 hover:bg-muted"><ChevronLeft className="h-5 w-5" /></button>
+        <div className="text-center"><div className="font-semibold">{data.selectedMonth}</div><div className="text-xs text-muted-foreground">{data.hijriMonthLabel}</div></div>
+        <button type="button" disabled={busy} onClick={() => void update("calendar.nextMonth")} aria-label={t("nextMonth")} data-selector-name="calendar:next" className="rounded-full p-3 hover:bg-muted"><ChevronRight className="h-5 w-5" /></button>
+      </Card>
+      <button type="button" disabled={busy} onClick={() => void update("calendar.today")} className="self-center rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">{t("today")}</button>
+      {data.statusMessage ? <p className="text-sm text-muted-foreground">{data.statusMessage}</p> : null}
+      <MonthView data={data} mode="gregorian" onSelect={setSelectedIso} selectedIso={selectedIso} />
+      {selected ? <DayBottomSheet day={selected} mode="gregorian" onClose={() => setSelectedIso(null)} t={t} /> : null}
     </div>
   );
 }

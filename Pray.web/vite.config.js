@@ -52,7 +52,11 @@ export default defineConfig({
     tailwindcss(),
   ],
   root: 'src',
-  base: process.env.PRAY_WEB_TARGET === 'phone' ? './' : '/',
+  // The published web bundle is also downloaded by installed MAUI apps and opened
+  // from file://. Vite's lazy-import CSS preload URLs must resolve beside their
+  // module, rather than at file:///assets/. build.mjs roots the HTML entry URLs
+  // for HTTP deep links; installed updaters already rewrite those HTML URLs.
+  base: './',
   // src/public only holds the installer feed (/downloads, ~1.7 GB of APK/EXE). The embedded phone bundle never
   // ships it (build.mjs deleted it afterwards), so don't copy it at all: faster, and no EBUSY on locked installers.
   publicDir: process.env.PRAY_WEB_TARGET === 'phone' ? false : 'public',

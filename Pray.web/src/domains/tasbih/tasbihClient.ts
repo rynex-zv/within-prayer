@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useConfirmedProjection } from "@/hooks/useProjection";
+import { useProjection } from "@/hooks/useProjection";
 import { appClient } from "@/client/appClient";
 import { getClientState, useClientStore } from "@/client/clientStore";
 
@@ -29,17 +29,15 @@ export function useTasbih(): {
   selectPreset: (id: string) => Promise<void>;
   invokeSettings: (action: string, payload: unknown) => Promise<boolean>;
 } {
-  const confirmed = useConfirmedProjection<TasbihSnapshot>(PROJECTION);
+  const query = useProjection<TasbihSnapshot>("tasbih.getSnapshot", undefined, PROJECTION);
+  const confirmed = query.data;
   // Optimistic tap: the confirmed snapshot already contains Core's "after one more tap" view, so a tap renders in
   // the same frame. The command's confirmed snapshot replaces it; on failure the confirmed state shows again.
   const [optimistic, setOptimistic] = useState<TasbihView | null>(null);
   const data = confirmed && optimistic ? { ...confirmed, ...optimistic } : confirmed;
   const request = useClientStore((state) => state.requests["query:tasbih.getSnapshot||"]);
 
-  const refresh = useCallback(async () => {
-    await appClient.query<TasbihSnapshot>({ name: "tasbih.getSnapshot", domain: "tasbih", projectionKey: PROJECTION });
-  }, []);
-  useEffect(() => { if (!getClientState().confirmed[PROJECTION]) void refresh(); }, [refresh]);
+  const refresh = useCallback(async () => { await query.refresh(true); }, [query.refresh]);
 
   const run = useCallback(async (name: string, payload?: unknown) => {
     await appClient.command<TasbihSnapshot>({ name, payload, domain: "tasbih", projectionKey: PROJECTION });
@@ -48,7 +46,7 @@ export function useTasbih(): {
   return {
     data,
     loading: !data && (!request || request.status === "pending"),
-    error: request?.error,
+    error: request?.error ?? query.error ?? undefined,
     refresh,
     increment: async () => {
       // Read the store, not the render: queued taps run before React re-renders the previous confirmation.

@@ -40,7 +40,6 @@
     <script>
       (function () {
         var isWeb = (location.protocol === "http:" || location.protocol === "https:") && location.hostname !== "app.prayadfree.local";
-        if (!isWeb) return;
         // Repair old shared/bookmarked URLs before loading any application code.
         function cleanAppUrl(value) {
           var url = new URL(value, location.href);
@@ -135,6 +134,16 @@
           return true;
         }
         retry.addEventListener("click", function () {
+          if (!isWeb && window.mauiWebber && window.mauiWebber.call) {
+            update("loading");
+            retry.disabled = true;
+            Promise.resolve(window.mauiWebber.call("mauiWebber.pullRemote", {})).then(function (result) {
+              if (!result || !result.ok) throw new Error(result && result.error || "Update recovery failed");
+            }).catch(function (error) {
+              update("failed", undefined, String(error));
+            }).finally(function () { retry.disabled = false; });
+            return;
+          }
           if (navigator.onLine) restart("manual retry");
           else wake();
         });
@@ -147,8 +156,8 @@
           var assetUrl;
           try { assetUrl = new URL(source, location.href); } catch (_) { return; }
           if (assetUrl.origin !== location.origin) return;
-          var appAsset = assetUrl.pathname.startsWith("/assets/") ||
-            assetUrl.pathname.startsWith("/wasm/_framework/") ||
+          var appAsset = /\/assets\//.test(assetUrl.pathname) ||
+            /\/wasm\/_framework\//.test(assetUrl.pathname) ||
             assetUrl.pathname === "/version.web.info" ||
             assetUrl.pathname === "/version.web.json" ||
             assetUrl.pathname === "/pray-sw.js";
@@ -163,7 +172,7 @@
         setTimeout(function () {
           if (!finished && root.dataset.state !== "failed") update(navigator.onLine ? "slow" : "offline");
         }, 8000);
-        window.__prayBoot = { update: update, resource: resource, ready: ready, retry: wake, restart: restart, isWeb: true };
+        window.__prayBoot = { update: update, resource: resource, ready: ready, retry: wake, restart: restart, isWeb: isWeb };
         update(navigator.onLine ? "loading" : "offline");
       })();
     </script>

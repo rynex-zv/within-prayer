@@ -3,7 +3,7 @@ export type WebBootState = "loading" | "slow" | "offline" | "failed";
 declare global {
   interface Window {
     __prayBoot?: {
-      isWeb: true;
+      isWeb: boolean;
       update: (state: WebBootState, message?: string, detail?: string) => void;
       resource: (name: string, loaded: number, total: number) => void;
       ready: () => void;

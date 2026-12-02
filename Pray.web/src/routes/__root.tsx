@@ -3,6 +3,7 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  Link,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -17,9 +18,10 @@ import "@fontsource/amiri/700.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/AppShell";
 import { traceClientEvent } from "@/client/applicationClient";
-import { getLabel } from "@/state/appStore";
+import { useAppLabels } from "@/hooks/useAppLabels";
 
 function NotFoundComponent() {
+  const getLabel = useAppLabels();
   const router = useRouter();
   useEffect(() => {
     const committedVersion = sessionStorage.getItem("pray.web.lastCommitVersion");
@@ -32,13 +34,14 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold">404</h1>
         <p className="mt-2 text-sm text-muted-foreground">{getLabel("errorPageNotFound")}</p>
-        <a href="/" className="mt-6 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{getLabel("errorGoHome")}</a>
+        <Link to="/" className="mt-6 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{getLabel("errorGoHome")}</Link>
       </div>
     </div>
   );
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+  const getLabel = useAppLabels();
   const router = useRouter();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
   return (
