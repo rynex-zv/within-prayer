@@ -212,12 +212,17 @@
 @layer base {
   * { border-color: var(--color-border); }
   html, body, #app { height: 100%; }
-  html { font-size: var(--app-family-font-size); }
+  /* Large screens scale the whole rem-based UI (text, spacing, radii) with the window, on top of the user's text
+     scale, so a wide or ultrawide monitor does not show phone-sized text in a huge layout. */
+  html { --screen-scale: 1; font-size: calc(var(--app-family-font-size) * var(--screen-scale)); }
+  @media (min-width: 1900px) { html { --screen-scale: 1.12; } }
+  @media (min-width: 2400px) { html { --screen-scale: 1.25; } }
+  @media (min-width: 3000px) { html { --screen-scale: 1.4; } }
   body {
     background: var(--gradient-sky);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    font-size: var(--app-family-font-size);
+    font-size: 1rem;
     -webkit-font-smoothing: antialiased;
   }
   .dark body { background: var(--color-background); }

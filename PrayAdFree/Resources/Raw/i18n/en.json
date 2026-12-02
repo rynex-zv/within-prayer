@@ -728,5 +728,7 @@
   "homeEmptyGrid": "No widgets yet. Add one from the library.",
   "calUpcomingOccasions": "Upcoming occasions",
   "tasbihSpaceHint": "Press Space to count",
-  "settingsPickSection": "Choose a section"
+  "settingsPickSection": "Choose a section",
+  "homeTodayLocked": "The Today page is fixed and can't be edited. Your custom layout is kept as it is.",
+  "homeUseCustom": "Switch to custom and edit"
 }

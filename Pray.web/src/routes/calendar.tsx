@@ -275,7 +275,7 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
     <Card className="p-2">
       <div className="grid grid-cols-7 gap-1 pb-1">
         {weekdayKeys.map((k) => (
-          <div key={k} className="text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div key={k} className="text-center text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
             {t(k)}
           </div>
         ))}
@@ -304,7 +304,7 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
               aria-label={day.date}
               data-selector-name={`calendar:day:${day.sourceDate}`}
             >
-              <span className="absolute top-1 right-1 text-[9px] leading-none text-muted-foreground tabular-nums">
+              <span className="absolute top-1 right-1 text-[0.5625rem] leading-none text-muted-foreground tabular-nums">
                 {secondary}
               </span>
               <span className={cn("text-base font-semibold tabular-nums @5xl:text-xl", day.isToday && "text-primary")}>
@@ -348,12 +348,12 @@ function WeekView({ data, mode, anchorIso, onSelect, t }: { data: Snapshot; mode
               </div>
               <div className="flex items-center gap-2">
                 {d.occasionKey && (
-                  <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-medium text-accent-foreground">
+                  <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[0.625rem] font-medium text-accent-foreground">
                     <Star className="mr-1 inline h-3 w-3" />{t(d.occasionKey)}
                   </span>
                 )}
                 {d.isToday && (
-                  <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-[0.625rem] font-bold text-primary-foreground">
                     {t("todayBadge")}
                   </span>
                 )}
@@ -417,11 +417,11 @@ function YearView({ data, mode, language, disabled, onPickMonth }: { data: Snaps
               isCurrent ? "border-primary/70 ring-1 ring-primary/30" : "border-border/60")}>
             <div className="flex items-baseline justify-between gap-2">
               <span className={cn("calendar-month-heading truncate text-sm font-bold", isCurrent && "text-primary")}>{name}</span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{month.dayCount}</span>
+              <span className="text-[0.6875rem] tabular-nums text-muted-foreground">{month.dayCount}</span>
             </div>
             <div className="grid grid-cols-7 gap-y-0.5 text-center">
               {weekdays.map((label, index) => (
-                <span key={index} className={cn("calendar-weekday text-[11px] font-semibold leading-6",
+                <span key={index} className={cn("calendar-weekday text-[0.6875rem] font-semibold leading-6",
                   index === 5 ? "text-primary/80" : "text-muted-foreground")}>{label}</span>
               ))}
               {cells.map((day, index) => {
@@ -496,7 +496,7 @@ function PrayerGrid({ day, t }: { day: Day; t: (k: string) => string }) {
     <div className="grid grid-cols-3 gap-1.5 text-xs">
       {rows.map(([label, time]) => (
         <div key={label} className="rounded-md bg-muted/60 px-2 py-1.5">
-          <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+          <div className="text-[0.625rem] uppercase text-muted-foreground">{label}</div>
           <div className="font-medium tabular-nums" dir="ltr">{time}</div>
         </div>
       ))}
