@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
+import { useAppStore } from "@/state/appStore";
 
 export const Route = createFileRoute("/calendar")({
   head: () => ({ meta: [] }),
@@ -63,6 +64,8 @@ type CalendarMode = "gregorian" | "hijri";
 function CalendarPage() {
   usePageLog("calendar");
   const t = useAppLabels();
+  const language = useAppStore((state) => state.language);
+  const direction = useAppStore((state) => state.direction);
   const { data, setData } = useProjection<Snapshot>("calendar.getSnapshot");
 
   const [view, setView] = useState<ViewMode>("month");
@@ -83,8 +86,8 @@ function CalendarPage() {
       ? (mode === "hijri" ? selectedDay?.hijri : selectedDay?.date)
       : mode === "hijri" ? `${t("hijriMonth_" + period.month)} ${period.year}` : data.selectedMonth;
   const secondaryHeader = view === "year"
-    ? `${period.yearStartDate} — ${period.yearEndDate}`
-    : mode === "hijri" ? (view === "month" ? `${period.startDate} — ${period.endDate}` : selectedDay?.date)
+    ? period.alternateYearLabel || `${formatIsoDate(period.yearStartDate, language)} – ${formatIsoDate(period.yearEndDate, language)}`
+    : mode === "hijri" ? (view === "month" ? `${formatIsoDate(period.startDate, language)} – ${formatIsoDate(period.endDate, language)}` : selectedDay?.date)
       : view === "month" ? localizedHijriHeader(data, t) : selectedDay?.hijri;
 
   async function selectDate(date: string, pickMonth = false) {
@@ -111,14 +114,14 @@ function CalendarPage() {
   }
 
   return (
-    <div className="calendar-page flex flex-col gap-4 pb-4" data-selector-name="calendar:page">
+    <div className="calendar-page @container flex flex-col gap-4 pb-4" data-selector-name="calendar:page">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{t("calendar")}</h1>
         <PageLog page="calendar" />
       </div>
 
       <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2" dir="ltr">
+        <div className="flex items-center justify-between gap-2">
           <button
             onClick={() => navigate(-1)}
             data-selector-name="calendar:previous"
@@ -126,14 +129,14 @@ function CalendarPage() {
             className="rounded-full p-2 hover:bg-muted"
             aria-label={view === "month" ? t("previousMonth") : `${t("back")}: ${t("calView_" + view)}`}
           >
-            <span dir="ltr"><ChevronLeft className="h-5 w-5" /></span>
+            {direction === "rtl" ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
           </button>
-          <div className="flex flex-col items-center leading-tight" dir="auto">
+          <div className="flex min-w-0 flex-col items-center text-center leading-tight">
             <div className="flex items-center gap-2 font-semibold">
               <CalendarDays className="h-4 w-4 text-primary" />
-              <span>{primaryHeader}</span>
+              <span dir="auto">{primaryHeader}</span>
             </div>
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground" dir="auto">
               {secondaryHeader}
             </div>
           </div>
@@ -144,7 +147,7 @@ function CalendarPage() {
             className="rounded-full p-2 hover:bg-muted"
             aria-label={view === "month" ? t("nextMonth") : `${t("next")}: ${t("calView_" + view)}`}
           >
-            <span dir="ltr"><ChevronRight className="h-5 w-5" /></span>
+            {direction === "rtl" ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
           </button>
         </div>
 
@@ -156,7 +159,7 @@ function CalendarPage() {
               data-selector-name={`calendar:view:${v}`}
               className={cn(
                 "rounded-full px-2 py-1.5 transition",
-                view === v ? "bg-card shadow ring-1 ring-primary/30 text-primary" : "text-muted-foreground hover:text-foreground"
+                view === v ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground"
               )}
             >
               {t("calView_" + v)}
@@ -187,14 +190,14 @@ function CalendarPage() {
             <button
               onClick={() => setMode("gregorian")}
               data-selector-name="calendar:mode:gregorian"
-              className={cn("rounded-full px-3 py-1", mode === "gregorian" ? "bg-card text-primary shadow" : "text-muted-foreground")}
+              className={cn("rounded-full px-3 py-1", mode === "gregorian" ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground")}
             >
               {t("calMode_gregorian")}
             </button>
             <button
               onClick={() => setMode("hijri")}
               data-selector-name="calendar:mode:hijri"
-              className={cn("rounded-full px-3 py-1", mode === "hijri" ? "bg-card text-primary shadow" : "text-muted-foreground")}
+              className={cn("rounded-full px-3 py-1", mode === "hijri" ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground")}
             >
               {t("calMode_hijri")}
             </button>
@@ -203,7 +206,7 @@ function CalendarPage() {
       </Card>
 
       {view === "year" && (
-        <YearView data={data} mode={mode} disabled={busy} onPickMonth={(date) => void selectDate(date, true)} />
+        <YearView data={data} mode={mode} language={language} disabled={busy} onPickMonth={(date) => void selectDate(date, true)} />
       )}
       {view === "month" && (
         <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} />
@@ -247,7 +250,7 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
       </div>
       <div className="grid grid-cols-7 gap-1">
         {cells.map((day, i) => {
-          if (!day) return <div key={i} className="aspect-square" />;
+          if (!day) return <div key={i} className="h-12 @md:h-14 @2xl:h-16" />;
           const primary = mode === "gregorian" ? day.dayNumber : day.hijriDay;
           const secondary = mode === "gregorian" ? day.hijriDay : day.dayNumber;
           const hasOccasion = !!day.occasionKey;
@@ -257,7 +260,7 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
               key={day.sourceDate}
               onClick={() => onSelect(day.sourceDate)}
               className={cn(
-                "relative aspect-square rounded-lg border text-sm transition",
+                "relative h-12 rounded-lg border text-sm transition @md:h-14 @2xl:h-16",
                 "flex flex-col items-center justify-center",
                 day.isToday
                   ? "border-primary bg-primary/10 ring-1 ring-primary/40"
@@ -359,13 +362,15 @@ function DayView({ day, mode, t }: { day: Day; mode: CalendarMode; t: (k: string
   );
 }
 
-function YearView({ data, mode, disabled, onPickMonth }: { data: Snapshot; mode: CalendarMode; disabled: boolean; onPickMonth: (date: string) => void }) {
+function YearView({ data, mode, language, disabled, onPickMonth }: { data: Snapshot; mode: CalendarMode; language: string; disabled: boolean; onPickMonth: (date: string) => void }) {
   const t = useAppLabels();
   const period = mode === "hijri" ? data.hijriPeriod : data.gregorian;
+  const weekdays = narrowWeekdays(language, t);
   return (
-    <div className="calendar-year-grid" data-selector-name="calendar:year-grid">
+    <div className="calendar-year-grid grid grid-cols-2 gap-2 @md:gap-3 @2xl:grid-cols-3 @5xl:grid-cols-4" data-selector-name="calendar:year-grid">
       {period.months.map((month) => {
         const name = t(`${mode === "hijri" ? "hijriMonth" : "month"}_${month.number}`);
+        const isCurrent = month.number === period.month;
         // Six fixed rows keep every month's heading and weekdays aligned, including February.
         const cells = Array.from({ length: 42 }, (_, index) => {
           const day = index - month.startWeekday + 1;
@@ -375,16 +380,23 @@ function YearView({ data, mode, disabled, onPickMonth }: { data: Snapshot; mode:
           <button key={month.number} disabled={disabled} onClick={() => onPickMonth(month.startDate)}
             data-selector-name={`calendar:year-month:${month.number}`}
             aria-label={`${name} ${period.year}`}
-            className={cn("calendar-mini-month rounded-xl border bg-card text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-primary",
-              month.number === period.month ? "border-primary ring-1 ring-primary/40" : "border-border")}>
-            <div className="calendar-month-heading font-bold">{name}</div>
-            <div className="grid grid-cols-7 gap-1">
-              {weekdayKeys.map(key => <span key={key} className="calendar-weekday text-center font-semibold text-muted-foreground">{t(key)}</span>)}
+            className={cn("calendar-mini-month flex flex-col gap-2 rounded-xl border bg-card p-2 text-start @md:p-3 transition hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary",
+              isCurrent ? "border-primary/70 ring-1 ring-primary/30" : "border-border/60")}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={cn("calendar-month-heading truncate text-sm font-bold", isCurrent && "text-primary")}>{name}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{month.dayCount}</span>
+            </div>
+            <div className="grid grid-cols-7 gap-y-0.5 text-center">
+              {weekdays.map((label, index) => (
+                <span key={index} className={cn("calendar-weekday text-[11px] font-semibold leading-6",
+                  index === 5 ? "text-primary/80" : "text-muted-foreground")}>{label}</span>
+              ))}
               {cells.map((day, index) => {
                 const iso = day ? shiftDate(month.startDate, day - 1) : "";
+                const isToday = iso === data.todayDate;
                 return <span key={index} data-date={iso || undefined}
-                  className={cn("calendar-mini-day flex items-center justify-center rounded-md font-medium tabular-nums",
-                    iso === data.todayDate ? "bg-primary font-bold text-primary-foreground" : "text-foreground")}>{day}</span>;
+                  className={cn("calendar-mini-day mx-auto flex size-6 max-w-full items-center justify-center rounded-full text-xs tabular-nums",
+                    isToday ? "bg-primary font-bold text-primary-foreground" : "text-foreground/85")}>{day}</span>;
               })}
             </div>
           </button>
@@ -395,6 +407,25 @@ function YearView({ data, mode, disabled, onPickMonth }: { data: Snapshot; mode:
 }
 
 /* ---------- Helpers ---------- */
+
+function narrowWeekdays(language: string, t: (k: string) => string) {
+  try {
+    const format = new Intl.DateTimeFormat(language, { weekday: "narrow", timeZone: "UTC" });
+    // 2026-01-04 is a Sunday; the grid starts on Sunday (weekday 0).
+    return Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2026, 0, 4 + i, 12))));
+  } catch {
+    return weekdayKeys.map((key) => t(key));
+  }
+}
+
+function formatIsoDate(iso: string, language: string) {
+  try {
+    return new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+      .format(new Date(`${iso}T12:00:00Z`));
+  } catch {
+    return iso;
+  }
+}
 
 function shiftDate(iso: string, offset: number) {
   const date = new Date(`${iso}T12:00:00Z`);
