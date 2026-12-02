@@ -14,7 +14,6 @@ import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { DayTimeline } from "@/components/home/HomeWidgets";
-import { LayoutGrid } from "lucide-react";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
@@ -49,18 +48,11 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
   if (!layout) return <SkeletonToday />;
   return (
     <div className="flex flex-col gap-4" data-selector-name="home:custom">
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold">{today?.gregorianDate ?? ""}</h1>
-          <p className="truncate text-sm text-muted-foreground">{[today?.hijriDate, today?.locationTitle].filter(Boolean).join(" · ")}</p>
-        </div>
-        <Link
-          to="/settings/home"
-          className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm hover:border-primary"
-          data-selector-name="home:edit"
-        >
-          <LayoutGrid className="h-4 w-4" />{L("homeEditLayout")}
-        </Link>
+      <p className="text-center text-sm font-medium text-primary md:text-base" dir={today?.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
+      <header className="flex flex-col gap-0.5">
+        <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
+        <p className="text-sm text-muted-foreground md:text-base">{today?.hijriDate}</p>
+        <p className="text-sm text-muted-foreground">{today?.locationTitle}</p>
       </header>
       {layout.items.length ? (
         <HomeGrid device={layout} />
