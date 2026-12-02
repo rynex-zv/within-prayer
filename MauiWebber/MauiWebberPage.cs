@@ -22,6 +22,12 @@ public class MauiWebberPage : ContentPage {
     private const string RpcSentinelHost = "mauiwebber.local";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// Lets the host add converters for its own types (e.g. cached label tables) before the first page serializes.
+    /// Must be called at startup: options become read-only after first use.
+    /// </summary>
+    public static void AddJsonConverter(System.Text.Json.Serialization.JsonConverter converter) => JsonOptions.Converters.Add(converter);
+
     private readonly WebView _webView = new();
     private readonly MauiWebberUpdater _updater;
     private readonly IMauiWebberRpcHandler _rpcHandler;

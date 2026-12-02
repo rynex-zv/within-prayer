@@ -137,6 +137,12 @@ namespace Pray_Ad_Free {
             QueueWindowsWidgetProjectionRefresh("OnStart");
         }
 
+        protected override void OnSleep() {
+            // Settings are written behind the UI; make sure nothing waits in memory while the app is suspended.
+            FileSettingsStore.FlushAll();
+            base.OnSleep();
+        }
+
         protected override void OnResume() {
             base.OnResume();
             TryScheduleNotifications("OnResume");
