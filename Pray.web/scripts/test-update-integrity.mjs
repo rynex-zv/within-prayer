@@ -21,6 +21,13 @@ try {
  }
  console.log('PASS regenerate manifest twice: every downloaded asset hash remains correct');
  await writeFile(resolve(root,'published/index.html'),'working previous release');
+ const collision=JSON.parse(await readFile(resolve(root,'dist/webber-manifest.json'),'utf8'));
+ collision.files[0].sha256='different-published-file';
+ await writeFile(resolve(root,'published/webber-manifest.json'),JSON.stringify(collision));
+ await assert.rejects(publishWebBundle(resolve(root,'dist'),resolve(root,'published')),/already published with different files/);
+ assert.equal(await readFile(resolve(root,'published/index.html'),'utf8'),'working previous release');
+ await rm(resolve(root,'published/webber-manifest.json'));
+ console.log('PASS release number cannot be reused for different published files');
  await writeFile(resolve(root,'dist/index.html'),'corrupted download');
  await assert.rejects(publishWebBundle(resolve(root,'dist'),resolve(root,'published')),/Update manifest hash must match index.html/);
  assert.equal(await readFile(resolve(root,'published/index.html'),'utf8'),'working previous release');

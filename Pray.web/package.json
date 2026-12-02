@@ -22,6 +22,7 @@
     "test:windows-update": "node scripts/test-windows-update.mjs",
     "test:android-update": "node scripts/test-android-update.mjs",
     "test:android-stability": "node scripts/test-android-stability.mjs",
+    "test:native-update-monitor": "node --experimental-strip-types scripts/test-native-update-monitor.mjs",
     "test:legacy-windows-update": "node --experimental-strip-types scripts/test-legacy-windows-update.mjs",
     "test:interface-languages": "node --experimental-strip-types scripts/test-interface-languages.mjs",
     "test:update-integrity": "node scripts/test-update-integrity.mjs",

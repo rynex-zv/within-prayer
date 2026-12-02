@@ -376,6 +376,7 @@ if (!love) {
 if (!phone && !love) {
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-interface-languages.mjs']);
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-legacy-windows-update.mjs']);
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-native-update-monitor.mjs']);
   await run(process.execPath, ['scripts/test-update-integrity.mjs']);
   await publishWebBundle(distDir, 'dist');
 }

@@ -37,7 +37,7 @@ public class MauiWebberPage : ContentPage {
     private bool Tracing => _updater.Options.AppendJsLog;
     private bool _loaded;
     private bool _navigationHealthy;
-    private string? _displayedVersion;
+    private string? _displayedBundleIdentity;
     private int _updateCheckRunning;
     private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
@@ -293,7 +293,7 @@ public class MauiWebberPage : ContentPage {
             var androidView = (AndroidWebView)_webView.Handler!.PlatformView!;
             var androidSource = BuildSourceUrl(startupFile);
             androidView.LoadUrl(androidSource);
-            _displayedVersion = _updater.InstalledVersion;
+            _displayedBundleIdentity = _updater.InstalledBundleIdentity;
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={androidSource};fileAccess={androidView.Settings.AllowFileAccess}");
 #else
             _webView.Source = new UrlWebViewSource {
@@ -453,7 +453,7 @@ public class MauiWebberPage : ContentPage {
 
     private async Task HandleNavigationCompletedAsync(bool succeeded, string url) {
         _navigationHealthy = false;
-        if (succeeded) _displayedVersion = _updater.InstalledVersion;
+        if (succeeded) _displayedBundleIdentity = _updater.InstalledBundleIdentity;
         if (succeeded) {
             try {
                 _logger.Log("Bridge.Inject.Start", $"ms={_stopwatch.ElapsedMilliseconds}");
@@ -747,12 +747,12 @@ public class MauiWebberPage : ContentPage {
         method is "mauiWebber.pullRemote" or "mauiWebber.clearSiteData";
 
     private void SetWebViewSource(string startupFile, string logName) {
-        if (_navigationHealthy && string.Equals(_displayedVersion, _updater.InstalledVersion, StringComparison.Ordinal)) {
-            _logger.Log("WebView.NavigationSkipped", $"same_version={_displayedVersion}");
+        if (_navigationHealthy && string.Equals(_displayedBundleIdentity, _updater.InstalledBundleIdentity, StringComparison.Ordinal)) {
+            _logger.Log("WebView.NavigationSkipped", $"same_version={_displayedBundleIdentity}");
             return;
         }
         _navigationHealthy = false;
-        _displayedVersion = _updater.InstalledVersion;
+        _displayedBundleIdentity = _updater.InstalledBundleIdentity;
 #if WINDOWS
         if (_windowsCoreWebView2 == null) {
             throw new InvalidOperationException("Windows WebView2 is unavailable; refusing navigation fallback.");
