@@ -51,14 +51,15 @@ function AlarmsPage() {
 
       <SectionBlock title={t("yourReminders")}>
         <ToggleSetting label={t("yourReminders")} checked={data.userRemindersEnabled} onChange={(userRemindersEnabled) => patch({ ...data, userRemindersEnabled })} selectorName="alarms:user-enabled" onLabel={t("enabled")} offLabel={t("disabled")} />
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <input
             value={newReminderText}
+            dir="auto"
             onChange={(event) => setNewReminderText(event.currentTarget.value)}
             placeholder={t("newReminder")}
             aria-label={t("newReminder")}
             data-selector-name="alarms:new-reminder-text"
-            className="min-h-9 rounded-md border border-input bg-card px-3 py-2 text-sm"
+            className="w-full min-w-0 min-h-9 rounded-md border border-input bg-card px-3 py-2 text-sm"
           />
           <button
             type="button"

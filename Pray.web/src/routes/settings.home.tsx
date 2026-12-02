@@ -15,7 +15,7 @@ export const Route = createFileRoute("/settings/home")({
 
 /** Editor row height: smaller than the real Home so a whole layout fits while editing. */
 const EDIT_ROW_HEIGHT: Record<HomeDeviceId, number> = { phone: 110, tablet: 120, desktop: 110, wide: 110 };
-const MIN_CELL_WIDTH = 96;
+const MIN_CELL_WIDTH = 76;
 
 function HomeSettingsPage() {
   usePageLog("settings.home");
@@ -90,7 +90,7 @@ function HomeSettingsPage() {
   );
 
   return (
-    <div className="flex flex-col gap-4 pb-6" data-selector-name="settings:home">
+    <div className="@container flex flex-col gap-4 pb-6" data-selector-name="settings:home">
       <SettingsHeader title={L("homeScreen")} />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +145,7 @@ function HomeSettingsPage() {
           <div className="w-full max-w-sm text-start">{tools}</div>
         </section>
       ) : (
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+      <div className="flex flex-col gap-4 @6xl:flex-row @6xl:items-start">
         <section className="min-w-0 flex-1 rounded-3xl border border-border bg-background/60 p-3" aria-label={L("homeEditLayout")}>
           <p className="mb-3 text-xs text-muted-foreground">{L("homeSwapHint")}</p>
           <div className="overflow-x-auto">
@@ -180,7 +180,7 @@ function HomeSettingsPage() {
           </button>
         </section>
 
-        <aside className="flex w-full flex-col gap-4 xl:w-80">
+        <aside className="grid w-full gap-4 @3xl:grid-cols-2 @6xl:flex @6xl:w-80 @6xl:flex-col">
           {selected ? (
             <section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4" aria-label={selected.label} data-selector-name="home:selected">
               <div className="flex items-center justify-between gap-2">
@@ -216,7 +216,7 @@ function HomeSettingsPage() {
             </section>
           ) : null}
 
-          <section className="flex flex-col gap-1 rounded-3xl border border-border bg-card p-4" aria-label={L("homeLibrary")} data-selector-name="home:library">
+          <section className="flex flex-col gap-1 rounded-3xl border border-border bg-card p-4 @3xl:col-span-2 @6xl:col-span-1" aria-label={L("homeLibrary")} data-selector-name="home:library">
             <h2 className="mb-1 text-sm font-semibold">
               {addCell ? `${L("homeAddWidget")} · ${addCell.column + 1}×${addCell.row + 1}` : L("homeLibrary")}
             </h2>
@@ -224,12 +224,12 @@ function HomeSettingsPage() {
               const sizes = entry.sizesByDevice[device] ?? [];
               if (!sizes.length) return null;
               return (
-                <div key={entry.id} className="flex items-center justify-between gap-2 border-b border-border py-2 last:border-0">
+                <div key={entry.id} className="flex min-w-0 flex-col gap-1.5 border-b border-border py-2.5 last:border-0">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold">{entry.label}</div>
-                    <div className="truncate text-xs text-muted-foreground">{entry.description}</div>
+                    <div className="text-xs text-muted-foreground">{entry.description}</div>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {sizes.map((size) => (
                       <button
                         key={`${size.width}x${size.height}`}
