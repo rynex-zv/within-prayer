@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export type WidgetProps = { width: number; height: number };
 
 /** One ticking clock for every widget on the screen. */
-function useNow(intervalMs = 1000) {
+export function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), intervalMs);
@@ -18,7 +18,7 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
-function usePrayerLabel() {
+export function usePrayerLabel() {
   const L = useAppLabels();
   return (id: string) => L(`prayer_${id[0].toUpperCase()}${id.slice(1).toLowerCase()}`);
 }
@@ -149,23 +149,87 @@ function timelineMarks(data: TodaySnapshot): Mark[] {
     .map((timing) => ({ id: timing.id, time: timing.time, at: timing.timestamp as number, isNext: timing.isNext }));
 }
 
+/** The day as a ruler: prayers placed by their real time, daylight band, hour ticks and a live "now" line. */
+export function DayTimeline({ data, now, vertical = false, large = false }: { data: TodaySnapshot; now: Date; vertical?: boolean; large?: boolean }) {
+  const prayer = usePrayerLabel();
+  const marks = timelineMarks(data);
+  if (marks.length < 2) return null;
+  // The ruler always contains "now": before Fajr or after Isha it stretches to include the current time.
+  const start = Math.min(marks[0].at - 45 * 60_000, now.getTime() - 30 * 60_000);
+  const end = Math.max(marks[marks.length - 1].at + 45 * 60_000, now.getTime() + 30 * 60_000);
+  const position = (at: number) => Math.max(0, Math.min(100, ((at - start) / (end - start)) * 100));
+  const nowPos = position(now.getTime());
+  const sunrise = marks.find((mark) => mark.id.toLowerCase() === "sunrise");
+  const maghrib = marks.find((mark) => mark.id.toLowerCase() === "maghrib");
+  const timeOptions: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(data.timeZoneId ? { timeZone: data.timeZoneId } : {}) };
+  const nowLabel = now.toLocaleTimeString(undefined, timeOptions);
+  const hours: { at: number; label: string }[] = [];
+  if (large) {
+    for (let at = Math.ceil(start / 3_600_000) * 3_600_000; at <= end; at += 3_600_000) {
+      hours.push({ at, label: new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", hourCycle: "h23", ...(data.timeZoneId ? { timeZone: data.timeZoneId } : {}) }) });
+    }
+  }
+  const dot = (mark: Mark) => mark.isNext ? "bg-primary" : mark.at < now.getTime() ? "bg-muted-foreground/50" : "bg-card-foreground";
+
+  if (vertical) {
+    return (
+      <div className="relative flex-1 border-s border-border ms-1" data-selector-name="day-timeline">
+        {sunrise && maghrib ? (
+          <div className="absolute -start-[2px] w-[3px] rounded bg-primary/30" style={{ top: `${position(sunrise.at)}%`, height: `${position(maghrib.at) - position(sunrise.at)}%` }} />
+        ) : null}
+        {marks.map((mark) => (
+          <div key={mark.id} className="absolute inset-x-0 flex -translate-y-1/2 items-center gap-2" style={{ top: `${position(mark.at)}%` }}>
+            <span className={cn("-ms-[6px] h-2.5 w-2.5 rounded-full border-2 border-card", dot(mark))} />
+            <span className={cn("flex flex-1 justify-between rounded-lg px-2 py-0.5 text-sm", mark.isNext && "bg-primary/15 font-semibold text-primary", !mark.isNext && mark.at < now.getTime() && "text-muted-foreground")}>
+              <span>{prayer(mark.id)}</span><Clock>{mark.time}</Clock>
+            </span>
+          </div>
+        ))}
+        <div className="absolute -start-2 end-0 border-t border-dashed border-primary" style={{ top: `${nowPos}%` }} aria-label={nowLabel} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("relative flex-1", large ? "min-h-[180px]" : "min-h-[96px]")} data-selector-name="day-timeline">
+      <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      {sunrise && maghrib ? (
+        <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded bg-primary/30" style={{ insetInlineStart: `${position(sunrise.at)}%`, width: `${position(maghrib.at) - position(sunrise.at)}%` }} />
+      ) : null}
+      {hours.map((hour) => (
+        <div key={hour.at} className="absolute top-1/2" style={{ insetInlineStart: `${position(hour.at)}%` }}>
+          <span className="absolute h-3 w-px -translate-y-1/2 bg-border" />
+          <span dir="ltr" className="absolute top-3 font-mono text-[11px] text-muted-foreground/70 rtl:translate-x-1/2 ltr:-translate-x-1/2">{hour.label}</span>
+        </div>
+      ))}
+      {marks.map((mark, index) => (
+        <div key={mark.id} className="absolute top-1/2" style={{ insetInlineStart: `${position(mark.at)}%` }}>
+          <span className={cn("absolute -translate-y-1/2 rounded-full border-2 border-card rtl:translate-x-1/2 ltr:-translate-x-1/2", large ? "h-4 w-4" : "h-3 w-3", dot(mark))} />
+          <span className={cn(
+            "absolute flex flex-col items-center whitespace-nowrap rtl:translate-x-1/2 ltr:-translate-x-1/2",
+            large ? "text-sm" : "text-xs",
+            large ? (index % 2 ? "bottom-5" : "bottom-14") : (index % 2 ? "bottom-3" : "top-3"),
+            mark.isNext ? "font-semibold text-primary" : mark.at < now.getTime() ? "text-muted-foreground" : "",
+          )}>
+            <span className={large ? "text-base" : undefined}>{prayer(mark.id)}</span><Clock className="font-mono">{mark.time}</Clock>
+          </span>
+        </div>
+      ))}
+      <div className="absolute top-[18%] h-[64%] border-s border-dashed border-primary" style={{ insetInlineStart: `${nowPos}%` }} aria-hidden="true" />
+      <div className="absolute bottom-0" style={{ insetInlineStart: `${nowPos}%` }}>
+        <span dir="ltr" className="absolute bottom-0 block whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-mono text-[11px] text-primary-foreground" style={{ transform: `translateX(${data.isRtl ? 50 : -50}%)` }}>{nowLabel}</span>
+      </div>
+    </div>
+  );
+}
+
 export function RulerWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
   const prayer = usePrayerLabel();
   const { data } = useToday();
   const now = useNow();
-  const marks = useMemo(() => (data ? timelineMarks(data) : []), [data]);
-  if (!data || marks.length < 2) return <WidgetSkeleton label={L("homeWidget_ruler")} />;
-  const vertical = height > width;
-  const start = marks[0].at - 45 * 60_000;
-  const end = marks[marks.length - 1].at + 45 * 60_000;
-  const position = (at: number) => Math.max(0, Math.min(100, ((at - start) / (end - start)) * 100));
-  const nowPos = position(now.getTime());
+  if (!data || timelineMarks(data).length < 2) return <WidgetSkeleton label={L("homeWidget_ruler")} />;
   const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
-  const sunrise = marks.find((mark) => mark.id.toLowerCase() === "sunrise");
-  const maghrib = marks.find((mark) => mark.id.toLowerCase() === "maghrib");
-  const nowLabel = now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", ...(data.timeZoneId ? { timeZone: data.timeZoneId } : {}) });
-
   return (
     <WidgetFrame label={L("homeWidget_ruler")} className="gap-3">
       <div className="flex flex-col">
@@ -174,43 +238,7 @@ export function RulerWidget({ width, height }: WidgetProps) {
         </span>
         <Clock className="font-mono text-4xl font-medium leading-none tracking-tight @[420px]:text-6xl">{countdown}</Clock>
       </div>
-
-      {vertical ? (
-        <div className="relative flex-1 border-s border-border ms-1">
-          {sunrise && maghrib ? (
-            <div className="absolute -start-[2px] w-[3px] rounded bg-primary/30" style={{ top: `${position(sunrise.at)}%`, height: `${position(maghrib.at) - position(sunrise.at)}%` }} />
-          ) : null}
-          {marks.map((mark) => (
-            <div key={mark.id} className="absolute inset-x-0 flex -translate-y-1/2 items-center gap-2" style={{ top: `${position(mark.at)}%` }}>
-              <span className={cn("-ms-[6px] h-2.5 w-2.5 rounded-full border-2 border-card", mark.isNext ? "bg-primary" : mark.at < now.getTime() ? "bg-muted-foreground/50" : "bg-card-foreground")} />
-              <span className={cn("flex flex-1 justify-between rounded-lg px-2 py-0.5 text-sm", mark.isNext && "bg-primary/15 font-semibold text-primary", !mark.isNext && mark.at < now.getTime() && "text-muted-foreground")}>
-                <span>{prayer(mark.id)}</span><Clock>{mark.time}</Clock>
-              </span>
-            </div>
-          ))}
-          <div className="absolute -start-2 end-0 border-t border-dashed border-primary" style={{ top: `${nowPos}%` }} aria-label={nowLabel} />
-        </div>
-      ) : (
-        <div className="relative flex-1 min-h-[96px]">
-          <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
-          {sunrise && maghrib ? (
-            <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded bg-primary/30" style={{ insetInlineStart: `${position(sunrise.at)}%`, width: `${position(maghrib.at) - position(sunrise.at)}%` }} />
-          ) : null}
-          {marks.map((mark, index) => (
-            <div key={mark.id} className="absolute top-1/2" style={{ insetInlineStart: `${position(mark.at)}%` }}>
-              <span className={cn("absolute h-3 w-3 -translate-y-1/2 rounded-full border-2 border-card rtl:translate-x-1/2 ltr:-translate-x-1/2", mark.isNext ? "bg-primary" : mark.at < now.getTime() ? "bg-muted-foreground/50" : "bg-card-foreground")} />
-              <span className={cn(
-                "absolute flex flex-col items-center whitespace-nowrap text-xs rtl:translate-x-1/2 ltr:-translate-x-1/2",
-                index % 2 ? "bottom-3" : "top-3",
-                mark.isNext ? "font-semibold text-primary" : mark.at < now.getTime() ? "text-muted-foreground" : "",
-              )}>
-                <span>{prayer(mark.id)}</span><Clock>{mark.time}</Clock>
-              </span>
-            </div>
-          ))}
-          <div className="absolute top-[20%] h-[60%] border-s border-dashed border-primary" style={{ insetInlineStart: `${nowPos}%` }} aria-label={nowLabel} />
-        </div>
-      )}
+      <DayTimeline data={data} now={now} vertical={height > width} />
     </WidgetFrame>
   );
 }

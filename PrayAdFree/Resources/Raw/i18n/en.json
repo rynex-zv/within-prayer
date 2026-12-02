@@ -725,5 +725,8 @@
   "homeImported": "Layout imported",
   "homeReset": "Restore default",
   "homeCopyFrom": "Copy layout from",
-  "homeEmptyGrid": "No widgets yet. Add one from the library."
+  "homeEmptyGrid": "No widgets yet. Add one from the library.",
+  "calUpcomingOccasions": "Upcoming occasions",
+  "tasbihSpaceHint": "Press Space to count",
+  "settingsPickSection": "Choose a section"
 }

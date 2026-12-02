@@ -13,7 +13,7 @@ const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings"];
 /** Routes without app navigation (full-screen flows). */
 const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
 /** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
-const FULL_WIDTH_ROUTES = ["/", "/calendar", "/settings/home"];
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings/home"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
@@ -316,7 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const showSideNav = !CHROMELESS_ROUTES.some((route) => pathname.startsWith(route));
-  const wideRoute = FULL_WIDTH_ROUTES.includes(pathname);
+  const wideRoute = FULL_WIDTH_ROUTES.includes(pathname) || pathname.startsWith("/settings");
 
   return (
     <div className="min-h-screen w-full bg-background md:flex md:h-screen md:overflow-hidden">

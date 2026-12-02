@@ -664,5 +664,8 @@
   "homeImported": "Diseño importado",
   "homeReset": "Restaurar predeterminado",
   "homeCopyFrom": "Copiar diseño de",
-  "homeEmptyGrid": "Aún no hay widgets. Añade uno de la biblioteca."
+  "homeEmptyGrid": "Aún no hay widgets. Añade uno de la biblioteca.",
+  "calUpcomingOccasions": "Próximas ocasiones",
+  "tasbihSpaceHint": "Pulsa Espacio para contar",
+  "settingsPickSection": "Elige una sección"
 }

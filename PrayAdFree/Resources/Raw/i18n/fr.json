@@ -664,5 +664,8 @@
   "homeImported": "Disposition importée",
   "homeReset": "Restaurer par défaut",
   "homeCopyFrom": "Copier la disposition de",
-  "homeEmptyGrid": "Aucun widget. Ajoutez-en un depuis la bibliothèque."
+  "homeEmptyGrid": "Aucun widget. Ajoutez-en un depuis la bibliothèque.",
+  "calUpcomingOccasions": "Occasions à venir",
+  "tasbihSpaceHint": "Appuyez sur Espace pour compter",
+  "settingsPickSection": "Choisissez une section"
 }
