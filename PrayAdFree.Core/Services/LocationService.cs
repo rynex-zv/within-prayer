@@ -75,7 +75,7 @@ public sealed class LocationService {
             timeZoneId = location.TimeZoneId,
             locationSource = source,
             country = location.CountryCode,
-            countryName = location.Country,
+            countryName = GeoDisplayNames.Country(location.CountryCode, location.Country, language),
             city = location.City,
             placeId = location.PlaceId,
             region = location.Region,

@@ -5,8 +5,14 @@ import { createHash } from "node:crypto";
 import ts from "typescript";
 
 const starterText = readFileSync(new URL("../../PrayAdFree.Core/Resources/Geo/starter.json", import.meta.url), "utf8");
+const labelsText = readFileSync(new URL("../../PrayAdFree.Core/Resources/Geo/display-names.ar.json", import.meta.url), "utf8");
+const textSource = readFileSync(new URL("../src/lib/geoPlaceText.ts", import.meta.url), "utf8")
+  .replace(/^import labelsText.*$/m, `const labelsText = ${JSON.stringify(labelsText)};`);
+const textJs = ts.transpileModule(textSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+const textUrl = `data:text/javascript;base64,${Buffer.from(textJs).toString("base64")}`;
 const source = readFileSync(new URL("../src/native/geoCatalogueBackend.ts", import.meta.url), "utf8")
-  .replace(/^import starterText.*$/m, `const starterText = ${JSON.stringify(starterText)};`);
+  .replace(/^import starterText.*$/m, `const starterText = ${JSON.stringify(starterText)};`)
+  .replace(/^import .* from "@\/lib\/geoPlaceText";$/m, `const { geoLanguage, countryCode, countryName, placeName, placeMatchRank, normalizePlaceText } = await import(${JSON.stringify(textUrl)});`);
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
 const { GeoCatalogueBackend, decodeOffline, mergePlaces } = await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
 const version = "a".repeat(64);
@@ -138,7 +144,7 @@ assert.throws(() => decodeOffline({ ...offline(1), rows: [[1, "bad", 0, 0, 200, 
 
 // 200 empty and 429 are distinct; 5-minute ETag revalidation reuses a 304 body.
 {
-  const searchPath = base + "places?q=zznonexistent&country=NL&limit=20";
+  const searchPath = base + "places?q=zznonexistent&country=NL&limit=20&lang=en";
   let count = 0;
   const f = fixture({ [searchPath]: ({ etag }) => {
     count++; return etag ? { status: 304, body: "" } : { status: 200, etag: '"v1"', body: JSON.stringify({ datasetVersion: version, places: [], hasMore: false }) };
@@ -155,5 +161,40 @@ assert.throws(() => decodeOffline({ ...offline(1), rows: [[1, "bad", 0, 0, 200, 
   assert.equal((await limitedBackend.handle("geo.search", { country: "NL", q: "zznonexistent" })).status, "rateLimited");
   await limitedBackend.handle("geo.search", { country: "NL", q: "zzanother" });
   assert.equal(limited.calls.length, 1);
+}
+// Arabic queries and labels are available locally; wire caches remain language-specific.
+{
+  const f = fixture(), backend = new GeoCatalogueBackend(f.port, () => {});
+  const arabic = await backend.handle("geo.getSnapshot", { country: "sy", q: "حَلَب", language: "ar" });
+  assert.equal(arabic.places[0].id, 170063);
+  assert.equal(arabic.places[0].name, "حلب");
+  assert.equal(arabic.countries.find(c => c.code === "NL").name, "هولندا");
+  const english = await backend.handle("geo.getSnapshot", { country: "SY", q: "Aleppo", language: "en" });
+  assert.equal(english.places[0].name, "Aleppo");
+  const global = await backend.handle("geo.getSnapshot", { q: "Amsterdam", language: "ar" });
+  assert.ok(global.places.some(p => p.id === 2759794 && p.name === "أمستردام"));
+  assert.equal(f.calls.length, 0, "Local text and labels never require API access");
+}
+{
+  const arabicPath = base + "places?" + new URLSearchParams({ q: "حلب", limit: "20", lang: "ar" });
+  const englishPath = base + "places?" + new URLSearchParams({ q: "حلب", limit: "20", lang: "en" });
+  const sy = { countryCode: "SY", countryName: "سوريا", region: "محافظة حلب", timeZoneId: "Asia/Damascus", latitude: 36.2, longitude: 37.16 };
+  const translated = [{ ...sy, id: 170063, name: "حلب", originalName: "Aleppo", nameIsLocalized: true },
+    { ...sy, id: 999777, name: "قرية موثقة", originalName: "Verified village", nameIsLocalized: true }];
+  const f = fixture({ [arabicPath]: { status: 200, body: JSON.stringify({ datasetVersion: version, places: translated, hasMore: false }) },
+    [englishPath]: { status: 200, body: JSON.stringify({ datasetVersion: version, places: [{ ...sy, id: 170063, name: "Aleppo" }], hasMore: false }) } });
+  const backend = new GeoCatalogueBackend(f.port, () => {});
+  const ar = await backend.handle("geo.search", { q: "حلب", language: "ar" });
+  assert.deepEqual(ar.places.slice(0, 2).map(p => p.id), [170063, 999777], "Server alias/population ranking is retained");
+  const en = await backend.handle("geo.search", { q: "حلب", language: "en" });
+  assert.equal(en.places[0].name, "Aleppo");
+  assert.equal(f.calls.length, 2, "English must not reuse an Arabic response");
+  const reloaded = new GeoCatalogueBackend(fixture({}, f.saved).port, () => {});
+  const cached = await reloaded.handle("geo.getSnapshot", { country: "SY", q: "قرية", language: "ar" });
+  assert.equal(cached.places[0].id, 999777);
+  assert.equal(cached.places[0].name, "قرية موثقة");
+  const untranslated = await reloaded.handle("geo.getSnapshot", { country: "SY", q: "Verified", language: "en" });
+  assert.equal(untranslated.places[0].name, "Verified village");
+  assert.equal(untranslated.places[0].region, "", "An Arabic region is not leaked into an English cache");
 }
 console.log(`Geo catalogue checks passed: ${bundled.countries.length} countries, ${bundled.places.length} places, ${Buffer.byteLength(starterText)} raw / ${gzipSync(starterText).length} gzip bytes.`);

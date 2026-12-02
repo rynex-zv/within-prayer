@@ -78,7 +78,7 @@ internal static partial class GeoCatalogueTransport {
         } finally { Requests.TryRemove(id, out _); }
     }
 
-    [GeneratedRegex("^(starter|countries|retry|country-[A-Z]{2}|chunk-[a-f0-9]{64})$")]
+    [GeneratedRegex("^(starter|countries|labels-ar|retry|country-[A-Z]{2}|chunk-[a-f0-9]{64})$")]
     private static partial Regex CacheKey();
     [GeneratedRegex("^/api/v1/geo/(countries|manifest|places\\?[^#\\r\\n]*|files/[a-f0-9]{64}/(starter|[A-Z]{2}-[0-9]+)\\.json\\.gz)$")]
     private static partial Regex AllowedPath();

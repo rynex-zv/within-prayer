@@ -62,7 +62,7 @@ export async function mauiCall<T = unknown>(
           if (!response.ok) throw new Error(response.error);
         },
       });
-      const data = await geoBackend.handle(method, payload as { country?: string; q?: string }) as T;
+      const data = await geoBackend.handle(method, payload as { country?: string; q?: string; language?: string; id?: number }) as T;
       logBridge("success", { callId, requestId, method, source: backend.kind, elapsedMs: elapsed(started) });
       return { ok: true, data };
     }
