@@ -105,8 +105,8 @@ try {
     await city.selectOption("id:900000012");
     await page.waitForFunction(async () => (await window.prayerCompanion.call("settings.getSnapshot", { section: "locations" })).placeId === 900000012);
     await page.locator('[data-selector-name="locations:place-search"]').fill("alias");
-    await page.waitForFunction(() => document.querySelectorAll('[data-selector-name="locations:city"] option').length >= 3);
-    assert.equal(await city.locator("option").filter({ hasText: "Twin Village" }).count(), 2, "Alias results must not be discarded by local name filtering");
+    await page.locator('[data-selector-name="locations:search-result:900000012"]').waitFor();
+    assert.equal(await page.locator('[data-selector-name="locations:search-results"] [role="option"]').filter({ hasText: "Twin Village" }).count(), 2, "Alias results must not be discarded by local name filtering");
     record("all country chunks, duplicate names and alias search", apiRequests.filter(p => p.includes("/files/")).join(", "));
     await page.locator('[data-selector-name="locations:place-search"]').fill("");
     // Simulate API disappearance while retaining local runtime assets for a real page reload.

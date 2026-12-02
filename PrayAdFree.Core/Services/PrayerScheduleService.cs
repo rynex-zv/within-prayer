@@ -277,7 +277,7 @@ public sealed class PrayerScheduleService {
     // ---------------------------------------------------------------- shared formatting
 
     public static string LocationTitle(AppSettings settings) =>
-        QiblaProjection.LocationTitle(settings.Location.City, settings.Location.Country, settings.Location.Latitude, settings.Location.Longitude);
+        QiblaProjection.LocationTitle(GeoDisplayNames.City(settings.Location, settings.Language), GeoDisplayNames.Country(settings.Location.CountryCode, settings.Location.Country, settings.Language), settings.Location.Latitude, settings.Location.Longitude);
 
     /// <summary>Display culture for the UI language, always with the Gregorian calendar (ar-SA defaults to Um al-Qura).</summary>
     public static CultureInfo DisplayCulture(string language) {

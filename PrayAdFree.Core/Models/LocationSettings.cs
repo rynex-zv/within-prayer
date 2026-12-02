@@ -11,7 +11,8 @@ public sealed record LocationSettings {
     public LocationMode Mode { get; init; } = LocationMode.Gps;
     public string City { get; init; } = "";
     public string Country { get; init; } = "";
-    public string CountryCode { get; init; } = "";
+    private string _countryCode = "";
+    public string CountryCode { get => _countryCode; init => _countryCode = (value ?? "").Trim().ToUpperInvariant(); }
     public double Latitude { get; init; }
     public double Longitude { get; init; }
     public string TimeZoneId { get; init; } = "";
