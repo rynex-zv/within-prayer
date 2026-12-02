@@ -405,3 +405,6 @@ webber-manifest.json
 # Track the download manifest, but keep release binaries out of Git history.
 /Pray.web/src/public/downloads/android/*.apk
 /Pray.web/src/public/downloads/windows/*.zip
+
+# TanStack Router dev-server scratch files.
+/Pray.web/.tanstack/
