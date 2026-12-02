@@ -267,3 +267,6 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - PUBLISHED AND VERIFIED: subversion 0.0.3.642, full epoch unchanged at 3. Remote manifest matches locally and all 107 remote asset hashes match. No installer publication or physical-phone runtime claim.
 - Evidence: artifacts/url-cleanup-sub642/{test-urls.log,live-runtime.json,live-integrity.json,build-*.log,runtime-windows.log}.
 - Native embedded chunk-main.js SHA-256 0fb1c3b74e6c3460a48f7dfc59ce0f392bf249e2e90a723f7691b323cfc47212.
+
+## 2026-12-02 — Publish desktop layouts + customizable Home (0.0.3.645)
+- PUBLISHED AND VERIFIED: https://pray.rynex.nl/ serves 0.0.3.645 (subversion, epoch unchanged at 3). 188 of 192 dist files match the live SHA-256; the 4 differences are web.config files and the .build-complete marker, which IIS does not serve. Live cold context loads main-BwXxbvEQ.js and starts onboarding. Includes commits 72e9044, 548c18c, f767e21. No installer publication; no IIS configuration touched.
