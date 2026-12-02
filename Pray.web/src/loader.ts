@@ -19,10 +19,10 @@ let registrationPromise: Promise<ServiceWorkerRegistration | undefined> | undefi
 const listeners = new Set<(value: WebUpdateSnapshot) => void>();
 
 async function loadApplication(): Promise<void> {
-  if (isRemoteWeb) {
-    await initializeRemoteWebUpdate();
-  }
-  await import("./main");
+  // The version check only stages an update for later; it never gates this load. Fetch it alongside the main
+  // bundle instead of before it (the update API is installed synchronously, before main can subscribe).
+  const update = isRemoteWeb ? initializeRemoteWebUpdate() : Promise.resolve();
+  await Promise.all([update, import("./main")]);
 }
 
 async function initializeRemoteWebUpdate(): Promise<void> {
@@ -73,14 +73,35 @@ function installUpdateApi(): void {
       listener(snapshot);
       return () => listeners.delete(listener);
     },
-    apply: applyStagedUpdate,
+    apply: async () => {
+      try { await applyStagedUpdate(); }
+      catch (error) {
+        setSnapshot({ status: "ready", error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
+    },
     checkNow: async () => {
-      metadata = await fetchVersionMetadata();
-      registrationPromise = stageServiceWorkerUpdate(metadata);
-      await registrationPromise;
+      try {
+        metadata = await fetchVersionMetadata();
+        registrationPromise = stageServiceWorkerUpdate(metadata);
+        await registrationPromise;
+      } catch (error) {
+        setSnapshot({ status: "error", error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
     },
   };
   window.__prayWebUpdate = api;
+  let lastCheck = Date.now();
+  const check = () => {
+    if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() - lastCheck < 60_000
+      || ["checking", "downloading", "ready", "applying"].includes(snapshot.status)) return;
+    lastCheck = Date.now();
+    void api.checkNow().catch(() => undefined);
+  };
+  window.setInterval(check, 60_000);
+  window.addEventListener("online", check);
+  document.addEventListener("visibilitychange", check);
 }
 
 function setSnapshot(next: Partial<WebUpdateSnapshot>): void {
@@ -226,8 +247,10 @@ async function applyStagedUpdate(): Promise<void> {
   waiting.postMessage({ type: "SKIP_WAITING" });
   await waitForControllerVersion(targetVersion, 30_000);
   const next = new URL(sessionStorage.getItem("pray.web.resumeUrl") || location.href);
-  next.searchParams.set("pray-version", targetVersion);
-  location.replace(next.href);
+  next.searchParams.delete("pray-version");
+  next.searchParams.delete("pray-restart");
+  history.replaceState(history.state, "", next.href);
+  location.reload();
 }
 
 async function findOrStageWaitingWorker(registration: ServiceWorkerRegistration, version: string): Promise<ServiceWorker | undefined> {

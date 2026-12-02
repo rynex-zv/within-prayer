@@ -9,3 +9,6 @@ wasm/
 webber-manifest.json
 *.log
 *.tmp
+
+# Frontend build lock (scripts/build.mjs)
+.*.build.lock

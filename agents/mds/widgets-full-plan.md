@@ -2,26 +2,27 @@
 
 ## قاعدة الحالة
 
-الحالتان المسموحتان فقط هما **لم تتم الإضافة** و**تمت الإضافة**. وجود كود أو نجاح اختبارات جزئية لا يكفي لتغيير الحالة. لا تتغير أي حالة إلى **تمت الإضافة** إلا بعد نجاح البناء والتثبيت والقبول الحقيقي على المنصة، ولا تظهر ميزة غير مكتملة في Production.
+الحالات المسموحة هي **لم تتم الإضافة** و**قيد التنفيذ** و**تمت الإضافة**. تعني **قيد التنفيذ** أن هناك تنفيذاً فعلياً قابلاً للبناء أو الاختبار لكن بوابات القبول المطلوبة لم تكتمل بعد. لا تتغير أي حالة إلى **تمت الإضافة** إلا بعد نجاح البناء والتثبيت والقبول الحقيقي على المنصة، ولا تظهر ميزة غير مكتملة في Production.
 
 | المكوّن | الحالة |
 | --- | --- |
-| Core والعقود المشتركة | لم تتم الإضافة |
-| محرر React والمعاينة | لم تتم الإضافة |
-| Android Home/Lock Screen | لم تتم الإضافة |
-| iOS/iPadOS WidgetKit | لم تتم الإضافة |
-| Windows 11 System Widget | لم تتم الإضافة |
-| Windows 10/11 Companion | لم تتم الإضافة |
-| القالب العام | لم تتم الإضافة |
+| Core والعقود المشتركة | قيد التنفيذ |
+| محرر React والمعاينة | قيد التنفيذ |
+| Android Home/Lock Screen | قيد التنفيذ |
+| iOS/iPadOS WidgetKit | قيد التنفيذ |
+| Windows 11 System Widget | قيد التنفيذ |
+| Windows 10/11 Companion | قيد التنفيذ |
+| القالب العام | تمت الإضافة |
 
 ## سجل التنفيذ المثبت حتى الآن
 
-- Core: العقود، Profiles الذرية، revision، CRUD/RPC، Projection، RenderTree، resolver، الخصوصية، منع overflow الصامت، Android capabilities، Windows Adaptive Cards وprojection store موجودة. آخر تشغيل محلي: **269/269** اختبار .NET ناجح. تبقى الحالة **لم تتم الإضافة** إلى أن تكتمل بوابات المنصات المستهلكة لها.
-- React: المحرر والمعاينة من RenderTree التابعة لـCore موجودان خلف `VITE_WIDGET_DEVELOPMENT=true` فقط. السيناريو `12-widget-editor` نجح بـ19 assertion وصفر warnings، وكل RPC المقاسة أقل من 300ms. لا يظهر المحرر في Production، لذلك تبقى الحالة **لم تتم الإضافة** حتى قبول المنصات ولقطات المصفوفة كاملة.
-- Android: RemoteViews وChronometer وresolver للحجم/Keyguard والترحيل والسجلات موجودة. Receivers معطلة في البناء العادي، ولا تُفعّل إلا مع `WidgetDevelopment=true`. Debug العادي نجح بلا تحذيرات؛ لا يوجد بعد تثبيت وقبول Home/Keyguard على الجهاز، لذلك الحالة **لم تتم الإضافة**.
-- Windows 11: Provider معزول يبنى Debug/Release بلا تحذيرات، ويسجل instances ويرتبط بملف Profiles، والتطبيق ينشر RenderTrees للأحجام small/medium/large. لم تُنشأ بعد الحزمة MSIX الموقعة الواحدة ولم ينجح install/upgrade أو Widgets Board UI Automation؛ الحالة **لم تتم الإضافة**.
-- iOS وWindows Companion: المصدر المعزول موجود فقط، ولا يدخل Production. لا يوجد قبول Mac/iPhone أو Companion حقيقي؛ الحالتان **لم تتم الإضافة**.
-- القالب: `widgetSupport=none|cross-platform` وافتراضه `none`. تم إنشاء مشروع عام باسم `FutureApp` وتشغيل **3/3** اختبارات Release حقيقية بلا أسماء PrayAdFree، كما بُني مشروع `PlainApp` الافتراضي دون تسرب ملفات Widgets. تبقى الحالة **لم تتم الإضافة** حتى إضافة واختبار نقاط الترحيل والـhost renderers كاملة.
+- Core: العقود، Profiles الذرية، revision، CRUD/RPC، Projection، RenderTree، resolver، الخصوصية، منع overflow الصامت، Android capabilities، Windows Adaptive Cards وprojection store وإعدادات Companion الذرية موجودة. آخر تشغيل محلي: **277/277** اختبار .NET ناجح. الحالة **قيد التنفيذ** إلى أن تكتمل بوابات المنصات المستهلكة لها.
+- React: المحرر والمعاينة من RenderTree التابعة لـCore موجودان خلف `VITE_WIDGET_DEVELOPMENT=true` فقط، وأضيفت شاشة Companion وإعدادات profile والحجم والتشغيل مع Windows. السيناريو `12-widget-editor` نجح بـ19 assertion وصفر warnings، وكل RPC المقاسة أقل من 300ms. في 2026-08-28 نجح typecheck وفحص المعمارية وبناء الويب وبناء الهاتف واختبار الشبكة المتدهورة. لا يظهر المحرر في Production، والحالة **قيد التنفيذ** حتى قبول المنصات ولقطات المصفوفة كاملة.
+- Android: RemoteViews وChronometer وresolver للحجم/Keyguard والترحيل والسجلات موجودة. Receivers معطلة في البناء العادي، ولا تُفعّل إلا مع `WidgetDevelopment=true`. نجح بناء Android Debug مع Widgets والبناء العادي كلاهما بلا أخطاء أو تحذيرات في 2026-08-28. لا يوجد جهاز ADB موصول لإجراء تثبيت وقبول Home/Keyguard الحقيقي، لذلك الحالة **قيد التنفيذ**.
+- Windows 11: Provider معزول يبنى Debug/Release بلا تحذيرات، ويسجل instances ويرتبط بملف Profiles، والتطبيق ينشر RenderTrees للأحجام small/medium/large. لم تُنشأ بعد الحزمة MSIX الموقعة الواحدة ولم ينجح install/upgrade أو Widgets Board UI Automation؛ الحالة **قيد التنفيذ**.
+- iOS: مصدر WidgetKit المعزول موجود ولا يدخل Production. لا يوجد قبول Mac/iPhone، لذلك الحالة **قيد التنفيذ**.
+- Windows Companion: نافذة React ثانية داخل نفس العملية موجودة خلف `WidgetDevelopment=true`، بلا إطار نظام وقابلة للحجم الدلالي والسحب والإغلاق من HTML، مع حفظ profile والحجم والموقع والتشغيل الاختياري مع Windows. أصبح `WidgetDevelopment=true` افتراضياً لكل بناء Debug كي يظهر المحرر عند F5 من Visual Studio، بينما يبقى Release مغلقاً افتراضياً. أُلغي إعادة استخدام web assets بين أوضاع البناء المختلفة، وصار كل build يعيد توليد الواجهة المضمّنة بوضعه الصحيح. نجح بناء Windows التجريبي والعادي بلا أخطاء أو تحذيرات، وشُغلت صفحة Widgets فعلياً على Windows 11 وعُرضت Projection من Core، وأظهرت الصفحة شجرة Accessibility ممتلئة. الحالة **قيد التنفيذ** لأن اختبار Windows 10 وDPI وmulti-monitor وتفاعل السحب/الإغلاق الكامل لم يكتمل بعد.
+- القالب: `widgetSupport=none|cross-platform` وافتراضه `none`. أضيفت عقود Renderer/host notifier وترحيل Profiles وinstance assignments. في 2026-08-28 تم إنشاء `FutureWidgetApp` جديد من القالب وتشغيل **5/5** اختبارات Release، وإنشاء وبناء `PlainFutureApp` الافتراضي بلا ملفات Widgets، وفحص المشروعين بلا أي اسم PrayAdFree. الحالة **تمت الإضافة**.
 
 ## المصدر المشترك
 
@@ -59,7 +60,7 @@
 - Core: كل قالب وحجم ولغة و12/24 ساعة ومنتصف الليل وبعد العشاء والمنطقة الزمنية والمواقع القطبية ونقص البيانات، إضافة إلى property/migration/RPC/performance tests.
 - React: كل control وقيم قبل/بعد وCRUD والربط، screenshots لكل منصة وحجم ولغة وثيم وخط، overflow وcontrast وRTL وkeyboard وAccessibility.
 - Android: size/capability tests، محاكيات قديم/حديث، جهاز Samsung حقيقي، Home/Keyguard، resize/restart/locale/location/update، screenshots وAccessibility.
-- iOS: XCTest وsnapshots لكل family، ثم Release على Mac وتثبيت تحديث واختبار قفل وشاشة رئيسية على iPhone حقيقي. حتى ذلك تبقى **لم تتم الإضافة**.
+- iOS: XCTest وsnapshots لكل family، ثم Release على Mac وتثبيت تحديث واختبار قفل وشاشة رئيسية على iPhone حقيقي. أثناء التنفيذ تبقى **قيد التنفيذ**، ولا تصبح **تمت الإضافة** قبل ذلك.
 - Windows: Adaptive Card tests، MSIX install/upgrade/migration، Windows 11 UI Automation، وCompanion على Windows 10/11 وDPI وmulti-monitor.
 - لكل منصة وقالب تقرير تحت `agents/mds/widget-acceptance/` بعناوين `##input`, `##Actions`, `##Tested`, `##Faild+why`, `##things to fix`, `##remarks`.
-- أي فشل أو BLOCKED يبقي الحالة **لم تتم الإضافة**. لا Release قبل صفر أخطاء وoverflow وmixed language وفقد بيانات، وكل العمليات المحلية دون 300ms.
+- أي فشل أو BLOCKED يمنع حالة **تمت الإضافة**؛ يبقى المكوّن الذي بدأ تنفيذه **قيد التنفيذ**. لا Release قبل صفر أخطاء وoverflow وmixed language وفقد بيانات، وكل العمليات المحلية دون 300ms.

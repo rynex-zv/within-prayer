@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
+import { useConfirmedProjection } from "@/hooks/useProjection";
 import { appClient } from "@/client/appClient";
 import { useClientStore } from "@/client/clientStore";
 import { bootstrapAppState } from "@/state/appStore";
 import { useAppStore } from "@/state/appStore";
 
 export type TodaySnapshot = {
-  locationTitle: string; hijriDate: string; gregorianDate: string; currentTime?: string;
+  locationTitle: string; hijriDate: string; gregorianDate: string; currentTime?: string; timeZoneId?: string | null;
   nextPrayerId: string; nextPrayerClock: string; nextPrayerBaseClock: string;
   showNextPrayerBaseClock: boolean; nextPrayerDayId: string; countdown: string; nextPrayerAt?: number; statusMessage: string;
   imsakTime: string; iftarTime: string; isImsakNext: boolean; isIftarNext: boolean;
@@ -26,7 +27,7 @@ export function useToday() {
   const language = useAppStore((state) => state.language);
   const bootstrapStatus = useAppStore((state) => state.bootstrapStatus);
   const bootstrappedLanguage = useRef<string | null>(null);
-  const data = useClientStore((state) => state.confirmed[PROJECTION] as TodaySnapshot | undefined) ?? null;
+  const data = useConfirmedProjection<TodaySnapshot>(PROJECTION);
   const loading = useClientStore((state) => state.requests["command:today.refresh"]?.status === "pending" || (!data && state.requests["query:app.bootstrap||"]?.status === "pending"));
   const refresh = useCallback(async () => {
     await appClient.command<TodaySnapshot>({ name: "today.refresh", domain: "today", projectionKey: PROJECTION });

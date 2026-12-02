@@ -39,7 +39,9 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
     }
 
     public async Task ScheduleAsync(IEnumerable<PrayerDay> days, AppSettings settings, CancellationToken cancellationToken, bool requestPermissions = true) {
+        // Prayer times are location wall-clock times; the OS schedules in device time.
         var dayList = days?
+            .Select(item => LocationClock.ToDeviceTime(item, TimeZoneInfo.Local))
             .OrderBy(item => item.Date)
             .ToList() ?? new List<PrayerDay>();
         var now = DateTime.Now;

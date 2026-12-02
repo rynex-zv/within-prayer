@@ -28,8 +28,8 @@
 		<ApplicationId>com.rynex.prayer</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>0.0.506</ApplicationDisplayVersion>
-		<ApplicationVersion>8</ApplicationVersion>
+		<ApplicationDisplayVersion>0.0.507</ApplicationDisplayVersion>
+		<ApplicationVersion>9</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -45,6 +45,10 @@
 	<PropertyGroup>
 		<EffectivePrayAutomation Condition="'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'">true</EffectivePrayAutomation>
 		<EffectivePrayAutomation Condition="'$(EffectivePrayAutomation)' == ''">false</EffectivePrayAutomation>
+		<!-- Visual Studio F5 should expose work-in-progress widgets automatically.
+		     Release remains isolated unless WidgetDevelopment is explicitly enabled. -->
+		<WidgetDevelopment Condition="'$(Configuration)' == 'Debug' and '$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
+		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">false</WidgetDevelopment>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(EffectivePrayAutomation)' == 'true'">
@@ -172,8 +176,23 @@
 		<FrontendBuildInput Include="$(FrontendProjectDir)\src\**\*" />
 	</ItemGroup>
 
-	<Target Name="BuildPhoneFrontend" BeforeTargets="PrepareForBuild" Inputs="@(FrontendBuildInput)" Outputs="$(FrontendBuildOutput)" Condition="'$(BuildFrontend)' == 'true' and '$(SkipFrontendBuild)' != 'true' and Exists('$(FrontendProjectDir)\package.json')">
+	<!-- Debug/Release and widget/non-widget modes share the embedded web output folder.
+	     Always rebuild it so Visual Studio can never reuse assets from another mode. -->
+	<Target Name="BuildPhoneFrontend" BeforeTargets="PrepareForBuild" Condition="'$(BuildFrontend)' == 'true' and '$(SkipFrontendBuild)' != 'true' and Exists('$(FrontendProjectDir)\package.json')">
 		<Warning Condition="!Exists('$(FrontendProjectDir)\node_modules')" Text="Skipping Pray.web frontend build because node_modules is missing. Run npm install in $(FrontendProjectDir)." />
-		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules')" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation)" />
+		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' != 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation)" />
+		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' == 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation);VITE_WIDGET_DEVELOPMENT=true" />
+	</Target>
+	<!-- MauiAsset globs are evaluated before BuildPhoneFrontend runs. When a frontend build changes the SET of
+	     web files (new chunk names, automation builds), the stale list made the embedded manifest reference files
+	     that were never copied, and the app failed to start. Re-collect the embedded web output after it is built. -->
+	<!-- Unconditional: inner (per-RID) builds skip the frontend build but must still see the files on disk. -->
+	<Target Name="RefreshEmbeddedWebAssets" AfterTargets="BuildPhoneFrontend" BeforeTargets="PrepareForBuild">
+		<ItemGroup>
+			<_FreshEmbeddedWebAsset Include="Resources\Raw\web\**" />
+			<MauiAsset Remove="Resources\Raw\web\**" />
+			<!-- Metadata must be qualified: an unqualified %(RecursiveDir) here would batch over every MauiAsset. -->
+			<MauiAsset Include="@(_FreshEmbeddedWebAsset)" LogicalName="web\%(_FreshEmbeddedWebAsset.RecursiveDir)%(_FreshEmbeddedWebAsset.Filename)%(_FreshEmbeddedWebAsset.Extension)" />
+		</ItemGroup>
 	</Target>
 </Project>

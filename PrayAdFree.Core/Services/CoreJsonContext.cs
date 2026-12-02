@@ -24,4 +24,6 @@ namespace PrayAdFree.Core.Services;
 [JsonSerializable(typeof(WidgetProfilePatch))]
 [JsonSerializable(typeof(WidgetProfile))]
 [JsonSerializable(typeof(WidgetInstanceAssignment))]
+[JsonSerializable(typeof(WidgetCompanionSettings))]
+[JsonSerializable(typeof(WidgetCompanionSettingsPatch))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext;

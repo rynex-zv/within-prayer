@@ -11,7 +11,6 @@ public interface IWindowsWidgetProjectionPublisher {
 public sealed class WindowsWidgetProjectionPublisher : IWindowsWidgetProjectionPublisher {
     private readonly WidgetProfileService _profiles;
     private readonly SettingsService _settings;
-    private readonly ITasbihProjectionSource _tasbih;
     private readonly IAppLogger _logger;
     private readonly WidgetProjectionFactory _projectionFactory = new();
     private readonly WidgetLayoutResolver _layoutResolver = new();
@@ -22,11 +21,9 @@ public sealed class WindowsWidgetProjectionPublisher : IWindowsWidgetProjectionP
     public WindowsWidgetProjectionPublisher(
         WidgetProfileService profiles,
         SettingsService settings,
-        ITasbihProjectionSource tasbih,
         IAppLogger logger) {
         _profiles = profiles;
         _settings = settings;
-        _tasbih = tasbih;
         _logger = logger;
         _store = new WindowsWidgetProjectionStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -49,28 +46,9 @@ public sealed class WindowsWidgetProjectionPublisher : IWindowsWidgetProjectionP
             }
 
             var settings = _settings.Load();
-            var language = string.Equals(settings.Language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
-            var now = DateTime.Now;
-            WidgetProjection projection;
-            try {
-                var today = _prayerFactory.BuildDay(settings, DateOnly.FromDateTime(now));
-                var tomorrow = _prayerFactory.BuildDay(settings, DateOnly.FromDateTime(now.AddDays(1)));
-                var selected = _tasbih.SelectedPreset;
-                var selectedItem = selected?.Items.FirstOrDefault();
-                projection = _projectionFactory.Build(
-                    today,
-                    tomorrow,
-                    settings,
-                    now,
-                    language,
-                    settings.Location.Source,
-                    selected?.Name,
-                    selectedItem?.Text,
-                    _tasbih.Count,
-                    selectedItem?.TargetCount ?? 0);
-            } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-                projection = _projectionFactory.Error(exception.Message, language);
-            }
+            var language = AppShellService.ResolveLanguage(settings.Language, System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
+            // Same projection as the in-app widget preview, on the location's clock.
+            var projection = WidgetRpcService.BuildProjection(settings, LocationClock.Now(settings, DateTime.UtcNow), language, _prayerFactory, _projectionFactory);
 
             var projectionMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             foreach (var assignment in assignments) {

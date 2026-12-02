@@ -8,6 +8,18 @@ namespace PrayAdFree.Tests;
 
 public class AladhanPrayerTimesClientTests {
     [Fact]
+    public async Task Canadian_local_method_is_sent_as_custom_angles_not_remote_method_24() {
+        var handler = new StubHandler("{\"data\":[]}");
+        var api = new AladhanPrayerTimesClient(new HttpClient(handler));
+        var settings = new AppSettings { Method = CalculationMethod.Auto,
+            Location = new LocationSettings { CountryCode = "CA", Latitude = 43.6532, Longitude = -79.3832, TimeZoneId = "America/Toronto" } };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => api.GetMonthAsync(settings, 2026, 12, CancellationToken.None));
+        Assert.Contains("method=99", handler.LastRequestUri!.Query);
+        Assert.Contains("methodSettings=13,0,13", handler.LastRequestUri.Query);
+        Assert.DoesNotContain("method=24", handler.LastRequestUri.Query);
+    }
+
+    [Fact]
     public async Task GetMonthAsync_ParsesResponse() {
         var json = """
         {

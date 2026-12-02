@@ -1,12 +1,14 @@
+import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { MapPin, Palette, Volume2, Bell, ShieldCheck, AlarmClock, Circle, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
+import { LayoutGrid, MapPin, Palette, Volume2, Bell, ShieldCheck, AlarmClock, Circle, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/state/appStore";
+import { useDeviceClass } from "@/domains/home/homeClient";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -17,12 +19,29 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Only show menu at /settings exactly
-  if (pathname === "/settings") return <SettingsIndex />;
-  return <Outlet />;
+  const device = useDeviceClass();
+  const t = useAppLabels();
+  // Phone and tablet: the menu is its own page. Desktop and wide: every section, the Home screen editor included,
+  // opens beside the menu (one settings layout everywhere).
+  const twoPane = device === "desktop" || device === "wide";
+  if (!twoPane) {
+    const content = pathname === "/settings" ? <SettingsIndex /> : <Outlet />;
+    return pathname === "/settings/home" ? content : <div className="mx-auto w-full max-w-3xl">{content}</div>;
+  }
+  return (
+    <div className="mx-auto grid w-full max-w-[110rem] grid-cols-[21rem_minmax(0,1fr)] items-start gap-6" data-selector-name="settings:two-pane">
+      <div className="sticky top-0"><SettingsIndex activePath={pathname} /></div>
+      <div className="min-w-0">
+        {pathname === "/settings" ? (
+          <div className="flex h-64 items-center justify-center rounded-3xl border border-dashed border-border text-muted-foreground">{t("settingsPickSection")}</div>
+        ) : <Outlet />}
+      </div>
+    </div>
+  );
 }
 
 const items = [
+  { to: "/settings/home", icon: LayoutGrid, titleKey: "homeScreen", subtitleKey: "homeScreenSub" },
   { to: "/settings/locations", icon: MapPin, titleKey: "locations", subtitleKey: "locationAndGps" },
   { to: "/settings/theme", icon: Palette, titleKey: "themeDiagnostics", subtitleKey: "themeLanguageAccent" },
   { to: "/settings/adhan", icon: Volume2, titleKey: "adhan", subtitleKey: "soundAndCalculation" },
@@ -35,12 +54,12 @@ const items = [
 ] as const;
 
 const groups: string[][] = [
-  ["locations", "themeDiagnostics"],
+  ["homeScreen", "locations", "themeDiagnostics"],
   ["adhan", "notifications", "permissions", "alarmReminders"],
   ["tasbihSettings", "widgets", "about"],
 ];
 
-function SettingsIndex() {
+function SettingsIndex({ activePath }: { activePath?: string } = {}) {
   usePageLog("settings");
   const t = useAppLabels();
   const direction = useAppStore((state) => state.direction);
@@ -63,13 +82,15 @@ function SettingsIndex() {
                   void navigate({ to: it.to });
                 }}
                 data-selector-name={`settings:row:${it.titleKey}`}
+                aria-current={activePath === it.to ? "page" : undefined}
                 className={cn(
                   "flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/60",
-                  direction === "rtl" && "flex-row-reverse",
+                  activePath === it.to && "bg-primary/10 text-primary",
                 )}
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
                   <Icon className="h-4 w-4" />
+                  {it.titleKey === "about" ? <UpdateBadge /> : null}
                 </div>
                 <div className="flex-1">
                   <div className="text-sm font-semibold">{t(it.titleKey)}</div>

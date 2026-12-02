@@ -63,6 +63,12 @@ export async function preloadBrowserBackend(): Promise<void> {
 
 export { getLastWasmCoreLoadError };
 
+/** Forces the next operation to re-read the committed repository (another tab may have written it). */
+export function invalidateBrowserStateCache(): void {
+  // A change of this tab that is still being written is merged by the compare-and-swap replay instead.
+  if (pendingState === undefined && !persistRunning) volatileState = undefined;
+}
+
 async function executeOperation<T>(method: string, payload?: unknown): Promise<BridgeResponse<T> | undefined> {
   let state = volatileState ?? await readRecord();
   const events: unknown[] = [];
@@ -83,14 +89,97 @@ async function executeOperation<T>(method: string, payload?: unknown): Promise<B
   if (!response) return undefined;
 
   if (response.ok && state && (stateChanged || isMutation(method) || repositoryNeedsUpgrade)) {
-    await writeRecord(state);
-    repositoryNeedsUpgrade = false;
-    console.info(`[pray.storage] committed method=${method} bytes=${state.length}`);
+    // Write-behind: the new state is the live state at once and the caller gets its answer now (a tap used to
+    // wait 12-50 ms for IndexedDB). The write follows immediately in the background, coalesced, in order.
+    volatileState = state;
+    schedulePersist(state, platform ? undefined : { method, payload });
   }
   return response.ok && events.length > 0 ? { ...response, events } : response;
 }
 
+type PendingOperation = { method: string; payload: unknown };
+let persistedState: string | null | undefined; // last state known to be in IndexedDB (undefined: not read yet)
+let pendingState: string | undefined;
+let pendingOperations: PendingOperation[] = [];
+let persistRunning: Promise<void> | undefined;
+
+/**
+ * Queues `state` for IndexedDB. Several quick mutations become one write (only the newest state is stored).
+ * Compare-and-swap against the last persisted state keeps another tab's change: on a conflict the pure Core
+ * operations made since the last write are replayed on the other tab's state (platform results keep
+ * last-writer-wins, as before).
+ */
+const JOURNAL_KEY = `${DATABASE}:pending-state`;
+
+function schedulePersist(state: string, operation: PendingOperation | undefined): void {
+  // Durable before the answer: a synchronous journal survives an immediate reload, tab close or crash while the
+  // IndexedDB write is still running. Startup applies a leftover journal first (applyPendingJournal).
+  try { localStorage.setItem(JOURNAL_KEY, state); } catch { /* quota/private mode: IndexedDB write still follows */ }
+  pendingState = state;
+  if (operation) pendingOperations.push(operation);
+  persistRunning ??= (async () => {
+    try {
+      while (pendingState !== undefined) {
+        const value = pendingState;
+        const operations = pendingOperations;
+        pendingState = undefined;
+        pendingOperations = [];
+        if (persistedState === undefined) persistedState = (await readStoredRecord()) ?? null;
+        const committed = await writeRecord(value, operations.length ? { expected: persistedState } : undefined);
+        if (committed) {
+          persistedState = value;
+          repositoryNeedsUpgrade = false;
+          if (pendingState === undefined && localStorage.getItem(JOURNAL_KEY) === value) localStorage.removeItem(JOURNAL_KEY);
+          continue;
+        }
+        // Another tab wrote in between: replay this tab's pure operations on its state, then write that.
+        console.warn(`[pray.storage] conflict; replaying ${operations.length} operation(s) on the committed state`);
+        let replayed = (await readStoredRecord()) ?? undefined;
+        persistedState = replayed ?? null;
+        for (const item of operations) {
+          const result = await executeWasmCore(replayed, item.method, withPlatformContext(item.payload));
+          if (result?.ok && result.state) replayed = result.state;
+        }
+        if (replayed !== undefined) {
+          volatileState = replayed;
+          if (pendingState === undefined) pendingState = replayed;
+          window.dispatchEvent(new CustomEvent("pray:repository-replayed"));
+        }
+      }
+    } catch (error) {
+      console.error("[pray.storage] persist failed", error);
+      window.dispatchEvent(new CustomEvent("pray:repository-persist-failed", { detail: String(error) }));
+    } finally {
+      persistRunning = undefined;
+      if (pendingState !== undefined) schedulePersist(pendingState, undefined);
+    }
+  })();
+}
+
+/** Resolves once every queued state is in IndexedDB (used before the page is hidden or closed). */
+export function flushBrowserPersistence(): Promise<void> {
+  return persistRunning ?? Promise.resolve();
+}
+
+if (typeof window !== "undefined") {
+  const flush = () => { void flushBrowserPersistence(); };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+}
+
+/** A state this tab answered with but whose IndexedDB write did not finish (reload/close/crash) is stored now. */
+async function applyPendingJournal(): Promise<void> {
+  const journal = localStorage.getItem(JOURNAL_KEY);
+  if (!journal) return;
+  await writeRecord(journal);
+  volatileState = journal;
+  persistedState = journal;
+  localStorage.removeItem(JOURNAL_KEY);
+  console.info(`[pray.storage] recovered pending state bytes=${journal.length}`);
+}
+
 async function migrateLegacyState(): Promise<void> {
+  await applyPendingJournal();
   const existing = await readRecord();
   console.info(`[pray.storage] hydrate source=${existing ? "indexeddb" : "empty"}`);
   if (existing) {
@@ -177,13 +266,35 @@ function isInteractiveOperation(method: string): boolean {
   return /^(permissions\.|location\.|adhan\.sound\.|external\.|mauiWebber\.(pullRemote|clearSiteData))/.test(method);
 }
 
+let database: Promise<IDBDatabase> | undefined;
+
+/** One connection for the page's lifetime (opening one per call cost several ms per tap). */
 function openDatabase(): Promise<IDBDatabase> {
-  return new Promise<IDBDatabase>((resolve, reject) => {
+  database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onclose = () => { database = undefined; };
+      db.onversionchange = () => { db.close(); database = undefined; };
+      resolve(db);
+    };
+    request.onerror = () => { database = undefined; reject(request.error); };
+  });
+  return database;
+}
+
+/** The record exactly as stored (for compare-and-swap), without touching the live state. */
+async function readStoredRecord(): Promise<string | undefined> {
+  const db = await openDatabase();
+  return new Promise<string | undefined>((resolve, reject) => {
+    const request = db.transaction(STORE, "readonly").objectStore(STORE).get(STATE_KEY);
+    request.onsuccess = () => {
+      const value = request.result as string | { data?: string } | undefined;
+      resolve(typeof value === "string" ? value : typeof value?.data === "string" ? value.data : undefined);
+    };
     request.onerror = () => reject(request.error);
   });
 }
@@ -212,23 +323,44 @@ async function readRecord(): Promise<string | undefined> {
         }
       };
       request.onerror = () => reject(request.error);
-    }).finally(() => db.close());
+    });
   } catch (error) {
     throw new Error("Browser repository could not be read; refusing volatile-storage fallback.", { cause: error });
   }
 }
 
-async function writeRecord(value: string): Promise<void> {
-  volatileState = value;
+/**
+ * Persists `value`. With `check`, the write happens only if the stored state is still `check.expected` (null: no
+ * record yet), inside the same readwrite transaction; otherwise nothing is written, the cache takes the committed
+ * state and `false` is returned.
+ */
+async function writeRecord(value: string, check?: { expected: string | null }): Promise<boolean> {
   try {
     const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
+    const committed = await new Promise<boolean>((resolve, reject) => {
       const transaction = db.transaction(STORE, "readwrite");
-      transaction.objectStore(STORE).put({ schemaVersion: SCHEMA_VERSION, data: value }, STATE_KEY);
-      transaction.oncomplete = () => resolve();
+      const store = transaction.objectStore(STORE);
+      let written = true;
+      const put = () => store.put({ schemaVersion: SCHEMA_VERSION, data: value }, STATE_KEY);
+      if (check) {
+        const current = store.get(STATE_KEY);
+        current.onsuccess = () => {
+          const record = current.result as string | { data?: string } | undefined;
+          const stored = typeof record === "string" ? record : typeof record?.data === "string" ? record.data : null;
+          if (stored === check.expected) {
+            put();
+          } else {
+            written = false;
+          }
+        };
+      } else {
+        put();
+      }
+      transaction.oncomplete = () => resolve(written);
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
-    }).finally(() => db.close());
+    });
+    return committed;
   } catch (error) {
     throw new Error("Browser repository could not persist; refusing to report a successful mutation.", { cause: error });
   }
@@ -240,5 +372,6 @@ function withPlatformContext(payload: unknown): Record<string, unknown> {
     : {};
   const timeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!timeZoneId) throw new Error("Browser time zone is unavailable; prayer calculation cannot continue safely.");
-  return { ...body, _platform: { timeZoneId } };
+  // `language` is only used by Core when the user has not chosen one ("auto"), mirroring the native device language.
+  return { ...body, _platform: { timeZoneId, language: navigator.language } };
 }

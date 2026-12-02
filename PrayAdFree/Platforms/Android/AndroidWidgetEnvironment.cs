@@ -54,6 +54,7 @@ internal static class AndroidWidgetEnvironment {
         }
 
         try {
+            now = LocationClock.Now(settings, now.ToUniversalTime()); // prayer times are in the location's clock
             var today = DateOnly.FromDateTime(now);
             var prayerFactory = new WebPrayerMonthFactory();
             PrayerDay todayDay = prayerFactory.BuildDay(settings, today);
@@ -66,7 +67,8 @@ internal static class AndroidWidgetEnvironment {
                 Tomorrow = tomorrowDay,
                 Snapshot = snapshot,
                 LocationTitle = BuildLocationTitle(settings.Location),
-                Projection = projectionFactory.Build(todayDay, tomorrowDay, settings, now, ResolveLanguage(settings.Language), settings.Location.Source),
+                // Same projection as the in-app widget preview (Tasbih text, normalized location source).
+                Projection = WidgetRpcService.BuildProjection(settings, now, ResolveLanguage(settings.Language), prayerFactory, projectionFactory),
                 ProjectionBuildMilliseconds = started.ElapsedMilliseconds
             };
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
@@ -132,7 +134,8 @@ internal static class AndroidWidgetEnvironment {
                !(Math.Abs(latitude) < 0.0001 && Math.Abs(longitude) < 0.0001);
     }
 
-    private static string ResolveLanguage(string language) => string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
+    private static string ResolveLanguage(string language) =>
+        AppShellService.ResolveLanguage(language, System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
 }
 
 internal sealed class AndroidPrayerWidgetData {

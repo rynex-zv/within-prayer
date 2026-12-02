@@ -38,6 +38,7 @@ export type WebUpdateApi = {
 declare global {
   interface Window {
     __prayWebUpdate?: WebUpdateApi;
+    __prayNativeWebUpdate?: WebUpdateSnapshot;
   }
 }
 

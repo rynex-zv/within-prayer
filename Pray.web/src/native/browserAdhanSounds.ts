@@ -42,6 +42,14 @@ export async function pickAndStoreBrowserAdhanSound(labels: Record<string, strin
 
 export async function playBrowserAdhanSound(id: string, volume = 100): Promise<void> {
   stopActiveBrowserAdhanSound();
+  if (/^adhan_builtin_\d{2}$/.test(id)) {
+    // Same recordings as the native apps, served next to the web app and fetched only when played.
+    const audio = new Audio(new URL(`adhan/${id}.mp3`, document.baseURI).href);
+    activeAudio = audio;
+    audio.volume = clampVolume(volume);
+    await audio.play();
+    return;
+  }
   const custom = id.startsWith("adhan_custom_") ? await getSound(id) : undefined;
   if (!custom) {
     await playDefaultNotificationTone(volume);

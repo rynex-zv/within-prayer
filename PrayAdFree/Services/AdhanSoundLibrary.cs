@@ -169,6 +169,12 @@ public static class AdhanSoundLibrary {
         return Path.Combine(FileSystem.AppDataDirectory, "AdhanSounds");
     }
 
+    /// <summary>The recordings bundled with the native app, for the shared Core sound list.</summary>
+    public static IReadOnlyList<PrayAdFree.Core.Services.BuiltinAdhanSound> BuiltinCatalog { get; } =
+        BuiltinSounds.Select(sound => new PrayAdFree.Core.Services.BuiltinAdhanSound(sound.Key, sound.LabelKey)).ToArray();
+
+    public static bool IsPlayableCustomSound(CustomAdhanSound item) => IsValidCustomSound(item);
+
     private static bool IsValidCustomSound(CustomAdhanSound item) {
         return !string.IsNullOrWhiteSpace(item.Key) &&
                !string.IsNullOrWhiteSpace(item.Name) &&
