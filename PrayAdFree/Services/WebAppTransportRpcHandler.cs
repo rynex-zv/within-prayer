@@ -17,6 +17,11 @@ public sealed record NativeAppOperation(
     long? ExpectedRevision);
 
 public sealed class WebAppRpcHandler(NativeAppBackend backend, IAppLogger logger) : IMauiWebberRpcHandler {
+    // Per-call logging serialized every result an extra time (reflection JSON, just to log its size) and queued a
+    // log line per call. Normal calls are now logged only when bridge tracing is on; slow ones always are.
+    private static readonly bool Tracing = MauiProgram.BridgeTracingEnabled();
+    private const long SlowCallMs = 50;
+
     public async Task<object?> HandleAsync(string method, JsonElement payload, CancellationToken cancellationToken) {
         var requestId = ReadMetadataString(payload, "requestId") ?? Guid.NewGuid().ToString("D");
         var commandId = ReadMetadataString(payload, "commandId");
@@ -33,17 +38,19 @@ public sealed class WebAppRpcHandler(NativeAppBackend backend, IAppLogger logger
         try {
             var result = await backend.HandleAsync(operation, payload, cancellationToken).ConfigureAwait(false);
             stopwatch.Stop();
-            var metrics = RpcObservability.Capture();
-            logger.LogEvent("rpc.completed", JsonSerializer.Serialize(new {
-                requestId,
-                commandId,
-                method,
-                kind = operation.Kind.ToString(),
-                durationMs = stopwatch.ElapsedMilliseconds,
-                responseBytes = JsonSerializer.SerializeToUtf8Bytes(result).Length,
-                metrics.PersistenceWrites,
-                cache = new { hits = metrics.CacheHits, misses = metrics.CacheMisses }
-            }));
+            if (Tracing || stopwatch.ElapsedMilliseconds >= SlowCallMs) {
+                var metrics = RpcObservability.Capture();
+                logger.LogEvent("rpc.completed", JsonSerializer.Serialize(new {
+                    requestId,
+                    commandId,
+                    method,
+                    kind = operation.Kind.ToString(),
+                    durationMs = stopwatch.ElapsedMilliseconds,
+                    responseBytes = Tracing ? JsonSerializer.SerializeToUtf8Bytes(result).Length : -1,
+                    metrics.PersistenceWrites,
+                    cache = new { hits = metrics.CacheHits, misses = metrics.CacheMisses }
+                }));
+            }
             return result;
         } catch (Exception exception) {
             stopwatch.Stop();

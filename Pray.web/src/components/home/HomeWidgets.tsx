@@ -1,0 +1,563 @@
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useToday, type TodaySnapshot } from "@/domains/today/todayClient";
+import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
+import { useTasbih } from "@/domains/tasbih/tasbihClient";
+import { useProjection } from "@/hooks/useProjection";
+import { useAppLabels } from "@/hooks/useAppLabels";
+import { cn } from "@/lib/utils";
+import { MoonMark } from "@/components/SkyGuideIcons";
+import { moonPhase, moonPhaseName, upcomingMoonPhases } from "@/domains/qibla/sky";
+
+export type WidgetProps = { width: number; height: number };
+
+/** One ticking clock for every widget on the screen. */
+export function useNow(intervalMs = 1000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+export function usePrayerLabel() {
+  const L = useAppLabels();
+  return (id: string) => L(`prayer_${id[0].toUpperCase()}${id.slice(1).toLowerCase()}`);
+}
+
+export function WidgetFrame({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
+  return (
+    <section
+      aria-label={label}
+      className={cn("@container relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-4 text-card-foreground", className)}
+    >
+      {children}
+    </section>
+  );
+}
+
+function WidgetSkeleton({ label }: { label: string }) {
+  return <WidgetFrame label={label}><div className="h-full w-full animate-pulse rounded-2xl bg-muted" /></WidgetFrame>;
+}
+
+function Clock({ children, className }: { children: ReactNode; className?: string }) {
+  return <span dir="ltr" className={cn("tabular-nums", className)}>{children}</span>;
+}
+
+// ---------- Next prayer ----------
+
+export function NextPrayerWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const prayer = usePrayerLabel();
+  const { data } = useToday();
+  const now = useNow();
+  if (!data || data.error) return <WidgetSkeleton label={L("homeWidget_nextPrayer")} />;
+  const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
+  const { percent } = calculatePrayerProgress(now, data);
+  return (
+    <WidgetFrame label={L("homeWidget_nextPrayer")} className="justify-between">
+      <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+        <span>{L("nextPrayer")}</span>
+        <Clock className="font-semibold text-primary">{countdown}</Clock>
+      </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-2xl font-bold @[260px]:text-4xl">{prayer(data.nextPrayerId)}</span>
+        <Clock className="text-xl font-semibold text-primary @[260px]:text-3xl">{data.nextPrayerClock}</Clock>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+      </div>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Hijri date ----------
+
+export function HijriDateWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data } = useToday();
+  if (!data) return <WidgetSkeleton label={L("homeWidget_hijriDate")} />;
+  return (
+    <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-between">
+      <span className="text-xs text-muted-foreground">{data.gregorianDate}</span>
+      <span className="font-arabic text-xl font-bold leading-snug @[260px]:text-3xl">{data.hijriDate}</span>
+      <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Imsak & Iftar ----------
+
+export function FastingWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data } = useToday();
+  if (!data) return <WidgetSkeleton label={L("homeWidget_fasting")} />;
+  return (
+    <WidgetFrame label={L("homeWidget_fasting")} className="justify-center">
+      <div className="flex flex-col gap-3 @[300px]:grid @[300px]:grid-cols-2">
+        <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", data.isImsakNext && "text-primary")}>
+          <span className="text-xs text-muted-foreground">{L("imsak")}</span>
+          <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.imsakTime}</Clock>
+        </div>
+        <div className={cn("flex items-baseline justify-between gap-2 border-t border-border pt-3 @[300px]:flex-col @[300px]:border-s @[300px]:border-t-0 @[300px]:ps-4 @[300px]:pt-0", data.isIftarNext && "text-primary")}>
+          <span className="text-xs text-muted-foreground">{L("iftar")}</span>
+          <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.iftarTime}</Clock>
+        </div>
+      </div>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Today's times ----------
+
+export function PrayerListWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const prayer = usePrayerLabel();
+  const { data } = useToday();
+  const now = useNow(30_000);
+  if (!data) return <WidgetSkeleton label={L("homeWidget_prayerList")} />;
+  const horizontal = width > height;
+  return (
+    <WidgetFrame label={L("homeWidget_prayerList")} className="p-2">
+      <ul className={cn("grid h-full gap-1", horizontal ? "grid-cols-6" : "grid-rows-6")}>
+        {data.todayTimings.map((timing) => (
+          <li
+            key={timing.id}
+            className={cn(
+              "flex rounded-2xl px-3",
+              horizontal ? "flex-col justify-center gap-0.5" : "items-center justify-between",
+              timing.isNext ? "bg-primary/15 font-semibold text-primary" : "text-card-foreground",
+            )}
+          >
+            <span className="truncate text-sm">{prayer(timing.id)}</span>
+            <span className={cn("flex items-baseline gap-2", horizontal && "flex-col items-start gap-0")}>
+              {height >= 2 || horizontal ? <span className="text-[0.6875rem] font-normal text-muted-foreground">{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
+              <Clock className="text-base">{timing.time}</Clock>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Ruler (day timeline) ----------
+
+type Mark = { id: string; time: string; at: number; isNext: boolean };
+
+function timelineMarks(data: TodaySnapshot): Mark[] {
+  return data.todayTimings
+    .filter((timing) => typeof timing.timestamp === "number" && Number.isFinite(timing.timestamp))
+    .map((timing) => ({ id: timing.id, time: timing.time, at: timing.timestamp as number, isNext: timing.isNext }));
+}
+
+/** The day as a ruler: prayers placed by their real time, daylight band, hour ticks and a live "now" line. */
+export function DayTimeline({ data, now, vertical = false, large = false }: { data: TodaySnapshot; now: Date; vertical?: boolean; large?: boolean }) {
+  const prayer = usePrayerLabel();
+  const marks = timelineMarks(data);
+  if (marks.length < 2) return null;
+  // The ruler always contains "now": before Fajr or after Isha it stretches to include the current time.
+  const start = Math.min(marks[0].at - 45 * 60_000, now.getTime() - 30 * 60_000);
+  const end = Math.max(marks[marks.length - 1].at + 45 * 60_000, now.getTime() + 30 * 60_000);
+  const position = (at: number) => Math.max(0, Math.min(100, ((at - start) / (end - start)) * 100));
+  const nowPos = position(now.getTime());
+  const sunrise = marks.find((mark) => mark.id.toLowerCase() === "sunrise");
+  const maghrib = marks.find((mark) => mark.id.toLowerCase() === "maghrib");
+  const timeOptions: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(data.timeZoneId ? { timeZone: data.timeZoneId } : {}) };
+  const nowLabel = now.toLocaleTimeString(undefined, timeOptions);
+  const hours: { at: number; label: string }[] = [];
+  if (large) {
+    for (let at = Math.ceil(start / 3_600_000) * 3_600_000; at <= end; at += 3_600_000) {
+      hours.push({ at, label: new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", hourCycle: "h23", ...(data.timeZoneId ? { timeZone: data.timeZoneId } : {}) }) });
+    }
+  }
+  const dot = (mark: Mark) => mark.isNext ? "bg-primary" : mark.at < now.getTime() ? "bg-muted-foreground/50" : "bg-card-foreground";
+
+  if (vertical) {
+    return (
+      <div className="relative flex-1 border-s border-border ms-1" data-selector-name="day-timeline">
+        {sunrise && maghrib ? (
+          <div className="absolute -start-[2px] w-[3px] rounded bg-primary/30" style={{ top: `${position(sunrise.at)}%`, height: `${position(maghrib.at) - position(sunrise.at)}%` }} />
+        ) : null}
+        {marks.map((mark) => (
+          <div key={mark.id} className="absolute inset-x-0 flex -translate-y-1/2 items-center gap-2" style={{ top: `${position(mark.at)}%` }}>
+            <span className={cn("-ms-[6px] h-2.5 w-2.5 rounded-full border-2 border-card", dot(mark))} />
+            <span className={cn("flex flex-1 justify-between rounded-lg px-2 py-0.5 text-sm", mark.isNext && "bg-primary/15 font-semibold text-primary", !mark.isNext && mark.at < now.getTime() && "text-muted-foreground")}>
+              <span>{prayer(mark.id)}</span><Clock>{mark.time}</Clock>
+            </span>
+          </div>
+        ))}
+        <div className="absolute -start-2 end-0 border-t border-dashed border-primary" style={{ top: `${nowPos}%` }} aria-label={nowLabel} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("relative flex-1", large ? "min-h-[12rem]" : "min-h-[6rem]")} data-selector-name="day-timeline">
+      <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      {sunrise && maghrib ? (
+        <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded bg-primary/30" style={{ insetInlineStart: `${position(sunrise.at)}%`, width: `${position(maghrib.at) - position(sunrise.at)}%` }} />
+      ) : null}
+      {hours.map((hour) => (
+        <div key={hour.at} className="absolute top-1/2" style={{ insetInlineStart: `${position(hour.at)}%` }}>
+          <span className="absolute h-3 w-px -translate-y-1/2 bg-border" />
+          <span dir="ltr" className="absolute top-3 font-mono text-[0.6875rem] text-muted-foreground/70 rtl:translate-x-1/2 ltr:-translate-x-1/2">{hour.label}</span>
+        </div>
+      ))}
+      {marks.map((mark, index) => (
+        <div key={mark.id} className="absolute top-1/2" style={{ insetInlineStart: `${position(mark.at)}%` }}>
+          <span className={cn("absolute -translate-y-1/2 rounded-full border-2 border-card rtl:translate-x-1/2 ltr:-translate-x-1/2", large ? "h-4 w-4" : "h-3 w-3", dot(mark))} />
+          <span className={cn(
+            "absolute flex flex-col items-center whitespace-nowrap rtl:translate-x-1/2 ltr:-translate-x-1/2",
+            large ? "text-sm" : "text-xs",
+            large ? (index % 2 ? "bottom-5" : "bottom-14") : (index % 2 ? "bottom-3" : "top-3"),
+            mark.isNext ? "font-semibold text-primary" : mark.at < now.getTime() ? "text-muted-foreground" : "",
+          )}>
+            <span className={large ? "text-base" : undefined}>{prayer(mark.id)}</span><Clock className="font-mono">{mark.time}</Clock>
+          </span>
+        </div>
+      ))}
+      <div className="absolute top-[18%] h-[64%] border-s border-dashed border-primary" style={{ insetInlineStart: `${nowPos}%` }} aria-hidden="true" />
+      <div className="absolute bottom-0" style={{ insetInlineStart: `${nowPos}%` }}>
+        <span dir="ltr" className="absolute bottom-0 block whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-mono text-[0.6875rem] text-primary-foreground" style={{ transform: `translateX(${data.isRtl ? 50 : -50}%)` }}>{nowLabel}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The day's six prayers as evenly spaced stations on a rail; the rail fills up to "now". Used by the ruler widget in
+ * narrow and vertical sizes, where a time-proportional ruler crowds its labels together.
+ */
+function RulerSteps({ data, now, vertical }: { data: TodaySnapshot; now: Date; vertical: boolean }) {
+  const prayer = usePrayerLabel();
+  const marks = timelineMarks(data);
+  const current = now.getTime();
+  const nextIndex = marks.findIndex((mark) => mark.at > current);
+  const segments = marks.length - 1;
+  let filled = 1;
+  if (nextIndex === 0) filled = 0;
+  else if (nextIndex > 0) {
+    const previous = marks[nextIndex - 1].at;
+    const part = Math.max(0, Math.min(1, (current - previous) / (marks[nextIndex].at - previous)));
+    filled = (nextIndex - 1 + part) / segments;
+  }
+  const state = (index: number) => (index === nextIndex ? "next" : nextIndex === -1 || index < nextIndex ? "past" : "future");
+  const dot = (index: number) => cn(
+    "relative z-10 shrink-0 rounded-full border-2 border-card",
+    state(index) === "next" ? "h-3.5 w-3.5 bg-primary ring-4 ring-primary/20" : state(index) === "past" ? "h-3 w-3 bg-primary/60" : "h-3 w-3 bg-muted-foreground/40",
+  );
+  const label = (index: number) => cn(state(index) === "next" ? "font-semibold text-primary" : state(index) === "past" ? "text-muted-foreground" : "text-card-foreground");
+
+  if (vertical) {
+    return (
+      <ol className="relative flex min-h-0 flex-1 flex-col justify-between py-1" data-selector-name="ruler-steps">
+        <span aria-hidden="true" className="absolute start-[0.375rem] top-[0.875rem] bottom-[0.875rem] w-0.5 -translate-x-1/2 rounded bg-muted rtl:translate-x-1/2" />
+        <span aria-hidden="true" className="absolute start-[0.375rem] top-[0.875rem] w-0.5 -translate-x-1/2 rounded bg-primary rtl:translate-x-1/2" style={{ height: `calc((100% - 1.75rem) * ${filled})` }} />
+        {marks.map((mark, index) => (
+          <li key={mark.id} className={cn("flex items-center gap-3 text-sm @[200px]:text-base", label(index))}>
+            <span className={dot(index)} />
+            <span className="min-w-0 flex-1 truncate">{prayer(mark.id)}</span>
+            <Clock>{mark.time}</Clock>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  return (
+    <ol className="relative grid min-h-0 flex-1 grid-cols-6 content-center" data-selector-name="ruler-steps">
+      <span aria-hidden="true" className="absolute inset-x-[8.33%] top-[calc(50%-1.25rem)] h-0.5 -translate-y-1/2 rounded bg-muted" />
+      <span aria-hidden="true" className="absolute start-[8.33%] top-[calc(50%-1.25rem)] h-0.5 -translate-y-1/2 rounded bg-primary" style={{ width: `calc(83.33% * ${filled})` }} />
+      {marks.map((mark, index) => (
+        <li key={mark.id} className={cn("flex min-w-0 flex-col items-center gap-1 text-center", label(index))}>
+          <span className={dot(index)} />
+          <span className="max-w-full truncate text-xs @[420px]:text-sm">{prayer(mark.id)}</span>
+          <Clock className="text-xs @[420px]:text-sm">{mark.time}</Clock>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function RulerWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const prayer = usePrayerLabel();
+  const { data } = useToday();
+  const now = useNow();
+  if (!data || timelineMarks(data).length < 2) return <WidgetSkeleton label={L("homeWidget_ruler")} />;
+  const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
+  const vertical = height > width;
+  // Wide horizontal sizes keep the time-proportional ruler; everything narrower uses evenly spaced stations.
+  const proportional = !vertical && width >= 3;
+  return (
+    <WidgetFrame label={L("homeWidget_ruler")} className="gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="truncate text-xs text-muted-foreground @[300px]:text-sm">
+          {prayer(data.nextPrayerId)} · <Clock>{data.nextPrayerClock}</Clock>
+        </span>
+        <Clock className="whitespace-nowrap font-mono text-[clamp(1.5rem,15cqw,4.5rem)] font-medium leading-none tracking-tight">{countdown}</Clock>
+      </div>
+      {proportional ? <DayTimeline data={data} now={now} /> : <RulerSteps data={data} now={now} vertical={vertical} />}
+    </WidgetFrame>
+  );
+}
+
+// ---------- Sun path ----------
+
+export function SunPathWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const prayer = usePrayerLabel();
+  const { data } = useToday();
+  const now = useNow(30_000);
+  const marks = useMemo(() => (data ? timelineMarks(data) : []), [data]);
+  const byId = (id: string) => marks.find((mark) => mark.id.toLowerCase() === id);
+  const sunrise = byId("sunrise");
+  const maghrib = byId("maghrib");
+  if (!data || !sunrise || !maghrib) return <WidgetSkeleton label={L("homeWidget_sunPath")} />;
+
+  // The drawing follows the widget's shape: a tall arc fills square sizes instead of a thin strip at the bottom.
+  const tall = height >= width;
+  const view = tall
+    ? { w: 800, h: 600, horizon: 480, night: 540, rx: 320, ry: 390, fs: 34, sun: 26 }
+    : { w: 800, h: 320, horizon: 228, night: 278, rx: 330, ry: 180, fs: 24, sun: 16 };
+  const rtl = data.isRtl;
+  const cx = view.w / 2;
+  const point = (at: number) => {
+    const t = Math.max(0, Math.min(1, (at - sunrise.at) / (maghrib.at - sunrise.at)));
+    const angle = Math.PI * t;
+    const x = rtl ? cx + view.rx * Math.cos(angle) : cx - view.rx * Math.cos(angle);
+    return { x, y: view.horizon - view.ry * Math.sin(angle) };
+  };
+  const startX = rtl ? cx + view.rx : cx - view.rx;
+  const endX = rtl ? cx - view.rx : cx + view.rx;
+  const sweep = rtl ? 0 : 1;
+  const current = now.getTime();
+  const isDay = current >= sunrise.at && current <= maghrib.at;
+  const sun = point(current);
+  const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
+  const dayMarks = marks.filter((mark) => mark.at > sunrise.at && mark.at < maghrib.at);
+  const edgeMarks = [sunrise, maghrib];
+  const nightMarks = marks.filter((mark) => mark.at < sunrise.at || mark.at > maghrib.at);
+
+  return (
+    <WidgetFrame label={L("homeWidget_sunPath")} className="gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground @[300px]:text-sm">{L("homeWidget_sunPath")}</div>
+          <div className="truncate text-lg font-semibold @[420px]:text-2xl">
+            {prayer(data.nextPrayerId)} <Clock className="text-amber-400">{data.nextPrayerClock}</Clock>
+          </div>
+        </div>
+        <Clock className="shrink-0 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 @[300px]:text-sm">{countdown}</Clock>
+      </div>
+      <svg viewBox={`0 0 ${view.w} ${view.h}`} preserveAspectRatio="xMidYMax meet" className="min-h-0 w-full flex-1" role="img" aria-label={L("homeWidgetDescription_sunPath")}>
+        <line x1="20" y1={view.horizon} x2={view.w - 20} y2={view.horizon} className="stroke-border" strokeWidth="2" />
+        <line x1="20" y1={view.night} x2={view.w - 20} y2={view.night} className="stroke-border" strokeDasharray="4 7" />
+        <path d={`M${startX} ${view.horizon} A${view.rx} ${view.ry} 0 0 ${sweep} ${endX} ${view.horizon}`} fill="none" className="stroke-muted-foreground/40" strokeWidth="3" strokeDasharray="6 9" />
+        {isDay ? (
+          <path d={`M${startX} ${view.horizon} A${view.rx} ${view.ry} 0 0 ${sweep} ${sun.x.toFixed(1)} ${sun.y.toFixed(1)}`} fill="none" stroke="#F0A44C" strokeWidth="5" strokeLinecap="round" />
+        ) : null}
+        {dayMarks.map((mark) => {
+          const p = point(mark.at);
+          return (
+            <g key={mark.id}>
+              <circle cx={p.x} cy={p.y} r={mark.isNext ? 11 : 8} className={mark.isNext ? "fill-card" : "fill-card-foreground"} stroke={mark.isNext ? "#F0A44C" : "none"} strokeWidth="4" />
+              <text x={p.x} y={p.y - view.fs * 0.9} textAnchor="middle" fontSize={view.fs} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
+            </g>
+          );
+        })}
+        {edgeMarks.map((mark) => {
+          const p = point(mark.at);
+          const inward = (p.x < cx ? 1 : -1) * view.fs * 1.6;
+          return (
+            <g key={mark.id}>
+              <circle cx={p.x} cy={p.y} r={mark.isNext ? 11 : 8} className={mark.isNext ? "fill-card" : "fill-card-foreground"} stroke={mark.isNext ? "#F0A44C" : "none"} strokeWidth="4" />
+              <text x={p.x + inward} y={p.y - view.fs * 0.5} textAnchor="middle" fontSize={view.fs} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
+            </g>
+          );
+        })}
+        {nightMarks.map((mark) => {
+          const before = mark.at < sunrise.at;
+          const x = (before ? startX : endX) + (before === rtl ? 30 : -30);
+          return (
+            <g key={mark.id}>
+              <circle cx={x} cy={view.night} r="7" className={mark.isNext ? "fill-amber-300" : "fill-card-foreground"} />
+              <text x={x + (x < cx ? 1 : -1) * view.fs * 1.7} y={view.night + view.fs * 0.35} textAnchor="middle" fontSize={view.fs * 0.9} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
+            </g>
+          );
+        })}
+        {isDay ? (
+          <g>
+            <circle cx={sun.x} cy={sun.y} r={view.sun * 1.6} fill="none" stroke="#F0A44C" strokeOpacity=".3" strokeWidth="3" />
+            <circle cx={sun.x} cy={sun.y} r={view.sun} fill="#F0A44C" />
+          </g>
+        ) : null}
+      </svg>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Tasbih counter ----------
+
+export function TasbihCounterWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data, increment } = useTasbih();
+  if (!data) return <WidgetSkeleton label={L("homeWidget_tasbihCounter")} />;
+  return (
+    <WidgetFrame label={L("homeWidget_tasbihCounter")} className="p-0">
+      <button
+        type="button"
+        onClick={() => { void increment(); }}
+        className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-3xl p-4 transition active:scale-[0.98]"
+        data-selector-name="home:tasbih-increment"
+      >
+        <span className="font-arabic text-lg text-primary">{data.currentPhrase}</span>
+        <span className="text-5xl font-bold tabular-nums">{data.count}</span>
+        <span dir="ltr" className="text-xs text-muted-foreground">{data.progressText}</span>
+      </button>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Qibla ----------
+
+export function QiblaWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data } = useProjection<{ bearing: number; directionLabel: string; locationTitle: string }>("qibla.getSnapshot");
+  if (!data || !Number.isFinite(data.bearing)) return <WidgetSkeleton label={L("homeWidget_qibla")} />;
+  const angle = (data.bearing * Math.PI) / 180;
+  const tip = { x: 60 + 44 * Math.sin(angle), y: 60 - 44 * Math.cos(angle) };
+  return (
+    <WidgetFrame label={L("homeWidget_qibla")} className="items-center justify-center gap-2 @[260px]:flex-row @[260px]:gap-5">
+      <svg viewBox="0 0 120 120" className="h-full max-h-40 w-auto min-h-0 flex-1" role="img" aria-label={`${Math.round(data.bearing)}°`}>
+        <circle cx="60" cy="60" r="54" fill="none" className="stroke-border" strokeWidth="2" />
+        <text x="60" y="17" textAnchor="middle" fontSize="11" className="fill-muted-foreground">N</text>
+        <line x1="60" y1="60" x2={tip.x} y2={tip.y} className="stroke-primary" strokeWidth="3" strokeLinecap="round" />
+        <rect x={tip.x - 6} y={tip.y - 6} width="12" height="12" rx="2" className="fill-primary" transform={`rotate(${data.bearing} ${tip.x} ${tip.y})`} />
+        <circle cx="60" cy="60" r="4" className="fill-card-foreground" />
+      </svg>
+      <div className="text-center @[260px]:text-start">
+        <div dir="ltr" className="text-3xl font-bold tabular-nums">{Math.round(data.bearing)}°</div>
+        <div className="text-sm font-semibold text-primary">{data.directionLabel}</div>
+      </div>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Calendar month ----------
+
+type CalendarDay = { sourceDate: string; weekday: number; dayNumber: number; hijriDay: number; isToday?: boolean; occasionKey?: string | null };
+
+export function CalendarMonthWidget(_: WidgetProps) {
+  const L = useAppLabels();
+  const { data } = useProjection<{ selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[] }>("calendar.getSnapshot");
+  if (!data?.days?.length) return <WidgetSkeleton label={L("homeWidget_calendarMonth")} />;
+  const cells: (CalendarDay | null)[] = [...Array(data.days[0].weekday).fill(null), ...data.days];
+  while (cells.length % 7) cells.push(null);
+  const weekdays = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
+  return (
+    <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold">{data.selectedMonth}</span>
+        <span className="truncate text-xs text-muted-foreground">{data.hijriMonthLabel}</span>
+      </div>
+      <div className="grid flex-1 grid-cols-7 content-between text-center text-xs">
+        {weekdays.map((key, index) => (
+          <span key={key} className={cn("font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")}>{L(key).slice(0, 2)}</span>
+        ))}
+        {cells.map((day, index) => (
+          <span key={index} className={cn("mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-full tabular-nums", day?.isToday && "bg-primary font-bold text-primary-foreground", day?.occasionKey && !day.isToday && "text-amber-300")}>
+            {day?.dayNumber ?? ""}
+          </span>
+        ))}
+      </div>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Moon phases ----------
+
+/** Dates only: the low-precision moon model is good to a few hours, so a minute-exact time would claim too much. */
+function moonLocale() {
+  const lang = document.documentElement.lang || undefined;
+  return lang ? `${lang}-u-nu-latn` : undefined;
+}
+
+function moonDate(date: Date) {
+  return new Intl.DateTimeFormat(moonLocale(), { day: "numeric", month: "short" }).format(date);
+}
+
+/** Each language's own percent form (38%, %38, 38 %), always with Latin digits like the rest of the app. */
+function moonPercent(illumination: number) {
+  return new Intl.NumberFormat(moonLocale(), { style: "percent", maximumFractionDigits: 0 }).format(illumination);
+}
+
+export function MoonPhaseWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const now = useNow(60_000);
+  // Only which side is lit depends on the place (it flips south of the equator).
+  const { data } = useProjection<{ latitude: number }>("qibla.getSnapshot");
+  const southern = (data?.latitude ?? 0) < 0;
+  const dayKey = now.toDateString();
+  const { phase, illumination } = useMemo(() => moonPhase(now), [now]);
+  const upcoming = useMemo(() => upcomingMoonPhases(new Date()), [dayKey]);
+  const name = moonPhaseName(phase);
+  const big = width >= 2 && height >= 2;
+  const wide = width >= 2;
+  const nextFull = upcoming.find((event) => event.name === "full");
+  const nextNew = upcoming.find((event) => event.name === "new");
+  return (
+    <WidgetFrame label={L("homeWidget_moonPhase")} className={cn("gap-3", !big && "items-center justify-center", wide && !big && "flex-row")}>
+      <div className={cn("flex min-h-0 items-center gap-3", !wide && "flex-col gap-1 text-center", big && "flex-1")} data-selector-name="home:moon-phase">
+        <div className={cn("shrink-0", big ? "h-24 w-24" : wide ? "h-16 w-16" : "h-14 w-14")}>
+          <MoonMark fill label={L(`moonPhase_${name}`)} illumination={illumination} waxing={phase < 0.5} southern={southern} />
+        </div>
+        <div className="min-w-0">
+          <div className={cn("font-semibold", big ? "text-xl" : "text-sm")}>{L(`moonPhase_${name}`)}</div>
+          <div className="text-xs text-muted-foreground">
+            {L("moonIlluminated").split("{pct}").map((part, index) => (
+              <span key={index}>{index > 0 && <bdi dir="ltr">{moonPercent(illumination)}</bdi>}{part}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      {wide && !big && (
+        <div className="ms-auto flex min-w-0 flex-col gap-1 text-xs">
+          {[nextFull, nextNew].map((event) => event && (
+            <div key={event.name} className="flex items-center justify-end gap-2 whitespace-nowrap">
+              <span className="text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
+              <span className="font-semibold tabular-nums">{moonDate(event.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {big && (
+        <div className="grid grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center text-[11px]">
+          {upcoming.map((event) => (
+            <div key={event.name} className="flex min-w-0 flex-col items-center gap-1">
+              <span className="h-7 w-7">
+                <MoonMark fill illumination={event.name === "new" ? 0 : event.name === "full" ? 1 : 0.5} waxing={event.name === "firstQuarter" || event.name === "new"} southern={southern} />
+              </span>
+              <span className="w-full truncate text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
+              <span className="w-full truncate font-semibold tabular-nums">{moonDate(event.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </WidgetFrame>
+  );
+}
+
+export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
+  ruler: RulerWidget,
+  sunPath: SunPathWidget,
+  nextPrayer: NextPrayerWidget,
+  prayerList: PrayerListWidget,
+  hijriDate: HijriDateWidget,
+  fasting: FastingWidget,
+  tasbihCounter: TasbihCounterWidget,
+  qibla: QiblaWidget,
+  calendarMonth: CalendarMonthWidget,
+  moonPhase: MoonPhaseWidget,
+};

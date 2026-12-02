@@ -22,20 +22,35 @@ public class MauiWebberPage : ContentPage {
     private const string RpcSentinelHost = "mauiwebber.local";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// Lets the host add converters for its own types (e.g. cached label tables) before the first page serializes.
+    /// Must be called at startup: options become read-only after first use.
+    /// </summary>
+    public static void AddJsonConverter(System.Text.Json.Serialization.JsonConverter converter) => JsonOptions.Converters.Add(converter);
+
     private readonly WebView _webView = new();
     private readonly MauiWebberUpdater _updater;
     private readonly IMauiWebberRpcHandler _rpcHandler;
     private readonly IMauiWebberLogger _logger;
     private readonly string? _initialRoute;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
-    private readonly SemaphoreSlim _scriptGate = new(1, 1);
+    private bool Tracing => _updater.Options.AppendJsLog;
     private bool _loaded;
+    private bool _navigationHealthy;
+    private string? _displayedBundleIdentity;
+    private int _updateCheckRunning;
+    private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
     private int _shakeCount;
     private DateTimeOffset _shakeSequenceStartedAt;
     private DateTimeOffset _lastShakeAt;
 #if ANDROID
     private AndroidMauiWebberBridge? _androidBridge;
+    // Direct response channel (API 23+): replies are posted as messages instead of being parsed and run as script
+    // with evaluateJavascript on the UI thread. Used only after the page confirms the port; until then, and on older
+    // Android versions, responses keep using evaluateJavascript.
+    private Android.Webkit.WebMessagePort? _androidPort;
+    private volatile bool _androidPortReady;
 #endif
 #if WINDOWS
     private CoreWebView2? _windowsCoreWebView2;
@@ -59,12 +74,14 @@ public class MauiWebberPage : ContentPage {
         _webView.Navigating += OnNavigating;
         _webView.Navigated += OnNavigated;
         MauiWebberEventHub.Published += OnApplicationEvent;
+        MauiWebberEventHub.SensorPublished += OnSensorEvent;
         Unloaded += OnPageUnloaded;
     }
 
     private void OnPageUnloaded(object? sender, EventArgs e) {
         _logger.Log("Page.Unloaded", $"ms={_stopwatch.ElapsedMilliseconds}");
         MauiWebberEventHub.Published -= OnApplicationEvent;
+        MauiWebberEventHub.SensorPublished -= OnSensorEvent;
 #if WINDOWS
         if (_windowsCoreWebView2 != null) {
             _windowsCoreWebView2.WebMessageReceived -= OnWindowsWebMessageReceived;
@@ -75,6 +92,32 @@ public class MauiWebberPage : ContentPage {
 #endif
     }
 
+    private object? _pendingSensorSample;
+    private int _sensorDispatchActive;
+
+    private void OnSensorEvent(object? sender, object value) {
+        Volatile.Write(ref _pendingSensorSample, value);
+        if (Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) != 0) return;
+        _ = DrainSensorSamplesAsync();
+    }
+
+    private async Task DrainSensorSamplesAsync() {
+        try {
+            while (Interlocked.Exchange(ref _pendingSensorSample, null) is { } sample) {
+                var json = JsonSerializer.Serialize(sample, JsonOptions);
+                var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:sensor',{{detail:{json}}}));";
+                await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
+            }
+        } catch (Exception ex) {
+            _logger.LogException(ex, "MauiWebber.SensorDispatch");
+        } finally {
+            Volatile.Write(ref _sensorDispatchActive, 0);
+            if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+                _ = DrainSensorSamplesAsync();
+            }
+        }
+    }
+
     private void OnApplicationEvent(object? sender, object value) {
         _ = PublishApplicationEventAsync(value);
     }
@@ -82,10 +125,10 @@ public class MauiWebberPage : ContentPage {
     private async Task PublishApplicationEventAsync(object value) {
         try {
             var json = JsonSerializer.Serialize(value, JsonOptions);
-            _logger.Log("ApplicationEvent.Dispatch", $"ms={_stopwatch.ElapsedMilliseconds};payload={json}");
+            if (Tracing) _logger.Log("ApplicationEvent.Dispatch", $"ms={_stopwatch.ElapsedMilliseconds};payload={json}");
             var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:app-event',{{detail:{json}}}));";
             await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
-            _logger.Log("ApplicationEvent.Delivered", $"ms={_stopwatch.ElapsedMilliseconds}");
+            if (Tracing) _logger.Log("ApplicationEvent.Delivered", $"ms={_stopwatch.ElapsedMilliseconds}");
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.PublishApplicationEvent");
         }
@@ -169,7 +212,7 @@ public class MauiWebberPage : ContentPage {
 
         var windowsWebView = _windowsLayoutView
             ?? throw new InvalidOperationException("Windows WebView2 handler did not initialize; refusing insecure file: navigation.");
-        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--force-renderer-accessibility");
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", MauiWebber.MauiWebberWebView2.BrowserArguments());
         await windowsWebView.EnsureCoreWebView2Async();
         _windowsCoreWebView2 = windowsWebView.CoreWebView2
             ?? throw new InvalidOperationException("Windows CoreWebView2 did not initialize; refusing insecure file: navigation.");
@@ -189,7 +232,7 @@ public class MauiWebberPage : ContentPage {
     private async void OnWindowsWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args) {
         try {
             var message = args.TryGetWebMessageAsString();
-            _logger.Log("WebView2.MessageReceived", $"ms={_stopwatch.ElapsedMilliseconds};length={message?.Length ?? 0}");
+            if (Tracing) _logger.Log("WebView2.MessageReceived", $"ms={_stopwatch.ElapsedMilliseconds};length={message?.Length ?? 0}");
             if (!string.IsNullOrWhiteSpace(message)) {
                 await HandleRpcJsonAsync(message).ConfigureAwait(false);
             }
@@ -210,6 +253,7 @@ public class MauiWebberPage : ContentPage {
         base.OnAppearing();
         StartShakeDetection();
         if (_loaded) {
+            _ = CheckAndApplyFullUpdateAsync();
             return;
         }
 
@@ -217,6 +261,18 @@ public class MauiWebberPage : ContentPage {
         try {
             var startupFile = await _updater.ResolveStartupFileAsync().ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(async () => {
+#if ANDROID
+            // Android blocks private file:// navigation until the platform
+            // WebView has its file-access settings. Setting Source before
+            // HandlerChanged races the first load of a downloaded bundle.
+            for (var attempt = 0; attempt < 80 && _webView.Handler?.PlatformView is not AndroidWebView; attempt++) {
+                await Task.Delay(25).ConfigureAwait(true);
+            }
+            if (_webView.Handler?.PlatformView is not AndroidWebView) {
+                throw new InvalidOperationException("Android WebView handler did not initialize before local update navigation.");
+            }
+            OnWebViewHandlerChanged(_webView, EventArgs.Empty);
+#endif
 #if WINDOWS
             for (var attempt = 0; attempt < 80 && _windowsLayoutView == null; attempt++) {
                 if (_webView.Handler?.PlatformView is WebView2 windowsWebView) {
@@ -233,16 +289,54 @@ public class MauiWebberPage : ContentPage {
             _windowsCoreWebView2!.Navigate(sourceUrl);
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
 #else
+#if ANDROID
+            var androidView = (AndroidWebView)_webView.Handler!.PlatformView!;
+            var androidSource = BuildSourceUrl(startupFile);
+            androidView.LoadUrl(androidSource);
+            _displayedBundleIdentity = _updater.InstalledBundleIdentity;
+            _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={androidSource};fileAccess={androidView.Settings.AllowFileAccess}");
+#else
             _webView.Source = new UrlWebViewSource {
                 Url = BuildSourceUrl(startupFile)
             };
             _logger.Log("WebView.SourceSet", $"ms={_stopwatch.ElapsedMilliseconds};url={((UrlWebViewSource)_webView.Source).Url}");
 #endif
+#endif
             });
-            _ = _updater.CheckForUpdatesAsync();
+            _ = CheckAndApplyFullUpdateAsync();
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.Startup");
             _logger.Log("WebView.ReleaseBlocker", $"reason=startup-failed;error={ex.Message}");
+        }
+    }
+
+    // Full releases apply automatically; optional subversions are offered only in About.
+    private async Task CheckAndApplyFullUpdateAsync() {
+        if (DateTime.UtcNow - _lastUpdateCheckUtc < TimeSpan.FromMinutes(5)
+            || Interlocked.CompareExchange(ref _updateCheckRunning, 1, 0) != 0) return;
+        _lastUpdateCheckUtc = DateTime.UtcNow;
+        try {
+            var result = await _updater.CheckForUpdatesAsync().ConfigureAwait(false);
+            if (!string.Equals(result.Status, "updated", StringComparison.Ordinal)) return;
+            await MainThread.InvokeOnMainThreadAsync(async () => {
+                if (!result.Automatic) {
+                    var snapshot = JsonSerializer.Serialize(new {
+                        status = "ready", currentVersion = "", latestVersion = result.Version,
+                        availableVersion = result.Version, required = false, error = ""
+                    });
+                    await EvaluateJavaScriptAsync($"window.__prayNativeWebUpdate={snapshot};window.dispatchEvent(new Event('pray:native-web-update'));");
+                    return;
+                }
+                var activated = await _updater.PullRemoteAndActivateAsync().ConfigureAwait(true);
+                if (!string.IsNullOrWhiteSpace(activated.StartupFile))
+                    SetWebViewSource(activated.StartupFile, "WebView.FullUpdateActivated");
+                else
+                    _logger.Log("UpdateApply.Fail", activated.Error ?? "No active startup file.");
+            });
+        } catch (Exception ex) {
+            _logger.LogException(ex, "MauiWebber.FullUpdate");
+        } finally {
+            Interlocked.Exchange(ref _updateCheckRunning, 0);
         }
     }
 
@@ -358,10 +452,15 @@ public class MauiWebberPage : ContentPage {
     }
 
     private async Task HandleNavigationCompletedAsync(bool succeeded, string url) {
+        _navigationHealthy = false;
+        if (succeeded) _displayedBundleIdentity = _updater.InstalledBundleIdentity;
         if (succeeded) {
             try {
                 _logger.Log("Bridge.Inject.Start", $"ms={_stopwatch.ElapsedMilliseconds}");
                 await InjectBridgeAsync().ConfigureAwait(false);
+#if ANDROID
+                await MainThread.InvokeOnMainThreadAsync(EstablishAndroidChannel).ConfigureAwait(false);
+#endif
                 await NavigateToInitialRouteAsync().ConfigureAwait(false);
                 _logger.Log("Bridge.Inject.End", $"ms={_stopwatch.ElapsedMilliseconds}");
                 var diagnostics = await MainThread.InvokeOnMainThreadAsync(() =>
@@ -378,6 +477,7 @@ public class MauiWebberPage : ContentPage {
                         """)).ConfigureAwait(false);
                 _logger.Log("Bridge.PageDiagnostics", $"ms={_stopwatch.ElapsedMilliseconds};result={diagnostics}");
                 if (await WaitForReactRootAsync().ConfigureAwait(false)) {
+                    _navigationHealthy = true;
                     await CaptureWindowsVisualEvidenceAsync().ConfigureAwait(false);
                     _logger.Log("WebView.RuntimeHealthy", $"ms={_stopwatch.ElapsedMilliseconds};url={url}");
                     return;
@@ -476,6 +576,37 @@ public class MauiWebberPage : ContentPage {
     }
 
 #if ANDROID
+    private void EstablishAndroidChannel() {
+        try {
+            _androidPortReady = false;
+            _androidPort?.Close();
+            _androidPort = null;
+            if (!OperatingSystem.IsAndroidVersionAtLeast(23) || _webView.Handler?.PlatformView is not AndroidWebView webView) return;
+            var ports = webView.CreateWebMessageChannel();
+            _androidPort = ports[0];
+            _androidPort.SetWebMessageCallback(new AndroidPortCallback(this));
+            // The page is a file:// document (origin "null"), so the target origin is the "*" wildcard.
+            webView.PostWebMessage(new Android.Webkit.WebMessage("mauiwebber:port", [ports[1]]), Android.Net.Uri.Parse("*")!);
+            _logger.Log("AndroidBridge.Port.Offered", $"ms={_stopwatch.ElapsedMilliseconds}");
+        } catch (Exception ex) {
+            _androidPortReady = false;
+            _logger.LogException(ex, "MauiWebber.AndroidBridge.Port");
+        }
+    }
+
+    private sealed class AndroidPortCallback(MauiWebberPage page) : Android.Webkit.WebMessagePort.WebMessageCallback {
+        public override void OnMessage(Android.Webkit.WebMessagePort? port, Android.Webkit.WebMessage? message) {
+            var data = message?.Data;
+            if (string.Equals(data, "mauiwebber:port-ready", StringComparison.Ordinal)) {
+                page._androidPortReady = true;
+                page._logger.Log("AndroidBridge.Port.Ready", $"ms={page._stopwatch.ElapsedMilliseconds}");
+                return;
+            }
+            // Requests may also arrive on the port.
+            if (!string.IsNullOrWhiteSpace(data)) _ = page.HandleRpcJsonAsync(data);
+        }
+    }
+
     private sealed class AndroidMauiWebberBridge : Java.Lang.Object {
         private readonly MauiWebberPage _page;
 
@@ -486,7 +617,7 @@ public class MauiWebberPage : ContentPage {
         [Android.Webkit.JavascriptInterface]
         [Export("postMessage")]
         public void PostMessage(string json) {
-            _page._logger.Log("AndroidBridge.MessageReceived", $"length={json?.Length ?? 0}");
+            if (_page.Tracing) _page._logger.Log("AndroidBridge.MessageReceived", $"length={json?.Length ?? 0}");
             _ = _page.HandleRpcJsonAsync(json ?? string.Empty);
         }
     }
@@ -509,6 +640,10 @@ public class MauiWebberPage : ContentPage {
 
         if (string.Equals(request.Method, "mauiWebber.pullRemote", StringComparison.Ordinal)) {
             var result = await _updater.PullRemoteAndActivateAsync(CancellationToken.None).ConfigureAwait(false);
+            // ToSourceUrl remaps a WebView2 virtual host and must run on its
+            // owning UI thread, even while preparing the RPC response.
+            var sourceUrl = string.IsNullOrWhiteSpace(result.StartupFile) ? null
+                : await MainThread.InvokeOnMainThreadAsync(() => ToSourceUrl(result.StartupFile)).ConfigureAwait(false);
             await ResolveAsync(request.Id, new MauiWebberRpcResponse {
                 Ok = !string.Equals(result.Status, "error", StringComparison.Ordinal),
                 Data = new {
@@ -516,7 +651,7 @@ public class MauiWebberPage : ContentPage {
                     status = result.Status,
                     version = result.Version,
                     lastPulledVersion = result.Version,
-                    url = string.IsNullOrWhiteSpace(result.StartupFile) ? null : ToSourceUrl(result.StartupFile)
+                    url = sourceUrl
                 },
                 Error = result.Error
             }).ConfigureAwait(false);
@@ -569,11 +704,12 @@ public class MauiWebberPage : ContentPage {
         if (string.Equals(request.Method, "mauiWebber.useEmbedded", StringComparison.Ordinal)) {
             _updater.UseEmbeddedOnNextStartup();
             var startupFile = await _updater.ResolveStartupFileAsync().ConfigureAwait(false);
+            var embeddedUrl = await MainThread.InvokeOnMainThreadAsync(() => ToSourceUrl(startupFile)).ConfigureAwait(false);
             await ResolveAsync(request.Id, new MauiWebberRpcResponse {
                 Ok = true,
                 Data = new {
                     source = "embedded",
-                    url = ToSourceUrl(startupFile)
+                    url = embeddedUrl
                 }
             }).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(async () => {
@@ -593,14 +729,14 @@ public class MauiWebberPage : ContentPage {
 
         var data = await _rpcHandler.HandleAsync(request.Method, request.Payload, CancellationToken.None).ConfigureAwait(false);
         var rpcElapsed = _stopwatch.ElapsedMilliseconds - rpcStarted;
-        _logger.Log("Rpc.Handled", $"method={request.Method};ms={rpcElapsed}");
+        if (Tracing) _logger.Log("Rpc.Handled", $"method={request.Method};ms={rpcElapsed}");
         if (rpcElapsed > 300 && !IsInteractiveOperation(request.Method)) {
             _logger.Log("Rpc.BudgetExceeded", $"method={request.Method};ms={rpcElapsed};budgetMs=300");
         }
         if (isFirstTodaySnapshot) {
             _logger.Log("Today.GetSnapshot.First.End", $"ms={_stopwatch.ElapsedMilliseconds};elapsed={rpcElapsed}");
         }
-        await ResolveAsync(request.Id, new MauiWebberRpcResponse { Ok = true, Data = data }).ConfigureAwait(false);
+        await ResolveAsync(request.Id, new MauiWebberRpcResponse { Ok = true, Data = data, HostMs = rpcElapsed }).ConfigureAwait(false);
     }
 
     private static bool IsInteractiveOperation(string method) =>
@@ -611,12 +747,25 @@ public class MauiWebberPage : ContentPage {
         method is "mauiWebber.pullRemote" or "mauiWebber.clearSiteData";
 
     private void SetWebViewSource(string startupFile, string logName) {
+        if (_navigationHealthy && string.Equals(_displayedBundleIdentity, _updater.InstalledBundleIdentity, StringComparison.Ordinal)) {
+            _logger.Log("WebView.NavigationSkipped", $"same_version={_displayedBundleIdentity}");
+            return;
+        }
+        _navigationHealthy = false;
+        _displayedBundleIdentity = _updater.InstalledBundleIdentity;
 #if WINDOWS
         if (_windowsCoreWebView2 == null) {
             throw new InvalidOperationException("Windows WebView2 is unavailable; refusing navigation fallback.");
         }
         var sourceUrl = ToSourceUrl(startupFile);
         _windowsCoreWebView2.Navigate(sourceUrl);
+        _logger.Log(logName, $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
+#elif ANDROID
+        if (_webView.Handler?.PlatformView is not AndroidWebView androidView)
+            throw new InvalidOperationException("Android WebView is not ready for update activation.");
+        OnWebViewHandlerChanged(_webView, EventArgs.Empty);
+        var sourceUrl = ToSourceUrl(startupFile);
+        androidView.LoadUrl(sourceUrl);
         _logger.Log(logName, $"ms={_stopwatch.ElapsedMilliseconds};url={sourceUrl}");
 #else
         _webView.Source = new UrlWebViewSource {
@@ -889,8 +1038,9 @@ public class MauiWebberPage : ContentPage {
                 }, 1000);
               }
 
+              window.__prayBridgeTrace = appendJSlog;
               function traceBridgeResolve(id, found, pendingBefore, pendingAfter) {
-                if (typeof id === 'string' && id.indexOf('trace-') === 0) return;
+                if (!appendJSlog || (typeof id === 'string' && id.indexOf('trace-') === 0)) return;
                 var payload = {
                   id: 'trace-' + Date.now().toString(36) + Math.random().toString(36).slice(2),
                   method: 'mauiWebber.trace',
@@ -988,8 +1138,9 @@ public class MauiWebberPage : ContentPage {
 
     private async Task ResolveAsync(string id, MauiWebberRpcResponse response) {
         var started = _stopwatch.ElapsedMilliseconds;
-        _logger.Log("Resolve.Start", $"id={id};ok={response.Ok};ms={started}");
-        await _scriptGate.WaitAsync().ConfigureAwait(false);
+        if (Tracing) _logger.Log("Resolve.Start", $"id={id};ok={response.Ok};ms={started}");
+        // No global lock: each response is matched by id, and posting already runs on the UI thread in order.
+        // The former single-slot gate made every response wait for the previous one's full round trip.
         try {
 #if WINDOWS
             var envelope = new {
@@ -1013,15 +1164,32 @@ public class MauiWebberPage : ContentPage {
                 }).ConfigureAwait(false);
             }
 #else
+#if ANDROID
+            if (_androidPortReady && _androidPort is { } port) {
+                var json = JsonSerializer.Serialize(new { __mauiWebberResponse = true, id, response }, JsonOptions);
+                var sent = await MainThread.InvokeOnMainThreadAsync(() => {
+                    try {
+                        port.PostMessage(new Android.Webkit.WebMessage(json));
+                        return true;
+                    } catch (Exception ex) {
+                        _androidPortReady = false; // fall back to script delivery for this and later replies
+                        _logger.LogException(ex, "MauiWebber.AndroidBridge.PortPost");
+                        return false;
+                    }
+                }).ConfigureAwait(false);
+                if (sent) {
+                    if (Tracing) _logger.Log("Resolve.End", $"id={id};via=port;elapsed={_stopwatch.ElapsedMilliseconds - started}");
+                    return;
+                }
+            }
+#endif
             var script = $"window.mauiWebber&&window.mauiWebber.__resolve({JsonSerializer.Serialize(id)}, {JsonSerializer.Serialize(response, JsonOptions)});";
             await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
 #endif
-            _logger.Log("Resolve.End", $"id={id};elapsed={_stopwatch.ElapsedMilliseconds - started}");
+            if (Tracing) _logger.Log("Resolve.End", $"id={id};elapsed={_stopwatch.ElapsedMilliseconds - started}");
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.Resolve");
             throw;
-        } finally {
-            _scriptGate.Release();
         }
     }
 }

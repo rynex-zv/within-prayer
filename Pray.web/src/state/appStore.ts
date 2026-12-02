@@ -7,6 +7,7 @@ import bundledArabicLabels from "../../../PrayAdFree/Resources/Raw/i18n/ar.json"
 import bundledFrenchLabels from "../../../PrayAdFree/Resources/Raw/i18n/fr.json";
 import bundledSpanishLabels from "../../../PrayAdFree/Resources/Raw/i18n/es.json";
 import bundledTurkishLabels from "../../../PrayAdFree/Resources/Raw/i18n/tr.json";
+import { resolveInterfaceLabels } from "@/lib/interfaceLabels";
 
 export type Direction = "rtl" | "ltr";
 export type SyncStatus = "clean" | "dirty" | "syncing" | "saved" | "error";
@@ -143,7 +144,7 @@ export function useAppStore<T>(selector: (state: AppState) => T): T {
 }
 
 export function getLabel(key: string) {
-  return languageTarget.labels[key] ?? bundledEnglishLabels[key as keyof typeof bundledEnglishLabels] ?? key;
+  return languageTarget.labels[key] ?? key;
 }
 
 export function setLanguageObject(languageObject: LanguageObject) {
@@ -223,10 +224,41 @@ export function resumeAppState(): Promise<void> {
 }
 
 let locationRefreshPromise: Promise<boolean> | undefined;
+// Same rule as the native host (PrayerDataService.GpsRefreshInterval): an automatic refresh runs at most every
+// 15 minutes. Navigating between screens used to start one each time, which got the IP service rate-limited (429).
+// A failed attempt may retry after a minute; user actions (permission grant, "Use GPS") pass `force`.
+const AUTOMATIC_LOCATION_REFRESH_MS = 15 * 60 * 1000;
+const FAILED_LOCATION_RETRY_MS = 60 * 1000;
+let lastAutomaticRefresh = { at: 0, ok: false };
 
-export function refreshAutomaticLocation(): Promise<boolean> {
+/**
+ * Background refresh (app start, resume, every 5 minutes). A place the user chose by hand is never replaced by
+ * an automatic GPS/IP result on any platform; only an explicit "Use GPS"/"Refresh" action changes it.
+ */
+export function refreshAutomaticLocation(options?: { force?: boolean }): Promise<boolean> {
   if (locationRefreshPromise) return locationRefreshPromise;
-  locationRefreshPromise = refreshAppLocation("auto").finally(() => { locationRefreshPromise = undefined; });
+  const sinceLast = Date.now() - lastAutomaticRefresh.at;
+  if (!options?.force && lastAutomaticRefresh.at > 0 &&
+      sinceLast < (lastAutomaticRefresh.ok ? AUTOMATIC_LOCATION_REFRESH_MS : FAILED_LOCATION_RETRY_MS)) {
+    return Promise.resolve(lastAutomaticRefresh.ok);
+  }
+  locationRefreshPromise = (async () => {
+    const current = await appClient.query<{ locationSource?: string; latitude?: number; longitude?: number }>({
+      name: "settings.getSnapshot",
+      payload: { section: "locations" },
+      domain: "settings",
+      projectionKey: "settings.locations",
+      ifRevision: 0,
+    });
+    if (current.ok && current.data?.locationSource === "manual" && hasUsableCoordinates(current.data.latitude, current.data.longitude)) {
+      updateState({ locationRuntime: { ...state.locationRuntime, status: "ready", source: "manual", error: undefined } });
+      return true;
+    }
+    return refreshAppLocation("auto");
+  })().then((ok) => {
+    lastAutomaticRefresh = { at: Date.now(), ok };
+    return ok;
+  }).finally(() => { locationRefreshPromise = undefined; });
   return locationRefreshPromise;
 }
 
@@ -275,14 +307,36 @@ async function refreshTodayForLocation(): Promise<void> {
 }
 
 function installPermissionWatcher() {
-  if (permissionWatcherAttached || nativeBackendReady()) return;
+  if (permissionWatcherAttached) return;
   permissionWatcherAttached = true;
+  if (nativeBackendReady()) {
+    // Native: the host pushes a fresh permissions snapshot on resume and after every permission request.
+    // Location allowed -> GPS, not allowed -> IP, switched as soon as the state changes (same rule as the browser).
+    appClient.subscribe((event) => {
+      const payload = event.payload as { projectionKey?: string; data?: { items?: { id?: string; isGranted?: boolean }[] } } | undefined;
+      if (payload?.projectionKey !== "settings.permissions") return;
+      const location = payload.data?.items?.find((item) => item.id?.toLowerCase() === "location");
+      if (!location) return;
+      const current: PermissionState = location.isGranted ? "granted" : "denied";
+      const previous = lastLocationPermission;
+      lastLocationPermission = current;
+      if (previous !== undefined && previous !== current) void refreshAutomaticLocation({ force: true });
+    });
+    // Baseline, so the first change after launch is already detected.
+    void appClient.query<{ items?: { id?: string; isGranted?: boolean }[] }>({ name: "settings.getSnapshot", payload: { section: "permissions" }, domain: "settings", projectionKey: "settings.permissions" })
+      .then((result) => {
+        if (!result.ok || result.notModified || lastLocationPermission !== undefined) return;
+        const location = result.data.items?.find((item) => item.id?.toLowerCase() === "location");
+        if (location) lastLocationPermission = location.isGranted ? "granted" : "denied";
+      });
+    return;
+  }
   watchBrowserPermissionChanges((permissions) => {
     const previous = lastLocationPermission;
     lastLocationPermission = permissions.location;
     updateState({ locationRuntime: { ...state.locationRuntime, permissions } });
     if (previous !== undefined && previous !== permissions.location) {
-      void refreshAutomaticLocation();
+      void refreshAutomaticLocation({ force: true });
     }
   });
 }
@@ -403,7 +457,7 @@ function normalizeLanguageObject(value: LanguageObject): LanguageObject {
   return {
     code: value.code || "en",
     direction: value.direction === "rtl" ? "rtl" : "ltr",
-    labels: value.labels ?? {},
+    labels: resolveInterfaceLabels(value.code, bundledLabelsByLanguage),
     updatedAt: value.updatedAt || Date.now(),
   };
 }

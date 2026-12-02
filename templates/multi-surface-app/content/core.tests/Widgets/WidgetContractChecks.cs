@@ -35,4 +35,29 @@ public sealed class WidgetContractChecks {
         Assert.Equal(expectedStatus, tree.Status);
         if (tree.Status == "error") Assert.Equal("required-content-overflow", tree.Error);
     }
+
+    [Fact]
+    public void LegacyOrMissingDocumentsMigrateWithoutLosingInstanceIdentity() {
+        var defaultProfile = CreateProfile("default");
+        var legacy = new WidgetProfileDocument(0, [defaultProfile], [
+            new WidgetInstanceAssignment("instance-1", "removed-profile", "test", "home"),
+            new WidgetInstanceAssignment("instance-1", "duplicate", "test", "home")
+        ]);
+
+        var migrated = WidgetProfileMigration.Normalize(legacy, [defaultProfile]);
+
+        Assert.Equal(WidgetProfileMigration.CurrentSchemaVersion, migrated.SchemaVersion);
+        var assignment = Assert.Single(migrated.Assignments);
+        Assert.Equal("instance-1", assignment.InstanceId);
+        Assert.Equal("default", assignment.ProfileId);
+    }
+
+    [Fact]
+    public void RendererExtensionPointConsumesResolvedTreeInsteadOfDomainData() {
+        Assert.Equal(typeof(WidgetRenderTree), typeof(IWidgetRenderer<>).GetMethod("Render")!.GetParameters()[0].ParameterType);
+    }
+
+    private static WidgetProfile CreateProfile(string id) => new(id, "Profile", "summary", 1, WidgetDensity.Auto,
+        ["title", "time"], ["title", "time"], WidgetTextScale.Auto,
+        "#FFFFFFFF", "#CCFFFFFF", "#FF001122", 100, "#FF00AA88", true, true);
 }

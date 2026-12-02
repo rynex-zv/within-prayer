@@ -1,5 +1,8 @@
 import { callBrowserBackend, getLastWasmCoreLoadError } from "./browserAppBackend";
 import { coreContract } from "../generated/core-contract";
+import { GeoCatalogueBackend, createBrowserGeoPort, type GeoWireResponse } from "./geoCatalogueBackend";
+
+let geoBackend: GeoCatalogueBackend | undefined;
 
 export type BridgeResponse<T = unknown> =
   | { ok: true; data: T; events?: unknown[] }
@@ -36,10 +39,37 @@ export async function mauiCall<T = unknown>(
 
   try {
     const backend = await selectBackend();
+    // Shared optional-catalogue backend; native ports own HTTP/cache I/O. Never enters a settings transaction.
+    if (["geo.initialize", "geo.getSnapshot", "geo.loadCountry", "geo.search", "geo.cancelSearch"].includes(method)) {
+      geoBackend ??= new GeoCatalogueBackend(backend.kind === "browser" ? createBrowserGeoPort() : {
+        request: async (path, etag, signal, archive) => {
+          const id = createId();
+          const abort = () => { void mauiCall("geo.transport", { action: "cancel", id }); };
+          if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+          signal?.addEventListener("abort", abort, { once: true });
+          try {
+            const response = await mauiCall<GeoWireResponse>("geo.transport", { action: "request", path, etag, id, archive });
+            if (!response.ok) throw new Error(response.error);
+            return response.data;
+          } finally { signal?.removeEventListener("abort", abort); }
+        },
+        read: async key => {
+          const response = await mauiCall<{ value?: unknown }>("geo.transport", { action: "readCache", key });
+          return response.ok ? response.data.value : undefined;
+        },
+        write: async (key, value) => {
+          const response = await mauiCall("geo.transport", { action: "writeCache", key, value });
+          if (!response.ok) throw new Error(response.error);
+        },
+      });
+      const data = await geoBackend.handle(method, payload as { country?: string; q?: string; language?: string; id?: number }) as T;
+      logBridge("success", { callId, requestId, method, source: backend.kind, elapsedMs: elapsed(started) });
+      return { ok: true, data };
+    }
     if (backend.kind === "maui") {
       try {
         const res = await withBridgeTimeout(backend.bridge.call(method, correlatedPayload), timeoutMs, method, "maui");
-        logBridge("success", { callId, requestId, commandId, method, source: "maui", elapsedMs: elapsed(started), responseBytes: byteSize(res) });
+        logBridge("success", { callId, requestId, commandId, method, source: "maui", elapsedMs: elapsed(started), hostMs: hostMsOf(res), responseBytes: byteSize(res) });
         if (res && typeof res === "object" && "ok" in res) {
           return res as BridgeResponse<T>;
         }
@@ -224,6 +254,10 @@ function nextCallId(): number {
   return bridgeCallCounter;
 }
 
+function hostMsOf(res: unknown): number | undefined {
+  return res && typeof res === "object" && typeof (res as { hostMs?: unknown }).hostMs === "number" ? (res as { hostMs: number }).hostMs : undefined;
+}
+
 function now(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
@@ -234,7 +268,9 @@ function elapsed(started: number): number {
 
 function logBridge(event: string, detail: Record<string, unknown>): void {
   const payload = { event, ...redact(detail) };
-  console.info(`[pray.bridge] ${JSON.stringify(payload)}`);
+  // On native hosts every console line and trace is itself a bridge message: only when tracing is enabled.
+  const verbose = typeof window === "undefined" || !window.mauiWebber || (window as Window & { __prayBridgeTrace?: boolean }).__prayBridgeTrace === true;
+  if (verbose) console.info(`[pray.bridge] ${JSON.stringify(payload)}`);
   if (typeof window !== "undefined") {
     const callId = typeof detail.callId === "number" ? detail.callId : undefined;
     window.__prayRpcPendingCalls ??= new Set<number>();
@@ -242,7 +278,7 @@ function logBridge(event: string, detail: Record<string, unknown>): void {
     if (["success", "failure", "error"].includes(event) && callId !== undefined) window.__prayRpcPendingCalls.delete(callId);
     window.dispatchEvent(new CustomEvent("pray:rpc-timing", { detail: payload }));
   }
-  if (event !== "start") {
+  if (event !== "start" && verbose) {
     mauiTrace(`bridge.${event}`, payload);
   }
 }

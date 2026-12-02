@@ -1,9 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useEffect, useRef, useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
-import { executeCommand, nativeBackendReady, platformIntents, updateSettingsSection } from "@/client/applicationClient";
-import { watchBrowserPermissionChanges } from "@/native/webPlatformAdapter";
+import { executeCommand, platformIntents, updateSettingsSection } from "@/client/applicationClient";
+import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { Card } from "@/components/Card";
+import { PlacePicker, type PickerPlace } from "@/components/PlacePicker";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { Field } from "@/components/Field";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -31,7 +33,7 @@ type Snapshot = {
 };
 
 type Country = { code: string; name: string; cities: string[] };
-type Place = { country: string; countryCode: string; city: string; latitude: number; longitude: number };
+type Place = PickerPlace;
 type PermissionItem = {
   id?: string;
   isGranted?: boolean;
@@ -49,6 +51,9 @@ type LocationSettings = {
   country?: string;
   countryName?: string;
   city?: string;
+  placeId?: number | null;
+  region?: string;
+  timeZoneId?: string;
   vpnWarning?: boolean;
   countries?: Country[];
   places?: Place[];
@@ -62,7 +67,6 @@ function OnboardingPage() {
   const [finishError, setFinishError] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState<string | null>(null);
-  const [grantedPermissions, setGrantedPermissions] = useState<Set<string>>(() => new Set());
   const navigate = useNavigate();
   const language = useAppStore((state) => state.language);
   const languages = useAppStore((state) => state.languages);
@@ -75,10 +79,7 @@ function OnboardingPage() {
       void navigate({ to: "/", replace: true });
     }
   }, [data?.completed, navigate]);
-  useEffect(() => {
-    if (nativeBackendReady()) return;
-    return watchBrowserPermissionChanges(() => { void refresh(true); }, false);
-  }, [refresh]);
+  useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
   useEffect(() => {
     if (!data || step !== 2) {
       autoLocationStep.current = false;
@@ -101,9 +102,12 @@ function OnboardingPage() {
   const languageOptions = languages.length ? languages : (data.languages ?? []);
   const selectedLanguage = language || data.language || "en";
   const permissionItems = Array.isArray(data.permissions) ? data.permissions : (data.permissions?.items ?? []);
-  const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true || grantedPermissions.has(permission.id?.toLowerCase() ?? "");
-  const permissionSummary = permissionItems.length
-    ? `${permissionItems.filter(isPermissionGranted).length} / ${permissionItems.length}`
+  // Only the OS state counts: a request that merely opened system settings has not granted anything.
+  const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true;
+  // Items the platform cannot grant (e.g. background alarms in a browser) are shown but not counted.
+  const grantableItems = permissionItems.filter((permission) => permission.permissionState !== "unsupported");
+  const permissionSummary = grantableItems.length
+    ? `${grantableItems.filter(isPermissionGranted).length} / ${grantableItems.length}`
     : t("permissionStatus");
   const locationPermission = permissionItems.find((permission) => permission.id?.toLowerCase() === "location");
   const locationPermissionGranted = !!locationPermission && isPermissionGranted(locationPermission);
@@ -150,9 +154,8 @@ function OnboardingPage() {
     if (requestingPermission) return false;
     setRequestingPermission("location");
     const permission = await platformIntents.requestPermission("location");
-    const refreshed = permission.ok && await refreshAutomaticLocation();
+    const refreshed = permission.ok && await refreshAutomaticLocation({ force: true });
     if (refreshed) {
-      setGrantedPermissions((current) => new Set(current).add("location"));
       await refresh(true);
     } else if (!permission.ok) {
       setFinishError(permission.error);
@@ -170,56 +173,11 @@ function OnboardingPage() {
   };
   const places = data.location?.places ?? [];
   const currentCountry = data.location?.countries?.find((item) => item.code === data.location?.country);
-  const patchCountry = (countryCode: string) => {
+  const choosePlace = (place: PickerPlace) => {
     if (!data.location) return;
-    const location = data.location;
-    if (!countryCode) {
-      void patchLocation({
-        ...location,
-        useGps: false,
-        country: "",
-        countryName: "",
-        city: "",
-      });
-      return;
-    }
-    const country = location.countries?.find((item) => item.code === countryCode);
-    const firstCity = country?.cities[0] ?? "";
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === countryCode.toLowerCase() &&
-      item.city.toLowerCase() === firstCity.toLowerCase());
-    void patchLocation({
-      ...location,
-      useGps: false,
-      country: countryCode,
-      countryName: country?.name ?? place?.country ?? location.countryName,
-      city: firstCity,
-      latitude: place?.latitude ?? location.latitude,
-      longitude: place?.longitude ?? location.longitude,
-    });
-  };
-  const patchCity = (city: string) => {
-    if (!data.location) return;
-    const location = data.location;
-    if (!city) {
-      void patchLocation({
-        ...location,
-        useGps: false,
-        city: "",
-      });
-      return;
-    }
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === (location.country ?? "").toLowerCase() &&
-      item.city.toLowerCase() === city.toLowerCase());
-    void patchLocation({
-      ...location,
-      useGps: false,
-      countryName: place?.country ?? location.countryName,
-      city,
-      latitude: place?.latitude ?? location.latitude,
-      longitude: place?.longitude ?? location.longitude,
-    });
+    void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, country: place.countryCode, countryName: place.country,
+      city: place.city, placeId: place.id ?? null, region: place.region ?? "", latitude: place.latitude,
+      longitude: place.longitude, timeZoneId: place.timeZoneId });
   };
   return (
     <div className="flex h-[calc(100vh-7rem)] min-h-0 flex-col" dir={direction} data-selector-name="onboarding:page">
@@ -269,11 +227,11 @@ function OnboardingPage() {
                         <div className="text-sm font-semibold" data-selector-name={`onboarding:permission-title:${permission.id ?? index}`}>{permission.title ?? permission.name ?? t("permissions")}</div>
                         {permission.description ? <div className="mt-1 text-xs text-muted-foreground" data-selector-name={`onboarding:permission-description:${permission.id ?? index}`}>{permission.description}</div> : null}
                       </div>
-                      {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : t("permissionNotGranted")}</span> : null}
+                      {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}</span> : null}
                     </div>
                     <button
                       type="button"
-                      disabled={requestingPermission !== null || permission.action?.toLowerCase() === "unavailable"}
+                      disabled={requestingPermission !== null || permission.action?.toLowerCase() === "unavailable" || permission.permissionState === "unsupported"}
                       onClick={async () => {
                         const id = permission.id?.toLowerCase() ?? "";
                         if (!id || requestingPermission) return;
@@ -284,7 +242,6 @@ function OnboardingPage() {
                         setRequestingPermission(id);
                         const result = await platformIntents.requestPermission(id);
                         if (result.ok) {
-                          setGrantedPermissions((current) => new Set(current).add(id));
                           const confirmed = result.data as { items?: PermissionItem[] };
                           if (confirmed?.items) setData({ ...data, permissions: confirmed });
                           await refresh(true);
@@ -317,14 +274,6 @@ function OnboardingPage() {
               else {
                 const confirmed = result.data as { items?: PermissionItem[] };
                 if (confirmed?.items) setData({ ...data, permissions: confirmed });
-                setGrantedPermissions((current) => {
-                  const next = new Set(current);
-                  for (const permission of permissionItems) {
-                    const id = permission.id?.toLowerCase();
-                    if (id === "location" || id === "notifications") next.add(id);
-                  }
-                  return next;
-                });
                 await refresh(true);
               }
               setRequestingPermission(null);
@@ -381,33 +330,13 @@ function OnboardingPage() {
                 >
                   {locationAccessReady ? t("refreshGps") : t("grantPermissions")}
                 </button>
-                <label className="block text-xs text-muted-foreground">
-                  {t("country")}
-                  <select
-                    value={data.location.country ?? ""}
-                    onChange={(event) => patchCountry(event.currentTarget.value)}
-                    data-selector-name="onboarding:location:country"
-                    className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="">—</option>
-                    {(data.location.countries ?? []).map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  {t("city")}
-                  <select
-                    value={data.location.city ?? ""}
-                    onChange={(event) => patchCity(event.currentTarget.value)}
-                    data-selector-name="onboarding:location:city"
-                    className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="">—</option>
-                    {(currentCountry?.cities ?? []).map((city) => <option key={city} value={city}>{city}</option>)}
-                  </select>
-                </label>
+                <PlacePicker countries={data.location.countries ?? []} places={data.location.places ?? []}
+                  countryCode={data.location.country ?? ""} city={data.location.city ?? ""} placeId={data.location.placeId}
+                  latitude={data.location.latitude ?? 0} longitude={data.location.longitude ?? 0}
+                  onChoose={choosePlace} selectorPrefix="onboarding:location" />
                 <div className="grid grid-cols-2 gap-2">
-                  <CoordinateInput label={t("latitude")} value={data.location.latitude ?? 0} selectorName="onboarding:location:latitude" onCommit={(latitude) => void patchLocation({ ...data.location, useGps: false, latitude }, true)} />
-                  <CoordinateInput label={t("longitude")} value={data.location.longitude ?? 0} selectorName="onboarding:location:longitude" onCommit={(longitude) => void patchLocation({ ...data.location, useGps: false, longitude }, true)} />
+                  <CoordinateInput label={t("latitude")} value={data.location.latitude ?? 0} selectorName="onboarding:location:latitude" onCommit={(latitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
+                  <CoordinateInput label={t("longitude")} value={data.location.longitude ?? 0} selectorName="onboarding:location:longitude" onCommit={(longitude) => void patchLocation({ ...data.location, ...MANUAL_LOCATION_EDIT, longitude }, true)} />
                 </div>
               </div>
             ) : null}

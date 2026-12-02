@@ -243,9 +243,7 @@ public sealed class TodayWebRpcHandler : IMauiWebberRpcHandler {
     }
 
     private static long ToUnixMilliseconds(DateTime localTime, string timeZoneId) {
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        var offset = timeZone.GetUtcOffset(localTime);
-        return new DateTimeOffset(DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified), offset).ToUnixTimeMilliseconds();
+        return new DateTimeOffset(LocationClock.ToUtc(localTime, timeZoneId)).ToUnixTimeMilliseconds();
     }
 
     private TodayWebSnapshot? LoadCachedSnapshot() {

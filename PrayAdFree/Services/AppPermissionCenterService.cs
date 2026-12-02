@@ -1,5 +1,8 @@
 using Microsoft.Maui.ApplicationModel;
 using Plugin.LocalNotification;
+#if WINDOWS
+using Microsoft.Windows.AppNotifications;
+#endif
 #if ANDROID
 using Android.App;
 using Android.Content;
@@ -24,31 +27,17 @@ public readonly record struct AppPermissionSnapshot(
     bool IsSupported);
 
 public sealed class AppPermissionCenterService : IAppPermissionCenterService {
-    private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromSeconds(30);
-    private readonly SemaphoreSlim _snapshotGate = new(1, 1);
-    private IReadOnlyList<AppPermissionSnapshot>? _cachedSnapshots;
-    private DateTime _cachedAtUtc;
-
+    // No cache: the user can change any permission in system settings at any moment, and every check is a cheap
+    // local OS query. A 30-second cache showed "not granted" after returning from settings (and vice versa).
     public async Task<IReadOnlyList<AppPermissionSnapshot>> GetSnapshotsAsync() {
-        if (TryGetCachedSnapshots(out var cached)) return cached;
-
-        await _snapshotGate.WaitAsync().ConfigureAwait(false);
-        try {
-            if (TryGetCachedSnapshots(out cached)) return cached;
-            var items = new List<AppPermissionSnapshot> {
-                new(AppPermissionKind.Notifications, await IsNotificationsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: true, IsSupported: IsNotificationsSupported()),
-                new(AppPermissionKind.FullScreenIntents, await IsFullScreenIntentsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsFullScreenIntentsSupported()),
-                new(AppPermissionKind.DisplayOverApps, await IsDisplayOverAppsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsDisplayOverAppsSupported()),
-                new(AppPermissionKind.ExactAlarms, await IsExactAlarmsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: true, IsSupported: IsExactAlarmsSupported()),
-                new(AppPermissionKind.Location, await IsLocationGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported())
-            };
-
-            _cachedSnapshots = items.Where(item => item.IsSupported).ToArray();
-            _cachedAtUtc = DateTime.UtcNow;
-            return _cachedSnapshots;
-        } finally {
-            _snapshotGate.Release();
-        }
+        var items = new List<AppPermissionSnapshot> {
+            new(AppPermissionKind.Notifications, await IsNotificationsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: true, IsSupported: IsNotificationsSupported()),
+            new(AppPermissionKind.FullScreenIntents, await IsFullScreenIntentsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsFullScreenIntentsSupported()),
+            new(AppPermissionKind.DisplayOverApps, await IsDisplayOverAppsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsDisplayOverAppsSupported()),
+            new(AppPermissionKind.ExactAlarms, await IsExactAlarmsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: true, IsSupported: IsExactAlarmsSupported()),
+            new(AppPermissionKind.Location, await IsLocationGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported())
+        };
+        return items.Where(item => item.IsSupported).ToArray();
     }
 
     public async Task<AlarmPermissionState> GetAlarmPermissionStateAsync() {
@@ -60,7 +49,6 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
     }
 
     public async Task ResolveAsync(AppPermissionKind kind) {
-        InvalidateSnapshots();
         switch (kind) {
             case AppPermissionKind.Notifications:
                 await ResolveNotificationsAsync().ConfigureAwait(false);
@@ -80,22 +68,6 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
         }
     }
 
-    private bool TryGetCachedSnapshots(out IReadOnlyList<AppPermissionSnapshot> snapshots) {
-        var cached = _cachedSnapshots;
-        if (cached != null && DateTime.UtcNow - _cachedAtUtc <= SnapshotLifetime) {
-            snapshots = cached;
-            return true;
-        }
-
-        snapshots = Array.Empty<AppPermissionSnapshot>();
-        return false;
-    }
-
-    private void InvalidateSnapshots() {
-        _cachedSnapshots = null;
-        _cachedAtUtc = default;
-    }
-
     private static async Task<bool> IsNotificationsGrantedAsync() {
 #if ANDROID
         if (OperatingSystem.IsAndroidVersionAtLeast(33)) {
@@ -103,14 +75,23 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
             return status == PermissionStatus.Granted;
         }
 #endif
+#if WINDOWS
+        // Windows Settings > System > Notifications (all apps, or this app). Prayer toasts are silent when off.
+        try {
+            return AppNotificationManager.Default.Setting == AppNotificationSetting.Enabled;
+        } catch {
+            return false;
+        }
+#else
         return true;
+#endif
     }
 
     private static bool IsNotificationsSupported() {
 #if ANDROID
         return OperatingSystem.IsAndroidVersionAtLeast(33);
 #else
-        return !OperatingSystem.IsWindows();
+        return true; // Windows: notification toggle in Windows Settings; iOS: notification authorization
 #endif
     }
 
@@ -199,8 +180,14 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
             return;
         }
 #endif
+#if WINDOWS
+        // Windows has no runtime prompt: open the notification settings page.
+        await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:notifications"));
+        return;
+#else
         await MainThread.InvokeOnMainThreadAsync(() => LocalNotificationCenter.Current.RequestNotificationPermission())
             .ConfigureAwait(false);
+#endif
     }
 
     private static async Task ResolveLocationAsync() {
@@ -210,7 +197,12 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
             return;
         }
 
+#if WINDOWS
+        // Location is a Windows privacy switch, not an app prompt.
+        await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location"));
+#else
         await OpenAppSettingsAsync().ConfigureAwait(false);
+#endif
     }
 
     private static Task OpenAppSettingsAsync() {

@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useState } from "react";
+import { PlacePicker, type PickerPlace } from "@/components/PlacePicker";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { OptionButtons, SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
@@ -13,7 +15,7 @@ export const Route = createFileRoute("/settings/locations")({
 });
 
 type Country = { code: string; name: string; cities: string[] };
-type Place = { country: string; countryCode: string; city: string; latitude: number; longitude: number };
+type Place = PickerPlace;
 type LocationSettings = {
   useGps: boolean;
   latitude: number;
@@ -21,6 +23,9 @@ type LocationSettings = {
   country: string;
   countryName?: string;
   city: string;
+  placeId?: number | null;
+  region?: string;
+  timeZoneId?: string;
   vpnWarning: boolean;
   locationSource?: "gps" | "ip" | "manual" | "";
   qiblaReadingMode: string;
@@ -41,18 +46,7 @@ function LocationsPage() {
   if (!data) return null;
 
   const countries = Array.isArray(data.countries) ? data.countries : [];
-  const country = countries.find((item) => item.code === data.country);
   const places = Array.isArray(data.places) ? data.places : [];
-  const countryOptions = countries.map((item) => ({ id: item.code, label: item.name }));
-  if (!data.country) countryOptions.unshift({ id: "", label: "—" });
-  if (data.country && !countryOptions.some((item) => item.id === data.country)) {
-    countryOptions.push({ id: data.country, label: data.countryName || data.country });
-  }
-  const cityOptions = (country?.cities ?? []).map((city) => ({ id: city, label: city }));
-  if (!data.city) cityOptions.unshift({ id: "", label: "—" });
-  if (data.city && !cityOptions.some((item) => item.id === data.city)) {
-    cityOptions.push({ id: data.city, label: data.city });
-  }
   const patch = async (next: LocationSettings, resolveCoordinates = false) => {
     const previous = data;
     setData(next);
@@ -75,54 +69,10 @@ function LocationsPage() {
     setStatus("saved");
     return true;
   };
-  const patchCountry = (code: string) => {
-    if (!code) {
-      void patch({
-        ...data,
-        useGps: false,
-        country: "",
-        countryName: "",
-        city: "",
-      });
-      return;
-    }
-
-    const nextCountry = countries.find((item) => item.code === code);
-    const firstCity = nextCountry?.cities[0] ?? "";
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === code.toLowerCase() &&
-      item.city.toLowerCase() === firstCity.toLowerCase());
-    void patch({
-      ...data,
-      useGps: false,
-      country: code,
-      countryName: nextCountry?.name ?? place?.country ?? data.countryName,
-      city: firstCity,
-      latitude: place?.latitude ?? data.latitude,
-      longitude: place?.longitude ?? data.longitude,
-    });
-  };
-  const patchCity = (city: string) => {
-    if (!city) {
-      void patch({
-        ...data,
-        useGps: false,
-        city: "",
-      });
-      return;
-    }
-
-    const place = places.find((item) =>
-      item.countryCode.toLowerCase() === data.country.toLowerCase() &&
-      item.city.toLowerCase() === city.toLowerCase());
-    void patch({
-      ...data,
-      useGps: false,
-      countryName: place?.country ?? data.countryName,
-      city,
-      latitude: place?.latitude ?? data.latitude,
-      longitude: place?.longitude ?? data.longitude,
-    });
+  const choosePlace = (place: PickerPlace) => {
+    void patch({ ...data, ...MANUAL_LOCATION_EDIT, country: place.countryCode, countryName: place.country,
+      city: place.city, placeId: place.id ?? null, region: place.region ?? "", latitude: place.latitude,
+      longitude: place.longitude, timeZoneId: place.timeZoneId });
   };
   const refreshGps = () => {
     if (isRefreshingGps) return;
@@ -173,25 +123,11 @@ function LocationsPage() {
       </SectionBlock>
 
       <SectionBlock title={t("locations")}>
-        <OptionButtons
-          label={t("country")}
-          value={data.country}
-          selectorName="locations:country"
-          options={countryOptions}
-          onChange={patchCountry}
-        />
-        {country || data.city ? (
-          <OptionButtons
-            label={t("city")}
-            value={data.city}
-            selectorName="locations:city"
-            options={cityOptions}
-            onChange={patchCity}
-          />
-        ) : null}
+        <PlacePicker countries={countries} places={places} countryCode={data.country} city={data.city}
+          placeId={data.placeId} latitude={data.latitude} longitude={data.longitude} onChoose={choosePlace} />
         <div className="grid grid-cols-2 gap-3">
-          <CoordinateInput label={t("latitude")} selectorName="locations:latitude" value={data.latitude} onCommit={(latitude) => void patch({ ...data, useGps: false, latitude }, true)} />
-          <CoordinateInput label={t("longitude")} selectorName="locations:longitude" value={data.longitude} onCommit={(longitude) => void patch({ ...data, useGps: false, longitude }, true)} />
+          <CoordinateInput label={t("latitude")} selectorName="locations:latitude" value={data.latitude} onCommit={(latitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
+          <CoordinateInput label={t("longitude")} selectorName="locations:longitude" value={data.longitude} onCommit={(longitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, longitude }, true)} />
         </div>
       </SectionBlock>
 

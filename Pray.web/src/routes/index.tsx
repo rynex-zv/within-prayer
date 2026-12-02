@@ -2,26 +2,65 @@ import { createFileRoute } from "@tanstack/react-router";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
-import { DownloadCloud, RefreshCw, MapPin, Share2 } from "lucide-react";
+import { RefreshCw, MapPin, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { Link } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
-import { useWebUpdate } from "@/hooks/useWebUpdate";
+import { useDeviceClass, useHome } from "@/domains/home/homeClient";
+import { HomeGrid } from "@/components/home/HomeGrid";
+import { DayTimeline } from "@/components/home/HomeWidgets";
+import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
+
+// setTimeout overflows above 2^31-1 ms (~24.8 days).
+const MAX_TIMER_MS = 2_147_000_000;
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [],
   }),
-  component: TodayPage,
+  component: HomePage,
 });
 
 function Time({ children }: { children: string }) {
   return <span dir="ltr" className="font-medium tabular-nums">{children}</span>;
+}
+
+/** Home: the Today page by default, or this device class's own widget grid when the user customized it. */
+function HomePage() {
+  const device = useDeviceClass();
+  const { data: home } = useHome();
+  const layout = home?.devices[device];
+  if (layout?.mode === "custom") return <CustomHome device={device} />;
+  return <TodayPage />;
+}
+
+function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
+  usePageLog("home");
+  const L = useAppLabels();
+  const { data: today } = useToday();
+  const { data: home } = useHome();
+  const layout = home?.devices[device];
+  if (!layout) return <SkeletonToday />;
+  return (
+    <div className="flex flex-col gap-4" data-selector-name="home:custom">
+      <p className="text-center text-sm font-medium text-primary md:text-base" dir={today?.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
+      <header className="flex flex-col gap-0.5">
+        <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
+        <p className="text-sm text-muted-foreground md:text-base">{today?.hijriDate}</p>
+        <p className="text-sm text-muted-foreground">{today?.locationTitle}</p>
+      </header>
+      {layout.items.length ? (
+        <HomeGrid device={layout} />
+      ) : (
+        <Link to="/settings/home" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
+      )}
+    </div>
+  );
 }
 
 function TodayPage() {
@@ -31,13 +70,15 @@ function TodayPage() {
   const [now, setNow] = useState(() => new Date());
   const [shareStatus, setShareStatus] = useState("");
   const webVersion = useWebVersion();
-  const webUpdate = useWebUpdate();
   const locationRuntime = useAppStore((state) => state.locationRuntime);
   const renderTraceSent = useRef(false);
-  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime), [now, data?.currentTime]);
+  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId), [now, data?.currentTime, data?.timeZoneId]);
   const nextPrayerAt = useMemo(() => readNextPrayerTimestampFromSnapshot(data), [data]);
   const countdown = useMemo(() => formatCountdown(now, nextPrayerAt, data?.countdown), [now, nextPrayerAt, data?.countdown]);
   const progress = useMemo(() => calculatePrayerProgress(now, data), [now, data]);
+  // Desktop and wide screens show the day as a large ruler instead of the phone card stack.
+  const device = useDeviceClass();
+  const rulerLayout = device === "desktop" || device === "wide";
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -58,10 +99,39 @@ function TodayPage() {
     });
   }, [data]);
 
+  // One timer per boundary (next prayer, local midnight) instead of a per-second check. Previously a
+  // snapshot whose next prayer was already past re-triggered today.refresh every second, and on native
+  // every refresh recalculated the month and rescheduled all notifications.
+  const boundaryRefreshing = useRef(false);
+  const runBoundaryRefresh = useCallback(async () => {
+    if (boundaryRefreshing.current) return;
+    boundaryRefreshing.current = true;
+    try {
+      await refresh();
+    } finally {
+      boundaryRefreshing.current = false;
+    }
+  }, [refresh]);
+
   useEffect(() => {
     if (!nextPrayerAt) return;
-    if (nextPrayerAt - now.getTime() <= 0) void refresh();
-  }, [nextPrayerAt, now, refresh]);
+    const delay = nextPrayerAt - Date.now();
+    if (delay > 0) {
+      const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(delay + 500, MAX_TIMER_MS));
+      return () => window.clearTimeout(timer);
+    }
+    // Already past the boundary: refresh once now, then at most once a minute while the backend keeps
+    // returning the same past boundary (e.g. offline or location unresolved).
+    void runBoundaryRefresh();
+    const retry = window.setInterval(() => { void runBoundaryRefresh(); }, 60_000);
+    return () => window.clearInterval(retry);
+  }, [nextPrayerAt, runBoundaryRefresh]);
+
+  useEffect(() => {
+    // The date changes at midnight at the LOCATION, not at the device's midnight.
+    const timer = window.setTimeout(() => { void runBoundaryRefresh(); }, Math.min(msUntilMidnight(data?.timeZoneId) + 1000, MAX_TIMER_MS));
+    return () => window.clearTimeout(timer);
+  }, [data?.gregorianDate, data?.timeZoneId, runBoundaryRefresh]);
 
   if (!data) return <SkeletonToday />;
   const text = L;
@@ -78,14 +148,6 @@ function TodayPage() {
       window.setTimeout(() => setShareStatus(""), 2500);
     } catch {
       setShareStatus("");
-    }
-  };
-  const applyWebUpdate = async () => {
-    try {
-      await webUpdate.apply();
-    } catch (error) {
-      setShareStatus(error instanceof Error ? error.message : L("webUpdateFailed"));
-      window.setTimeout(() => setShareStatus(""), 3500);
     }
   };
 
@@ -109,8 +171,90 @@ function TodayPage() {
     );
   }
 
+  if (rulerLayout) {
+    const calc = data.calculation;
+    return (
+      <div className="flex flex-col gap-5" data-selector-name="today:desktop">
+        {locationRuntime.status === "choice-required" ? <LocationRecovery error={locationRuntime.error} compact /> : null}
+        <div className="flex items-center justify-center gap-2">
+          <p className="text-center text-base font-medium text-primary" dir={data.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
+          <PageLog page="today" />
+        </div>
+
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-6 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold">{data.locationTitle}</h1>
+              <p className="text-base text-muted-foreground">{data.gregorianDate} · {data.hijriDate}</p>
+              {locationRuntime.source ? (
+                <p data-selector-name="today:location-source" className="text-sm text-muted-foreground">{L("locationSource")}: {L(`locationSource_${locationRuntime.source}`)}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {currentTime ? (
+              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-4 py-1.5 text-base font-semibold tabular-nums text-secondary-foreground" dir="ltr">{currentTime}</span>
+            ) : null}
+            <button onClick={() => { void refresh(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("refresh")} data-selector-name="today:refresh">
+              <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
+            </button>
+            <button onClick={() => { void sharePrayerTimes(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("sharePrayerTimes")} data-selector-name="today:share-prayer-times">
+              <Share2 className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+        {shareStatus ? <p className="text-sm text-primary" data-selector-name="today:share-status">{shareStatus}</p> : null}
+
+        <section className="flex flex-col gap-8 rounded-[1.75rem] border border-border bg-card p-8 2xl:p-10" aria-label={L("nextPrayer")}>
+          <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
+            <div className="flex min-w-0 flex-col gap-3">
+              <span className="text-lg text-muted-foreground">
+                {text("nextPrayer")} · {text(data.nextPrayerDayId)} · <b className="font-semibold text-primary">{prayer(data.nextPrayerId)}</b> · <Time>{data.nextPrayerClock}</Time>
+                {data.showNextPrayerBaseClock ? <span className="ms-2 text-sm line-through opacity-70"><Time>{data.nextPrayerBaseClock}</Time></span> : null}
+              </span>
+              <div><span dir="ltr" className="inline-block font-mono text-[clamp(4rem,7vw,9rem)] font-medium leading-none tracking-tight tabular-nums" data-selector-name="today:countdown">{countdown}</span></div>
+              <div className="mt-1 max-w-xl" data-selector-name="today:prayer-progress">
+                <div className="mb-1 flex items-center justify-between text-sm text-muted-foreground">
+                  <span>{L("prayerProgress")}</span><span dir="ltr">{Math.round(progress.percent)}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted" aria-label={L("prayerProgress")}>
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${progress.percent}%` }} />
+                </div>
+              </div>
+            </div>
+            <dl className="grid gap-2 rounded-2xl bg-muted/40 p-4 text-base" data-selector-name="today:calculation-summary">
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("method")}</dt><dd className="text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("madhhab")}</dt><dd>{calc.madhhabLabel}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("highLatitudeRule")}</dt><dd>{calc.highLatitudeRuleLabel}</dd></div>
+              <div className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("imsak")}</dt><dd><Time>{data.imsakTime}</Time></dd></div>
+              <div className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("iftar")}</dt><dd><Time>{data.iftarTime}</Time></dd></div>
+            </dl>
+          </div>
+
+          <DayTimeline data={data} now={now} large />
+
+          <ul className="grid grid-cols-6 overflow-hidden rounded-2xl border border-border">
+            {data.todayTimings.map((t) => (
+              <li key={t.id} className={cn("flex flex-col gap-1 border-s border-border px-5 py-4 first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
+                <span className="text-base">{prayer(t.id)}</span>
+                <span><span dir="ltr" className="inline-block font-mono text-3xl">{t.time}</span></span>
+                <span className="text-sm text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {data.statusMessage ? <p className="text-center text-sm text-muted-foreground">{data.statusMessage}</p> : null}
+        {webVersion ? (
+          <div data-selector-name="today:version" className="text-center text-xs text-muted-foreground" dir="ltr">{formatWebVersionLabel(L, webVersion)}</div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       {locationRuntime.status === "choice-required" ? (
         <LocationRecovery error={locationRuntime.error} compact />
       ) : null}
@@ -120,24 +264,9 @@ function TodayPage() {
       </div>
 
       {webVersion ? (
-        <div data-selector-name="today:version" className="text-center text-[11px] text-muted-foreground" dir="ltr">
+        <div data-selector-name="today:version" className="text-center text-[0.6875rem] text-muted-foreground" dir="ltr">
           {formatWebVersionLabel(L, webVersion)}
         </div>
-      ) : null}
-
-      {webUpdate.status === "ready" || webUpdate.status === "applying" ? (
-        <button
-          type="button"
-          onClick={() => void applyWebUpdate()}
-          disabled={webUpdate.status === "applying"}
-          data-selector-name="today:web-update"
-          className="mx-auto flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-        >
-          <DownloadCloud className="h-4 w-4" />
-          {webUpdate.status === "applying"
-            ? L("webUpdateApplying")
-            : L("webUpdateButton").replace("{0}", webUpdate.availableVersion || webUpdate.latestVersion)}
-        </button>
       ) : null}
 
       <Card className="flex items-center justify-between">
@@ -269,18 +398,33 @@ function TodayPage() {
   );
 }
 
-function formatCurrentTime(now: Date, sample?: string) {
+function formatCurrentTime(now: Date, sample?: string, timeZone?: string | null) {
   if (!sample) {
     return "";
   }
 
   const useTwelveHourClock = /\b(?:AM|PM)\b/i.test(sample);
-  return now.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: useTwelveHourClock,
-  });
+  // The clock ticks in the LOCATION's zone (from Core), never the device's.
+  const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: useTwelveHourClock };
+  try {
+    return now.toLocaleTimeString(undefined, timeZone ? { ...options, timeZone } : options);
+  } catch {
+    return now.toLocaleTimeString(undefined, options); // zone id unknown to this browser
+  }
+}
+
+function msUntilMidnight(timeZone?: string | null): number {
+  const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: timeZone ?? undefined, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+    const elapsed = (value("hour") * 3600 + value("minute") * 60 + value("second")) * 1000 + now.getMilliseconds();
+    return Math.max(1000, 86_400_000 - elapsed);
+  } catch {
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    return midnight.getTime() - now.getTime();
+  }
 }
 
 function LocationRecovery({ error, compact = false }: { error?: string; compact?: boolean }) {
@@ -304,63 +448,6 @@ function LocationRecovery({ error, compact = false }: { error?: string; compact?
       </Link>
     </div>
   );
-}
-
-function formatCountdown(now: Date, nextPrayerAt?: number, coreCountdown = ""): string {
-  if (!Number.isFinite(nextPrayerAt)) return coreCountdown;
-  const remaining = Math.max(0, Math.floor(((nextPrayerAt ?? 0) - now.getTime()) / 1000));
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const seconds = remaining % 60;
-  return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-}
-
-function readNextPrayerTimestampFromSnapshot(data?: { nextPrayerAt?: number; nextPrayerDayId?: string; todayTimings?: { timestamp?: number; isNext?: boolean }[] } | null): number | undefined {
-  const direct = explicitTimestamp(data?.nextPrayerAt);
-  if (direct) return direct;
-  if (data?.nextPrayerDayId === "tomorrow") return undefined;
-  return explicitTimestamp(data?.todayTimings?.find((timing) => timing.isNext)?.timestamp);
-}
-
-function calculatePrayerProgress(now: Date, data?: { nextPrayerAt?: number; nextPrayerDayId?: string; todayTimings: { id?: string; timestamp?: number; isNext?: boolean }[] } | null): { percent: number } {
-  const nextPrayerAt = readNextPrayerTimestampFromSnapshot(data);
-  if (!data || !nextPrayerAt) return { percent: 0 };
-  const current = now.getTime();
-  const nextIndex = data.nextPrayerDayId !== "tomorrow"
-    ? data.todayTimings.findIndex((timing) => timing.isNext)
-    : -1;
-  const previous = explicitTimestamp(
-    nextIndex > 0
-      ? data.todayTimings[nextIndex - 1]?.timestamp
-      : data.nextPrayerDayId === "tomorrow"
-        ? data.todayTimings[data.todayTimings.length - 1]?.timestamp
-        : data.todayTimings
-          .map((timing) => timing.timestamp)
-          .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value <= current)
-          .sort((a, b) => b - a)[0],
-  );
-  if (!previous || nextPrayerAt <= previous) return { percent: 0 };
-  const percent = ((current - previous) / (nextPrayerAt - previous)) * 100;
-  return { percent: Math.max(0, Math.min(100, percent)) };
-}
-
-function explicitTimestamp(value?: number): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function formatTimingRemaining(now: Date, timestamp: number | undefined, label: (key: string) => string): string {
-  if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return "";
-  const diffSeconds = Math.floor((timestamp - now.getTime()) / 1000);
-  if (diffSeconds <= 0) return label("prayerPassed");
-  const value = formatShortDuration(diffSeconds);
-  return label("remainingIn").replace("{0}", value);
-}
-
-function formatShortDuration(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours <= 0) return `${minutes}m`;
-  return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
 }
 
 function buildPrayerTimesShareText(

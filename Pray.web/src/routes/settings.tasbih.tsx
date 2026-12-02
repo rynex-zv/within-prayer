@@ -35,6 +35,7 @@ function TasbihSettingsPage() {
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input
             value={newPresetName}
+            dir="auto"
             onChange={(event) => setNewPresetName(event.currentTarget.value)}
             placeholder={t("newPresetName")}
             data-selector-name="settings-tasbih:new-preset-name"
@@ -120,6 +121,7 @@ function TasbihSettingsPage() {
           <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <input
               value={newItemText}
+              dir="auto"
               onChange={(event) => setNewItemText(event.currentTarget.value)}
               placeholder={t("itemText")}
               data-selector-name={`settings-tasbih:new-item-text:${preset.id}`}
@@ -183,6 +185,7 @@ function DeferredEditableSetting({
         <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
         <input
           value={draft}
+          dir="auto"
           onChange={(event) => setDraft(event.currentTarget.value)}
           onBlur={commit}
           onKeyDown={(event) => {

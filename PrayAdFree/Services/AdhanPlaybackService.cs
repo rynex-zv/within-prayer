@@ -824,7 +824,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         var title = BuildPrayerNotificationTitle(prayerName);
         var body = BuildPrayerNotificationBody(prayerName);
         var maxDelayMinutes = includeSnoozeActions
-            ? TryBuildSnoozeWindowAsync(DateTime.Now).GetAwaiter().GetResult()?.MaxDelayMinutes ?? int.MaxValue
+            ? TryBuildSnoozeWindow(DateTime.Now)?.MaxDelayMinutes ?? int.MaxValue
             : int.MinValue;
         var actionsSummary = BuildAndroidControlSummary(includeSnoozeActions, maxDelayMinutes);
         var actionsDetails = BuildAndroidControlDetailText(includeSnoozeActions, maxDelayMinutes);
@@ -1105,18 +1105,20 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     }
 #endif
 
-    private async Task<SnoozeWindow?> TryBuildSnoozeWindowAsync(DateTime now) {
+    private static readonly WebPrayerMonthFactory SnoozePrayerDays = new();
+
+    private Task<SnoozeWindow?> TryBuildSnoozeWindowAsync(DateTime deviceNow) => Task.FromResult(TryBuildSnoozeWindow(deviceNow));
+
+    /// <summary>
+    /// Synchronous on purpose: it is also needed while building the Android control notification, which must not
+    /// block on async I/O. One day from the shared engine is cheap and identical to the cached month's day.
+    /// </summary>
+    private SnoozeWindow? TryBuildSnoozeWindow(DateTime deviceNow) {
         try {
             var settings = _settingsService.Load();
-            var today = DateOnly.FromDateTime(now);
-            var month = await _prayerTimesService
-                .GetMonthAsync(settings, now.Year, now.Month, CancellationToken.None)
-                .ConfigureAwait(false);
-
-            var day = month.Days.FirstOrDefault(item => item.Date == today);
-            if (day == null) {
-                return null;
-            }
+            // Prayer times are in the location's clock; compare them with the location's "now".
+            var now = LocationClock.Now(settings, deviceNow.ToUniversalTime());
+            var day = SnoozePrayerDays.BuildDay(settings, DateOnly.FromDateTime(now));
 
             var (nextPrayerId, nextPrayerTime) = NextPrayerCalculator.GetNext(day, now);
             var maxDelayMinutes = (int)Math.Floor((nextPrayerTime - now - TimeSpan.FromMinutes(BufferBeforeNextPrayerMinutes)).TotalMinutes);
@@ -1275,34 +1277,8 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             _settingsService.Save(normalizedSettings);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var currentDate = DateTime.Today;
-        var currentMonth = await _prayerTimesService
-            .GetMonthAsync(normalizedSettings, currentDate.Year, currentDate.Month, CancellationToken.None)
+        var finalDays = await NotificationScheduleWindow.BuildAsync(_prayerTimesService, normalizedSettings, DateTime.Today, CancellationToken.None)
             .ConfigureAwait(false);
-
-        var daysToSchedule = currentMonth.Days
-            .Where(item => item.Date >= today)
-            .OrderBy(item => item.Date)
-            .ToList();
-
-        if (daysToSchedule.Count < 30) {
-            var nextMonthDate = currentDate.AddMonths(1);
-            var nextMonth = await _prayerTimesService
-                .GetMonthAsync(normalizedSettings, nextMonthDate.Year, nextMonthDate.Month, CancellationToken.None)
-                .ConfigureAwait(false);
-
-            foreach (var day in nextMonth.Days.Where(item => item.Date >= today).OrderBy(item => item.Date)) {
-                daysToSchedule.Add(day);
-            }
-        }
-
-        var finalDays = daysToSchedule
-            .GroupBy(item => item.Date)
-            .Select(group => group.First())
-            .OrderBy(item => item.Date)
-            .Take(45)
-            .ToList();
 
         if (finalDays.Count == 0) {
             return;

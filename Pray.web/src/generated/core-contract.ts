@@ -3,7 +3,7 @@
 // dotnet run --project tools/generate-web-contracts/GenerateWebContracts.csproj
 
 export const coreContract = {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "contractVersion": 2,
   "persistenceSchemaVersion": 1,
   "generatedFrom": "PrayAdFree.Core",
@@ -30,6 +30,7 @@ export const coreContract = {
     "qibla.commitManualHeading",
     "qibla.setDisplayMode",
     "qibla.setVisualFilter",
+    "qibla.setSkyGuides",
     "tasbih.getSnapshot",
     "tasbih.increment",
     "tasbih.reset",
@@ -41,7 +42,19 @@ export const coreContract = {
     "tasbih.updateItem",
     "tasbih.moveItem",
     "tasbih.removeItem",
+    "home.getSnapshot",
+    "home.export",
+    "home.import",
+    "home.setMode",
+    "home.addWidget",
+    "home.moveWidget",
+    "home.swapWidgets",
+    "home.resizeWidget",
+    "home.removeWidget",
+    "home.copyLayout",
+    "home.reset",
     "alarm.getSnapshot",
+    "alerts.getUpcoming",
     "alarm.snooze",
     "alarm.stop",
     "alarm.test",
@@ -50,6 +63,12 @@ export const coreContract = {
     "permissions.requestAll",
     "location.refresh",
     "location.reverseGeocode",
+    "geo.initialize",
+    "geo.getSnapshot",
+    "geo.loadCountry",
+    "geo.search",
+    "geo.cancelSearch",
+    "geo.transport",
     "adhan.sound.addCustom",
     "adhan.sound.preview",
     "adhan.sound.stopPreview",
@@ -69,6 +88,11 @@ export const coreContract = {
     "widgets.getPreview",
     "widgets.getInstalledInstances",
     "widgets.assignProfile",
+    "widgets.companion.getState",
+    "widgets.companion.updateSettings",
+    "widgets.companion.open",
+    "widgets.companion.close",
+    "widgets.companion.beginDrag",
     "onboarding.getSnapshot",
     "onboarding.complete",
     "automation.writeReports",
@@ -152,12 +176,12 @@ export const coreContract = {
     },
     {
       "name": "qibla.startSensor",
-      "kind": "command",
+      "kind": "query",
       "domain": "qibla"
     },
     {
       "name": "qibla.stopSensor",
-      "kind": "command",
+      "kind": "query",
       "domain": "qibla"
     },
     {
@@ -187,6 +211,11 @@ export const coreContract = {
     },
     {
       "name": "qibla.setVisualFilter",
+      "kind": "command",
+      "domain": "qibla"
+    },
+    {
+      "name": "qibla.setSkyGuides",
       "kind": "command",
       "domain": "qibla"
     },
@@ -246,9 +275,69 @@ export const coreContract = {
       "domain": "tasbih"
     },
     {
+      "name": "home.getSnapshot",
+      "kind": "query",
+      "domain": "home"
+    },
+    {
+      "name": "home.export",
+      "kind": "query",
+      "domain": "home"
+    },
+    {
+      "name": "home.import",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.setMode",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.addWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.moveWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.swapWidgets",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.resizeWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.removeWidget",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.copyLayout",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
+      "name": "home.reset",
+      "kind": "command",
+      "domain": "home"
+    },
+    {
       "name": "alarm.getSnapshot",
       "kind": "query",
       "domain": "alarm"
+    },
+    {
+      "name": "alerts.getUpcoming",
+      "kind": "query",
+      "domain": "alerts"
     },
     {
       "name": "alarm.snooze",
@@ -289,6 +378,36 @@ export const coreContract = {
       "name": "location.reverseGeocode",
       "kind": "platformOperation",
       "domain": "location"
+    },
+    {
+      "name": "geo.initialize",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.getSnapshot",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.loadCountry",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.search",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.cancelSearch",
+      "kind": "query",
+      "domain": "geo"
+    },
+    {
+      "name": "geo.transport",
+      "kind": "query",
+      "domain": "geo"
     },
     {
       "name": "adhan.sound.addCustom",
@@ -382,6 +501,31 @@ export const coreContract = {
     },
     {
       "name": "widgets.assignProfile",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.getState",
+      "kind": "query",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.updateSettings",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.open",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.close",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.companion.beginDrag",
       "kind": "command",
       "domain": "widgets"
     },

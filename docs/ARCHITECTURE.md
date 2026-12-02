@@ -55,8 +55,10 @@ The standalone web app must not trap users on a broken cached build.
 - `version.web.json` owns the display/cache version, currently shaped as `0.0.<cacheEpoch>.<build>`. Increment `cacheEpoch` when users must move out of a potentially broken service-worker/cache line.
 - `version.web.json`, `version.web.info`, `pray-sw.js`, and `webber-manifest.json` are never precached and must be served with cache disabled.
 - A new remote web version is downloaded into a separate `pray-web-<version>` cache while the current app keeps running.
-- The user sees an Update button only after the new cache finishes successfully. No partial cache state should be shown as ready.
+- `Pray.web/release.web.json` persists the full-release `cacheEpoch`. Normal builds increment only the final build number (subversion); a full release increments the epoch. The default minimum supported version is the epoch floor `0.0.<cacheEpoch>.0`, not each subversion.
+- A full release automatically activates only after its complete cache downloads, claims clients and reloads them. Same-epoch subversions wait for acceptance in Settings → About. No automatic popup, backdrop, focus trap or route interruption is shown. No partial cache state is shown as ready.
 - Pressing Update posts `SKIP_WAITING`, reloads the current URL, and stores `pray.web.commitVersion`.
+- Update and recovery state stays in sessionStorage, never in the address bar. Legacy `pray-version` and `pray-restart` parameters are removed synchronously before app startup, even if Core/bootstrap fails. Updates and clean runtime reloads preserve the real route, other query parameters and hash.
 - Only after the new app boots successfully does the active worker receive `COMMIT_VERSION` and delete older `pray-web-*` caches.
 - If a route no longer exists after a future route change, the app should fall back to Today rather than leaving the shell blank.
 - Native installer downloads are independent from the remote-web shell version. `/downloads/manifest.json` is served with cache disabled, fetched network-first with a cache-busting query, and must not be hidden just because the installer's embedded web build is older than or equal to the currently loaded web shell.

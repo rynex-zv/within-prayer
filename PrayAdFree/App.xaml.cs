@@ -16,6 +16,9 @@ namespace Pray_Ad_Free {
         private readonly IStartupNavigationService _startupNavigationService;
         private Window? _mainWindow;
         private bool _startupNotificationBootstrapQueued;
+#if WINDOWS && PRAY_WIDGETS
+        private bool _widgetCompanionStartupQueued;
+#endif
 
         public App(IServiceProvider services, IAppLogger logger) {
             InitializeComponent();
@@ -57,6 +60,7 @@ namespace Pray_Ad_Free {
                 var rootPage = _startupNavigationService.CreateStartupPage();
                 _mainWindow = new Window(rootPage);
                 QueueStartupNotificationBootstrap("CreateWindow");
+                QueueWidgetCompanionStartup();
                 TryProcessPendingAlarmUi("CreateWindow");
 #if ANDROID
                 WidgetUpdateCoordinator.RequestImmediateRefresh("CreateWindow");
@@ -103,6 +107,26 @@ namespace Pray_Ad_Free {
             });
         }
 
+        private void QueueWidgetCompanionStartup() {
+#if WINDOWS && PRAY_WIDGETS
+            if (_widgetCompanionStartupQueued) return;
+            _widgetCompanionStartupQueued = true;
+            var acceptanceLaunch = false;
+#if DEBUG
+            acceptanceLaunch = string.Equals(Environment.GetEnvironmentVariable("PRAY_WIDGET_COMPANION_ACCEPTANCE"), "true", StringComparison.OrdinalIgnoreCase);
+#endif
+            if (!acceptanceLaunch && !_services.GetRequiredService<WidgetProfileService>().Snapshot().Companion.StartWithWindows) return;
+            _ = Task.Run(async () => {
+                await Task.Delay(750).ConfigureAwait(false);
+                try {
+                    await _services.GetRequiredService<IWindowsWidgetCompanionService>().OpenAsync().ConfigureAwait(false);
+                } catch (Exception ex) {
+                    _logger.LogException(ex, "WidgetCompanion.Startup");
+                }
+            });
+#endif
+        }
+
         protected override void OnStart() {
             base.OnStart();
             TryScheduleNotifications("OnStart");
@@ -111,6 +135,12 @@ namespace Pray_Ad_Free {
             WidgetUpdateCoordinator.RequestImmediateRefresh("OnStart");
 #endif
             QueueWindowsWidgetProjectionRefresh("OnStart");
+        }
+
+        protected override void OnSleep() {
+            // Settings are written behind the UI; make sure nothing waits in memory while the app is suspended.
+            FileSettingsStore.FlushAll();
+            base.OnSleep();
         }
 
         protected override void OnResume() {

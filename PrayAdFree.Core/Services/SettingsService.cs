@@ -25,8 +25,9 @@ public sealed class SettingsService : ISettingsRepository, IApplicationTransacti
         }
 
         try {
-            return JsonSerializer.Deserialize(json, CoreJsonContext.Default.AppSettings)
+            var settings = JsonSerializer.Deserialize(json, CoreJsonContext.Default.AppSettings)
                 ?? throw new InvalidDataException("Saved application settings contain a null document.");
+            return CoordinateTimeZone.Normalize(settings);
         } catch (JsonException exception) {
             throw new InvalidDataException(
                 "Saved application settings are corrupt. They were not replaced with prayer-time defaults.", exception);
@@ -34,7 +35,7 @@ public sealed class SettingsService : ISettingsRepository, IApplicationTransacti
     }
 
     public void Save(AppSettings settings) {
-        var json = JsonSerializer.Serialize(settings, CoreJsonContext.Default.AppSettings);
+        var json = JsonSerializer.Serialize(CoordinateTimeZone.Normalize(settings), CoreJsonContext.Default.AppSettings);
         var transaction = _transaction.Value;
         if (transaction is not null) {
             transaction.PendingJson = json;

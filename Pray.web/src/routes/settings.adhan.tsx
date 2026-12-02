@@ -371,7 +371,7 @@ function ReminderEditor({
       </button>
       <div className="space-y-2">
         {reminders.map((reminder, index) => (
-          <div key={`${selectorPrefix}-${index}`} className="grid grid-cols-[1fr_auto] gap-2 rounded-md border border-border p-2">
+          <div key={`${selectorPrefix}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-md border border-border p-2">
             <div className="grid grid-cols-3 gap-2">
               <EditableSetting label={t("newReminderText")} selectorName={`${selectorPrefix}:value:${index}`} value={reminder.value} onChange={(value) => onChange(reminders.map((item, i) => i === index ? { ...item, value: Number(value) || 0 } : item))} />
               <OptionButtons label={t("unit")} value={reminder.unit} selectorName={`${selectorPrefix}:unit:${index}`} options={units} onChange={(unit) => onChange(reminders.map((item, i) => i === index ? { ...item, unit } : item))} />

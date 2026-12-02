@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { publishWebBundle } from './publish-web-bundle.mjs';
 
 const args = new Set(process.argv.slice(2));
 const phone = args.has('--phone');
@@ -10,13 +12,55 @@ const phone = args.has('--phone');
 const love = args.has('--love') || args.has('-love');
 const devMode = args.has('--dev');
 const skipDotnet = String(process.env.PRAY_WEB_SKIP_DOTNET ?? "") == "1";
-const distDir = love ? '.lovable-dist' : phone ? 'dist-phone' : 'dist';
+// IIS serves dist directly. Build elsewhere so failed builds cannot replace
+// the live bundle, then validate file-hosted native loading before publication.
+const distDir = love ? '.lovable-dist' : phone ? 'dist-phone' : '.web-staging';
 const outDir = `../${distDir}`;
 
+// MSBuild runs this script once per Android runtime identifier, in parallel, and every run writes the same
+// output folder: one run's emptyOutDir deleted the other's files mid-build (EBUSY / "did not discover any
+// CSS"). Serialize runs per output folder; a run that had to wait reuses the output finished meanwhile.
+const buildStartedAt = Date.now();
+const buildLockPath = resolve(process.cwd(), `.${distDir.replace(/^\./, '')}.build.lock`);
+const buildStampPath = resolve(process.cwd(), distDir, '.build-complete');
+let waitedForParallelBuild = false;
+for (;;) {
+  try {
+    writeFileSync(buildLockPath, String(process.pid), { flag: 'wx' });
+    break;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    try {
+      if (Date.now() - statSync(buildLockPath).mtimeMs > 10 * 60_000) rmSync(buildLockPath, { force: true });
+    } catch {
+      // The lock disappeared between attempts; retry.
+    }
+    waitedForParallelBuild = true;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+}
+process.on('exit', () => rmSync(buildLockPath, { force: true }));
+if (waitedForParallelBuild) {
+  let completedAt = 0;
+  try {
+    completedAt = statSync(buildStampPath).mtimeMs;
+  } catch {
+    completedAt = 0;
+  }
+  if (completedAt >= buildStartedAt) {
+    console.log(`[build] ${distDir} was just built by a parallel run with the same inputs; reusing it.`);
+    process.exit(0);
+  }
+}
+
+// Bridge tracing (console forwarding + per-call traces to native) costs extra round trips on every call:
+// opt-in only (PRAY_BRIDGE_TRACE=true), so even automation builds measure the production bridge.
+const bridgeTrace = process.env.PRAY_BRIDGE_TRACE === 'true';
 const phoneBridgeBootstrap = `<script>
 (function(){
   if (window.mauiWebber) return;
-  var appendJSlog = true;
+  var appendJSlog = ${bridgeTrace ? 'true' : 'false'};
+  window.__prayBridgeTrace = appendJSlog;
   var callbacks = {};
   // MauiWebberPage may inject after this bootstrap. Publish the same guard and
   // listener identity so it augments this bridge instead of wrapping console
@@ -78,6 +122,16 @@ const phoneBridgeBootstrap = `<script>
     }]);
   });
 
+  // Android: the host hands over a MessagePort after each page load; replies then arrive as messages instead of
+  // evaluated script. Confirming the port switches the host over; without it the host keeps the script path.
+  window.addEventListener('message', function(event) {
+    if (event.data !== 'mauiwebber:port' || !event.ports || !event.ports[0]) return;
+    var port = event.ports[0];
+    port.onmessage = receiveResponse;
+    window.__mauiWebberPort = port;
+    port.postMessage('mauiwebber:port-ready');
+  });
+
   function receiveResponse(message) {
     var data = message && message.data;
     if (typeof data === 'string') {
@@ -111,7 +165,7 @@ const phoneBridgeBootstrap = `<script>
   }
 
   function traceBridgeResolve(id, found, pendingBefore, pendingAfter) {
-    if (typeof id === 'string' && id.indexOf('trace-') === 0) return;
+    if (!appendJSlog || (typeof id === 'string' && id.indexOf('trace-') === 0)) return;
     sendMessage({
       id: 'trace-' + Date.now().toString(36) + Math.random().toString(36).slice(2),
       method: 'mauiWebber.trace',
@@ -207,6 +261,12 @@ else if (devMode) viteArgs.push('--mode', 'development');
 await run(process.execPath, [resolve(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js'), ...viteArgs]);
 await cp(resolve(process.cwd(), 'web.config'), resolve(process.cwd(), distDir, 'web.config'));
 if (!phone) {
+  // Keep the HTML entry rooted for browser deep links. Existing native hosts
+  // rewrite these HTML URLs when downloading a bundle; Vite's lazy imports
+  // remain module-relative, which that HTML-only native rewrite cannot fix.
+  const entryPath = resolve(process.cwd(), distDir, 'index.html');
+  const entryHtml = await readFile(entryPath, 'utf8');
+  await writeFile(entryPath, entryHtml.replace(/(src|href)=(["'])\.\/assets\//g, '$1=$2/assets/'));
   const wasmPublishRoot = resolve(process.cwd(), '..', 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
   const wasmDistRoot = resolve(process.cwd(), distDir, 'wasm', '_framework');
   await rm(resolve(process.cwd(), distDir, 'wasm'), { recursive: true, force: true });
@@ -234,6 +294,16 @@ if (!phone) {
   await writeFile(resolve(process.cwd(), distDir, 'wasm', '_framework', 'web.config'), frameworkCacheConfig, 'utf8');
 }
 if (phone) {
+  // Keep the embedded file SET identical between normal and automation builds. MSBuild (notably the Windows App
+  // SDK packaging step) snapshots the asset list before the frontend build runs; a chunk that only exists in one
+  // mode broke the first build after switching modes (MSB3030 / XA2001). The stub is never loaded.
+  const runnerChunk = resolve(process.cwd(), distDir, 'assets', 'chunk-runner.js');
+  try {
+    await readFile(runnerChunk);
+  } catch {
+    await writeFile(runnerChunk, '// Automation runner is not part of this build.\nexport {};\n', 'utf8');
+  }
+
   const indexPath = resolve(process.cwd(), distDir, 'index.html');
   const html = await readFile(indexPath, 'utf8');
   const stylesheetPaths = new Set();
@@ -293,7 +363,21 @@ if (phone) {
   await writeFile(indexPath, embeddedHtml, 'utf8');
   await rm(resolve(process.cwd(), distDir, 'downloads'), { recursive: true, force: true });
 }
+if (!phone) {
+  // Built-in adhan recordings for the browser (same files as the native apps). Fetched only when one plays.
+  const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
+  await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
+  await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
+}
 await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : [])]);
 if (!love) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
 }
+if (!phone && !love) {
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-interface-languages.mjs']);
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-legacy-windows-update.mjs']);
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-native-update-monitor.mjs']);
+  await run(process.execPath, ['scripts/test-update-integrity.mjs']);
+  await publishWebBundle(distDir, 'dist');
+}
+writeFileSync(buildStampPath, new Date().toISOString());

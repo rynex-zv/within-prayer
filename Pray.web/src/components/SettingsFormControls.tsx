@@ -32,6 +32,7 @@ export function EditableSetting({
       <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
       <input
         value={String(value)}
+        dir="auto"
         onChange={(event) => onChange(event.currentTarget.value)}
         data-selector-name={selectorName}
         className="min-h-9 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-card-foreground"
