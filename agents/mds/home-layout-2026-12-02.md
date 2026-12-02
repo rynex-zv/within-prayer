@@ -13,7 +13,7 @@ Design canvas: https://claude.ai/artifact/RTjMAYG647FoKAMbprgNGf (page "الشا
       handle snaps to allowed sizes), Settings → Home screen editor with device tabs, library, export/import.
 - [x] Shell: full window on tablet+ with side rail (md) / labelled sidebar (xl); bottom tabs phone only; RTL
       bottom tab order fixed (was reversed twice).
-- [ ] Desktop/wide Today = large ruler (design D-TodayEmpty); Calendar/Qibla/Tasbih/Settings desktop layouts.
+- [x] Desktop/wide pages: Today = large ruler (timeline includes "now"), Calendar month + day panel (+ upcoming occasions on wide), Qibla compass + side column (+ map beside on wide), Tasbih counter + per-phrase progress + Space key, Settings two-pane. Verified at 1440, 2560 and 375.
 - [ ] Verify on Windows and Android builds.
 
 Verified in browser at 1440, 1024 and 375 widths: custom mode, resize, add, drag swap, drag move, export,

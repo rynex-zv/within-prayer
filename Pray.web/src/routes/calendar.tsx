@@ -9,6 +9,7 @@ import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
+import { useDeviceClass } from "@/domains/home/homeClient";
 
 export const Route = createFileRoute("/calendar")({
   head: () => ({ meta: [] }),
@@ -72,6 +73,9 @@ function CalendarPage() {
   const [mode, setMode] = useState<CalendarMode>("gregorian");
   const [selectedIso, setSelectedIso] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Desktop and wide screens show the selected day beside the month instead of a bottom sheet.
+  const device = useDeviceClass();
+  const sidePanel = device === "desktop" || device === "wide";
 
   if (!data) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
   const snapshot = data;
@@ -120,8 +124,8 @@ function CalendarPage() {
         <PageLog page="calendar" />
       </div>
 
-      <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
+      <Card className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-5">
+        <div className="flex items-center justify-between gap-2 xl:flex-1">
           <button
             onClick={() => navigate(-1)}
             data-selector-name="calendar:previous"
@@ -151,7 +155,7 @@ function CalendarPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-1 rounded-full bg-muted/60 p-1 text-xs font-medium">
+        <div className="grid grid-cols-4 gap-1 rounded-full bg-muted/60 p-1 text-xs font-medium xl:w-[340px] xl:text-sm">
           {(["year", "month", "week", "day"] as ViewMode[]).map((v) => (
             <button
               key={v}
@@ -167,7 +171,7 @@ function CalendarPage() {
           ))}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 xl:gap-3">
           <button
             disabled={busy}
             data-selector-name="calendar:today"
@@ -208,26 +212,54 @@ function CalendarPage() {
       {view === "year" && (
         <YearView data={data} mode={mode} language={language} disabled={busy} onPickMonth={(date) => void selectDate(date, true)} />
       )}
-      {view === "month" && (
-        <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} />
-      )}
-      {view === "week" && (
-        <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
-      )}
       {view === "day" && (
         <DayView day={selectedDay} mode={mode} t={t} />
       )}
+      {(view === "month" || view === "week") && (
+        <div className={cn(sidePanel && "grid items-start gap-5 grid-cols-[minmax(0,1fr)_360px]", device === "wide" && "grid-cols-[minmax(0,1fr)_400px_340px]")}>
+          <div className="min-w-0">
+            {view === "month" ? (
+              <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} selectedIso={sidePanel ? anchorIso : null} />
+            ) : (
+              <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
+            )}
+          </div>
+          {sidePanel && selectedDay ? (
+            <aside className="sticky top-0" data-selector-name="calendar:day-panel">
+              <DayView day={selectedDay} mode={mode} t={t} />
+            </aside>
+          ) : null}
+          {device === "wide" ? <UpcomingOccasions days={data.contextDays} today={data.todayDate} mode={mode} t={t} /> : null}
+        </div>
+      )}
 
-      {selectedIso && selectedDay && view === "month" && (
+      {!sidePanel && selectedIso && selectedDay && view === "month" && (
         <DayBottomSheet day={selectedDay} mode={mode} onClose={() => setSelectedIso(null)} t={t} />
       )}
     </div>
   );
 }
 
+function UpcomingOccasions({ days, today, mode, t }: { days: Day[]; today: string; mode: CalendarMode; t: (k: string) => string }) {
+  const upcoming = days.filter((day) => day.occasionKey && day.sourceDate >= today).slice(0, 8);
+  return (
+    <Card className="flex flex-col gap-1" data-selector-name="calendar:occasions">
+      <h2 className="mb-2 text-base font-semibold">{t("calUpcomingOccasions")}</h2>
+      {upcoming.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : upcoming.map((day) => (
+        <div key={day.sourceDate} className="flex flex-col gap-0.5 border-b border-border py-3 last:border-0">
+          <span className="font-semibold">{t(day.occasionKey!)}</span>
+          <span className="text-sm text-muted-foreground">
+            {mode === "gregorian" ? day.date : `${day.hijriDay} ${localizedHijriMonth(day, t)} ${day.hijriYear}`}
+          </span>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
 /* ---------- Views ---------- */
 
-function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMode; onSelect: (iso: string) => void }) {
+function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapshot; mode: CalendarMode; onSelect: (iso: string) => void; selectedIso?: string | null }) {
   // Pad start of grid with blanks so weekday alignment is right
   const firstDay = data.days[0];
   const startPad = firstDay ? firstDay.weekday : 0;
@@ -250,7 +282,7 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
       </div>
       <div className="grid grid-cols-7 gap-1">
         {cells.map((day, i) => {
-          if (!day) return <div key={i} className="h-12 @md:h-14 @2xl:h-16" />;
+          if (!day) return <div key={i} className="h-12 @md:h-14 @2xl:h-16 @5xl:h-24" />;
           const primary = mode === "gregorian" ? day.dayNumber : day.hijriDay;
           const secondary = mode === "gregorian" ? day.hijriDay : day.dayNumber;
           const hasOccasion = !!day.occasionKey;
@@ -260,7 +292,8 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
               key={day.sourceDate}
               onClick={() => onSelect(day.sourceDate)}
               className={cn(
-                "relative h-12 rounded-lg border text-sm transition @md:h-14 @2xl:h-16",
+                "relative h-12 rounded-lg border text-sm transition @md:h-14 @2xl:h-16 @5xl:h-24",
+                selectedIso === day.sourceDate && !day.isToday && "ring-2 ring-card-foreground/60",
                 "flex flex-col items-center justify-center",
                 day.isToday
                   ? "border-primary bg-primary/10 ring-1 ring-primary/40"
@@ -274,7 +307,7 @@ function MonthView({ data, mode, onSelect }: { data: Snapshot; mode: CalendarMod
               <span className="absolute top-1 right-1 text-[9px] leading-none text-muted-foreground tabular-nums">
                 {secondary}
               </span>
-              <span className={cn("text-base font-semibold tabular-nums", day.isToday && "text-primary")}>
+              <span className={cn("text-base font-semibold tabular-nums @5xl:text-xl", day.isToday && "text-primary")}>
                 {primary}
               </span>
               {hasOccasion && (
