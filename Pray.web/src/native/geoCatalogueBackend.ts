@@ -1,7 +1,8 @@
+import { geoLanguage, countryCode, countryName, placeName, placeMatchRank, normalizePlaceText } from "@/lib/geoPlaceText";
 import starterText from "../../../PrayAdFree.Core/Resources/Geo/starter.json?raw";
 
-export type GeoCountry = { code: string; name: string };
-export type GeoPlace = { id: number; name: string; countryCode: string; countryName: string; region: string; latitude: number; longitude: number; timeZoneId: string };
+export type GeoCountry = { code: string; name: string; originalName?: string };
+export type GeoPlace = { id: number; name: string; countryCode: string; countryName: string; region: string; latitude: number; longitude: number; timeZoneId: string; originalName?: string; displayLanguage?: string; nameIsLocalized?: boolean };
 export type GeoStatus = "local" | "online" | "offline" | "unavailable" | "rateLimited" | "error";
 export type GeoSnapshot = { countries: GeoCountry[]; places: GeoPlace[]; status: GeoStatus; complete: boolean; loading: boolean; loaded: number; total: number; hasMore: boolean };
 type OfflineFile = { schemaVersion: number; datasetVersion: string; countries: string[][]; timezones: string[]; regions: string[]; rows: [number, string, number, number, number, number, number][] };
@@ -45,7 +46,7 @@ export function validPlace(value: unknown): value is GeoPlace {
     && typeof p.region === "string" && typeof p.timeZoneId === "string" && !!p.timeZoneId
     && Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 && Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180;
 }
-const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
+const normalize = normalizePlaceText;
 export function mergePlaces(...groups: GeoPlace[][]): GeoPlace[] {
   return [...new Map(groups.flat().filter(validPlace).map(place => [place.id, place])).values()];
 }
@@ -61,7 +62,8 @@ export class GeoCatalogueBackend {
   private responses = new Map<string, { data: unknown; etag?: string; at: number }>();
   private inFlight = new Map<string, Promise<unknown>>();
   private hydrated?: Promise<void>;
-  private initializing?: Promise<void>;
+  private initializing = new Map<string, Promise<void>>();
+  private arabicLabels = new Map<number, GeoPlace>();
   private status: GeoStatus = "local";
   private retryAt = 0;
   private failures = 0;
@@ -70,37 +72,62 @@ export class GeoCatalogueBackend {
 
   constructor(private port: GeoPort, private changed = () => window.dispatchEvent(new Event(GEO_CHANGED))) {}
 
-  async handle(method: string, payload: { country?: string; q?: string } = {}): Promise<unknown> {
+  async handle(method: string, payload: { country?: string; q?: string; language?: string; id?: number | null } = {}): Promise<unknown> {
     await (this.hydrated ??= this.hydrate());
-    const country = /^[A-Z]{2}$/.test(payload.country ?? "") ? payload.country! : "";
+    const candidate = countryCode(payload.country);
+    const country = /^[A-Z]{2}$/.test(candidate) ? candidate : "";
+    const language = geoLanguage(payload.language);
     const q = typeof payload.q === "string" ? payload.q.slice(0, 200) : "";
     if (country) await this.restoreCountry(country);
     switch (method) {
       case "geo.initialize":
-        if (!this.initializing && Date.now() >= this.retryAt) {
-          this.initializing = this.initialize().finally(() => { this.initializing = undefined; this.changed(); });
+        if (!this.initializing.has(language) && Date.now() >= this.retryAt) {
+          this.initializing.set(language, this.initialize().finally(() => { this.initializing.delete(language); this.changed(); }));
         }
-        return this.snapshot(country, q);
-      case "geo.getSnapshot": return this.snapshot(country, q);
+        return this.snapshot(country, q, language);
+      case "geo.getSnapshot": return this.snapshot(country, q, language);
       case "geo.loadCountry":
         if (country && !this.loading.has(country)) {
           this.loading.set(country, { loaded: 0, total: 0 });
           void this.loadCountry(country).finally(() => { this.loading.delete(country); this.changed(); });
         }
-        return this.snapshot(country, q);
-      case "geo.search": return this.search(country, q);
-      case "geo.cancelSearch": this.searchController?.abort(); return this.snapshot(country, q);
+        return this.snapshot(country, q, language);
+      case "geo.search": return this.search(country, q, language);
+      case "geo.cancelSearch":
+        if (this.searchKey === `${language}|${country}|${normalize(q)}`) this.searchController?.abort();
+        return this.snapshot(country, q, language);
       default: throw new Error("Unknown place operation.");
     }
   }
 
-  private snapshot(country: string, q = ""): GeoSnapshot {
+  private present(place: GeoPlace, language: string): GeoPlace {
+    const translated = language === "ar" ? this.arabicLabels.get(place.id) : undefined;
+    const label = translated ?? place;
+    return { ...place, name: placeName(label, language), originalName: label.originalName ?? place.originalName ?? place.name,
+      region: translated?.region ?? place.region, countryCode: countryCode(place.countryCode),
+      countryName: countryName(place.countryCode, place.countryName, language), displayLanguage: language };
+  }
+
+  private snapshot(country: string, q = "", language = "en"): GeoSnapshot {
     const query = normalize(q);
-    let places = mergePlaces(this.starter, this.packs.get(country)?.places ?? []).filter(p => !country || p.countryCode === country);
-    if (query) places = places.filter(p => normalize(p.name).startsWith(query));
+    const packs = country ? [this.packs.get(country)?.places ?? []] : [...this.packs.values()].map(pack => pack.places);
+    const originals = mergePlaces(this.starter, ...packs);
+    const knownIds = new Set(originals.map(place => place.id));
+    const remembered = [...this.arabicLabels.values()].filter(place => !knownIds.has(place.id))
+      .map(place => ({ ...place, name: place.originalName ?? place.name, region: "", displayLanguage: "en" }));
+    let places = [...originals, ...remembered]
+      .filter(p => !country || countryCode(p.countryCode) === country).map(p => this.present(p, language));
+    if (query) places = places.filter(p => Number.isFinite(placeMatchRank(p, q, language)))
+      .sort((a, b) => placeMatchRank(a, q, language) - placeMatchRank(b, q, language));
     const progress = this.loading.get(country);
-    return { countries: this.countries, places: places.slice(0, 100), status: this.status,
+    return { countries: this.countries.map(c => ({ ...c, name: countryName(c.code, c.name, language) })), places: places.slice(0, 100), status: this.status,
       complete: this.packs.has(country), loading: !!progress, loaded: progress?.loaded ?? 0, total: progress?.total ?? 0, hasMore: places.length > 100 };
+  }
+
+  private async rememberArabic(places: GeoPlace[]) {
+    for (const place of places) this.arabicLabels.set(place.id, { ...place, displayLanguage: "ar" });
+    while (this.arabicLabels.size > 200) this.arabicLabels.delete(this.arabicLabels.keys().next().value!);
+    await this.save("labels-ar", [...this.arabicLabels.values()]);
   }
 
   private async hydrate() {
@@ -113,6 +140,8 @@ export class GeoCatalogueBackend {
       }
       const countries = await this.port.read("countries") as GeoCountry[] | undefined;
       if (Array.isArray(countries) && countries.every(c => /^[A-Z]{2}$/.test(c.code) && typeof c.name === "string")) this.countries = this.mergeCountries(countries);
+      const labels = await this.port.read("labels-ar");
+      if (Array.isArray(labels)) for (const place of labels.filter(validPlace).slice(-200)) this.arabicLabels.set(place.id, { ...place, displayLanguage: "ar" });
       const retry = await this.port.read("retry") as { at?: number; status?: GeoStatus } | undefined;
       if (retry && typeof retry.at === "number" && retry.at > Date.now() && retry.at < Date.now() + 3_600_000) {
         this.retryAt = retry.at; this.status = retry.status ?? "unavailable";
@@ -128,7 +157,7 @@ export class GeoCatalogueBackend {
     try {
       const data = await this.json<{ datasetVersion: string; countries: GeoCountry[] }>(BASE + "countries");
       if (!data.datasetVersion || !Array.isArray(data.countries) || !data.countries.every(c => /^[A-Z]{2}$/.test(c.code) && typeof c.name === "string")) throw new Error("Invalid countries.");
-      this.countries = this.mergeCountries(data.countries);
+      this.countries = this.mergeCountries(data.countries.map(country => ({ code: country.code, name: country.originalName ?? country.name })));
       await this.save("countries", this.countries);
       this.changed();
       const manifest = await this.manifest();
@@ -200,17 +229,24 @@ export class GeoCatalogueBackend {
     } catch { /* Corrupt/evicted country cache falls back to the bundled list. */ }
   }
 
-  private async search(country: string, q: string): Promise<GeoSnapshot> {
-    const local = this.snapshot(country, q);
-    const key = `${country}|${normalize(q)}`;
+  private async search(country: string, q: string, language = "en"): Promise<GeoSnapshot> {
+    const local = this.snapshot(country, q, language);
+    const key = `${language}|${country}|${normalize(q)}`;
     if (key !== this.searchKey) { this.searchController?.abort(); this.searchKey = key; }
     if ([...normalize(q)].length < 2) return local;
-    this.searchController = new AbortController();
+    const controller = new AbortController();
+    this.searchController = controller;
     try {
-      const path = BASE + "places?" + new URLSearchParams({ q, ...(country ? { country } : {}), limit: "20" });
-      const data = await this.json<{ datasetVersion: string; places: GeoPlace[]; hasMore: boolean }>(path, this.searchController.signal);
+      const path = BASE + "places?" + new URLSearchParams({ q, ...(country ? { country } : {}), limit: "20", lang: language });
+      const data = await this.json<{ datasetVersion: string; places: GeoPlace[]; hasMore: boolean }>(path, controller.signal);
       if (!data.datasetVersion || !Array.isArray(data.places) || !data.places.every(validPlace) || typeof data.hasMore !== "boolean") throw new Error("Invalid search response.");
-      return { ...this.snapshot(country, q), places: mergePlaces(local.places, data.places), hasMore: data.hasMore || local.hasMore, status: "online" };
+      if (controller.signal.aborted || this.searchKey !== key) return local;
+      if (language === "ar") await this.rememberArabic(data.places);
+      // Preserve the server's alias/exact/population ranking. Add only additional local IDs afterwards.
+      const remote = data.places.map(place => this.present({ ...place, displayLanguage: language }, language));
+      const ids = new Set(remote.map(place => place.id));
+      return { ...this.snapshot(country, q, language), places: [...remote, ...local.places.filter(place => !ids.has(place.id))],
+        hasMore: data.hasMore || local.hasMore, status: "online" };
     } catch { return { ...local, status: this.status }; }
   }
 

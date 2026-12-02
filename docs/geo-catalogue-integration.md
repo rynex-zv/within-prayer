@@ -7,7 +7,17 @@ The saved location is still authoritative in the existing Core/settings reposito
 - The six original canonical entries keep their coordinates and priority.
 - `PrayAdFree.Core/Resources/Geo/starter.json` provides 252 source country entries and 997 major places. It is 57,748 UTF-8 bytes, below 300,000 bytes even without compression. It contains country/timezone dictionaries and compact rows. It is embedded in Core and imported by the shared catalogue backend, so browser and native builds work without an initial download.
 - Previously downloaded starters and complete country packs are reconstructable caches. They never own the selected location. Complete packs are restored when the picker opens, without requiring the API or another country selection.
-- The selected place is always added to the current picker even if absent from every catalogue or removed from the server.
+- The selected place remains available while browsing. An unrelated saved place is never inserted into text search results.
+
+## Display names and worldwide search
+
+Country ISO codes are trimmed and uppercased when Core settings or native provider results are constructed, including deserialization of old saved GPS values. Presentation resolves those codes to full names; `nl` displays as `هولندا` in Arabic. Display labels never change precise GPS coordinates or assign a nearby city ID.
+
+In both onboarding and Settings, the search input is above the country/city selectors. Typing searches worldwide; choosing a country without typing browses that country. Results appear in a separate list directly below the input, with region/country for disambiguation. The selected city remains visible in its own selector while searching. Typing does not save a location. Only explicit result selection changes the country, coordinates, ID and timezone. Remote ordering is preserved because the server knows exact alternative-name matches that are absent from local packs.
+
+Search requests use `lang=ar` or `lang=en`, and cache keys include language, query and country. Canonical `/countries` remains compatible with existing installed native transports; country display is localized locally. Verified Arabic labels are cached separately from original names. No individual-ID or new native transport path is required.
+
+`display-names.ar.json` contains verified Arabic labels for 730 of the 997 bundled starter places, plus 264 Unicode CLDR country labels. Together with the starter it uses 127,835 raw bytes, below 300 KB. Regenerate with `python scripts/build-geo-display-names.py --source <verified-ar.json.gz>`; source checksums are recorded in `display-names-provenance.json`. Online Arabic labels come from the API's verified GeoNames aliases. Places without a verified translation retain their source names. Unicode attribution and the full license are available in Credits and included in both frontend targets.
 
 Rebuild the tiny bundled data with `python scripts/build-geo-starter.py` from the repository root. This uses official GeoNames countryInfo/cities15000 exports and requires no application API. The script enforces the raw 300 KB ceiling. Source checksums, selection rule and sizes are in `Resources/Geo/provenance.json`. Some source country entries have no populated place in this reduced subset.
 
