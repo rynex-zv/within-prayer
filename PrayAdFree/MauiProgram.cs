@@ -202,7 +202,7 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<NotificationBootstrapper>();
             builder.Services.AddSingleton<INotificationBootstrapper>(sp => sp.GetRequiredService<NotificationBootstrapper>());
             builder.Services.AddSingleton(new MauiWebberOptions {
-                AppId = "prayadfree-app",
+                AppId = AutomationRuntime.IsEnabled ? "prayadfree-update-tests" : "prayadfree-app",
                 EmbeddedRoot = "web",
                 RemoteBaseUrl = new Uri("https://pray.rynex.nl/"),
                 ManifestUrl = new Uri("https://pray.rynex.nl/webber-manifest.json"),

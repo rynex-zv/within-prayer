@@ -7,6 +7,7 @@ import bundledArabicLabels from "../../../PrayAdFree/Resources/Raw/i18n/ar.json"
 import bundledFrenchLabels from "../../../PrayAdFree/Resources/Raw/i18n/fr.json";
 import bundledSpanishLabels from "../../../PrayAdFree/Resources/Raw/i18n/es.json";
 import bundledTurkishLabels from "../../../PrayAdFree/Resources/Raw/i18n/tr.json";
+import { resolveInterfaceLabels } from "@/lib/interfaceLabels";
 
 export type Direction = "rtl" | "ltr";
 export type SyncStatus = "clean" | "dirty" | "syncing" | "saved" | "error";
@@ -143,7 +144,7 @@ export function useAppStore<T>(selector: (state: AppState) => T): T {
 }
 
 export function getLabel(key: string) {
-  return languageTarget.labels[key] ?? bundledEnglishLabels[key as keyof typeof bundledEnglishLabels] ?? key;
+  return languageTarget.labels[key] ?? key;
 }
 
 export function setLanguageObject(languageObject: LanguageObject) {
@@ -456,7 +457,7 @@ function normalizeLanguageObject(value: LanguageObject): LanguageObject {
   return {
     code: value.code || "en",
     direction: value.direction === "rtl" ? "rtl" : "ltr",
-    labels: value.labels ?? {},
+    labels: resolveInterfaceLabels(value.code, bundledLabelsByLanguage),
     updatedAt: value.updatedAt || Date.now(),
   };
 }

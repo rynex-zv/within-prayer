@@ -29,6 +29,14 @@ jobs:
           npm run typecheck
           npm run check:architecture
           npm run test:qibla
+          npm run test:legacy-windows-update
+          npm run test:interface-languages
+          npm run test:update-integrity
+      - name: Validate published frontend in native file hosting and browser deep links
+        working-directory: Pray.web
+        run: |
+          dotnet workload install wasm-tools
+          npm run build:all
 
   android-and-windows:
     runs-on: windows-latest

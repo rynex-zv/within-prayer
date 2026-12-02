@@ -16,9 +16,29 @@ namespace PrayAdFree.Tests.Updates {
             var result = await updater.CheckForUpdatesAsync();
             Assert.Equal("updated", result.Status);
             Assert.Equal(automatic, result.Automatic);
-            Assert.True(File.Exists(Path.Combine(slot, "active", "index.html")));
+            Assert.False(File.Exists(Path.Combine(slot, "active", "index.html")));
+            Assert.True(File.Exists(Path.Combine(slot, "staging", "index.html")));
             var activated = await updater.PullRemoteAndActivateAsync();
             Assert.NotNull(activated.StartupFile);
+            Assert.True(File.Exists(Path.Combine(slot, "active", "index.html")));
+        }
+
+        [Fact]
+        public async Task Background_checks_leave_the_running_bundle_untouched_until_activation() {
+            var updater = Create("0.0.3.100", "0.0.3.101", false, out var slot);
+            var embeddedEntry = await updater.ResolveStartupFileAsync();
+            var active = Path.Combine(slot, "active");
+            Directory.CreateDirectory(active);
+            File.Copy(Path.Combine(Path.GetDirectoryName(embeddedEntry)!, "webber-manifest.json"), Path.Combine(active, "webber-manifest.json"));
+            await File.WriteAllTextAsync(Path.Combine(active, "index.html"), "currently visible page");
+            for (var check = 0; check < 3; check++) {
+                Assert.Equal("updated", (await updater.CheckForUpdatesAsync()).Status);
+                Assert.Equal("currently visible page", await File.ReadAllTextAsync(Path.Combine(active, "index.html")));
+                Assert.Equal("100", updater.InstalledVersion);
+            }
+            Assert.NotNull((await updater.PullRemoteAndActivateAsync()).StartupFile);
+            Assert.Equal("101", updater.InstalledVersion);
+            Assert.Equal("currently visible page", await File.ReadAllTextAsync(Path.Combine(slot, "previous", "index.html")));
         }
 
         [Fact]

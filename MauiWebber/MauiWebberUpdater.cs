@@ -30,6 +30,7 @@ public sealed class MauiWebberUpdater {
     }
 
     public MauiWebberOptions Options => _options;
+    public string? InstalledVersion => CurrentInstalledVersion();
 
     public Uri RemoteBaseUrl => LoadRemoteBaseUrl();
 
@@ -145,6 +146,11 @@ public sealed class MauiWebberUpdater {
             }
 
             var staging = SlotPath(StagingSlot);
+            if (IsHealthy(staging) && IsSlotSameBundle(staging, remoteManifest) &&
+                remoteManifest.Files.All(file => File.Exists(Path.Combine(staging, NormalizeRelativePath(file.Path))) &&
+                    IsHashValid(File.ReadAllBytes(Path.Combine(staging, NormalizeRelativePath(file.Path))), file.Sha256))) {
+                return MauiWebberUpdateResult.Updated(remoteManifest.Version) with { Automatic = CacheEpoch(remoteManifest.CacheVersion) > CacheEpoch(installedManifest.CacheVersion) };
+            }
             DeleteDirectory(staging);
             Directory.CreateDirectory(staging);
             await WriteManifestAsync(staging, remoteManifest, token).ConfigureAwait(false);
@@ -179,19 +185,9 @@ public sealed class MauiWebberUpdater {
                 return MauiWebberUpdateResult.Failed("Downloaded web bundle failed health checks.", CurrentInstalledVersion());
             }
 
-            RewriteHtmlForLocalSlot(staging, remoteManifest);
-
-            var active = SlotPath(ActiveSlot);
-            var previous = SlotPath(PreviousSlot);
-            if (_options.RollbackEnabled && Directory.Exists(active)) {
-                DeleteDirectory(previous);
-                Directory.Move(active, previous);
-            } else {
-                DeleteDirectory(active);
-            }
-
-            Directory.Move(staging, active);
-            _logger.Log("UpdateCheck.Success", $"version={remoteManifest.Version};ms={(DateTime.UtcNow - started).TotalMilliseconds:F0}");
+            // A background check must not replace files under the running WebView.
+            // Keep the validated bundle staged until activation is requested.
+            _logger.Log("UpdateCheck.Staged", $"version={remoteManifest.Version};ms={(DateTime.UtcNow - started).TotalMilliseconds:F0}");
             return MauiWebberUpdateResult.Updated(remoteManifest.Version) with { Automatic = CacheEpoch(remoteManifest.CacheVersion) > CacheEpoch(installedManifest.CacheVersion) };
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.CheckForUpdates");
@@ -216,8 +212,25 @@ public sealed class MauiWebberUpdater {
         if (string.Equals(result.Status, "error", StringComparison.Ordinal)) {
             return result;
         }
-
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try {
+        var staging = SlotPath(StagingSlot);
         var active = SlotPath(ActiveSlot);
+        if (string.Equals(result.Status, "updated", StringComparison.Ordinal)) {
+            if (!IsHealthy(staging) || !IsSlotSameVersion(staging, result.Version))
+                return MauiWebberUpdateResult.Failed("The staged web update is not ready for activation.", CurrentInstalledVersion());
+            RewriteHtmlForLocalSlot(staging, LoadManifest(staging)!);
+            var previous = SlotPath(PreviousSlot);
+            if (_options.RollbackEnabled && Directory.Exists(active)) {
+                DeleteDirectory(previous);
+                Directory.Move(active, previous);
+            } else { DeleteDirectory(active); }
+            try { Directory.Move(staging, active); }
+            catch {
+                if (!Directory.Exists(active) && IsHealthy(previous)) Directory.Move(previous, active);
+                throw;
+            }
+        }
         if (!IsHealthy(active)) {
             if (string.Equals(result.Status, "same", StringComparison.Ordinal)) {
                 var embedded = SlotPath(EmbeddedSlot);
@@ -252,6 +265,7 @@ public sealed class MauiWebberUpdater {
             Version = LoadManifest(active)?.Version ?? result.Version,
             StartupFile = entry
         };
+        } finally { _gate.Release(); }
     }
 
     public void UseEmbeddedOnNextStartup() {

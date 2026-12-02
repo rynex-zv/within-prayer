@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { publishWebBundle } from './publish-web-bundle.mjs';
 
 const args = new Set(process.argv.slice(2));
 const phone = args.has('--phone');
@@ -11,7 +12,9 @@ const phone = args.has('--phone');
 const love = args.has('--love') || args.has('-love');
 const devMode = args.has('--dev');
 const skipDotnet = String(process.env.PRAY_WEB_SKIP_DOTNET ?? "") == "1";
-const distDir = love ? '.lovable-dist' : phone ? 'dist-phone' : 'dist';
+// IIS serves dist directly. Build elsewhere so failed builds cannot replace
+// the live bundle, then validate file-hosted native loading before publication.
+const distDir = love ? '.lovable-dist' : phone ? 'dist-phone' : '.web-staging';
 const outDir = `../${distDir}`;
 
 // MSBuild runs this script once per Android runtime identifier, in parallel, and every run writes the same
@@ -258,6 +261,12 @@ else if (devMode) viteArgs.push('--mode', 'development');
 await run(process.execPath, [resolve(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js'), ...viteArgs]);
 await cp(resolve(process.cwd(), 'web.config'), resolve(process.cwd(), distDir, 'web.config'));
 if (!phone) {
+  // Keep the HTML entry rooted for browser deep links. Existing native hosts
+  // rewrite these HTML URLs when downloading a bundle; Vite's lazy imports
+  // remain module-relative, which that HTML-only native rewrite cannot fix.
+  const entryPath = resolve(process.cwd(), distDir, 'index.html');
+  const entryHtml = await readFile(entryPath, 'utf8');
+  await writeFile(entryPath, entryHtml.replace(/(src|href)=(["'])\.\/assets\//g, '$1=$2/assets/'));
   const wasmPublishRoot = resolve(process.cwd(), '..', 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
   const wasmDistRoot = resolve(process.cwd(), distDir, 'wasm', '_framework');
   await rm(resolve(process.cwd(), distDir, 'wasm'), { recursive: true, force: true });
@@ -363,5 +372,11 @@ if (!phone) {
 await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : [])]);
 if (!love) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
+}
+if (!phone && !love) {
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-interface-languages.mjs']);
+  await run(process.execPath, ['--experimental-strip-types', 'scripts/test-legacy-windows-update.mjs']);
+  await run(process.execPath, ['scripts/test-update-integrity.mjs']);
+  await publishWebBundle(distDir, 'dist');
 }
 writeFileSync(buildStampPath, new Date().toISOString());

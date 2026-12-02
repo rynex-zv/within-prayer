@@ -21,7 +21,7 @@ function HomeSettingsPage() {
   usePageLog("settings.home");
   const L = useAppLabels();
   const current = useDeviceClass();
-  const home = useHome();
+  const home = useHome(true);
   const [device, setDevice] = useState<HomeDeviceId>(current);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [extraRows, setExtraRows] = useState(1);
