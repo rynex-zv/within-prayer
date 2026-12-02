@@ -151,6 +151,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                 }
 
                 ScheduleFastingReminders(day, settings, requests, signatures, now);
+                ScheduleQadaReminders(day, settings, requests, signatures, now);
                 ScheduleAdhanReminders(day, settings, requests, signatures, now, alarmDecision.SchedulingMode);
             }
 
@@ -361,6 +362,38 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
             return $"{template} {prayerName}".Trim();
         } catch {
             return $"{template} {prayerName}".Trim();
+        }
+    }
+
+    /// <summary>Quiet qada reminders (group 7). Core decides which days get them and what they say.</summary>
+    private static void ScheduleQadaReminders(
+        PrayerDay day,
+        AppSettings settings,
+        ICollection<NotificationRequest> requests,
+        ISet<string> signatures,
+        DateTime now) {
+        var today = DateOnly.FromDateTime(LocationClock.Now(settings, DateTime.UtcNow));
+        foreach (var reminder in QadaService.ReminderAlerts(settings.Qada, day, today, LocalizationManager.CurrentLanguage)) {
+            var time = reminder.Time; // the day is already on the device clock
+            if (!ShouldSchedule(time, now)) {
+                continue;
+            }
+
+            AddIfUnique(requests, signatures, new NotificationRequest {
+                NotificationId = BuildReminderId(day.Date, 7, reminder.Index),
+                Title = reminder.Title,
+                Description = reminder.Body,
+                Schedule = new NotificationRequestSchedule {
+                    NotifyTime = ToLocalKind(time),
+                    NotifyRepeatInterval = null
+#if ANDROID
+                    ,
+                    Android = new AndroidScheduleOptions {
+                        AlarmType = AndroidAlarmType.RtcWakeup
+                    }
+#endif
+                }
+            });
         }
     }
 
@@ -833,6 +866,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
         return string.Join('|',
             $"reconciliation:{ScheduleReconciliationVersion}",
+            $"qada:{QadaService.ReminderScheduleKey(settings, DateTime.UtcNow)}",
             $"requestPermissions:{requestPermissions}",
             $"alarm:{alarmDecision.SchedulingMode}:{alarmDecision.PresentationMode}:{alarmDecision.SupportStatus}:{alarmDecision.Permissions.NotificationsGranted}:{alarmDecision.Permissions.ExactAlarmsGranted}:{alarmDecision.Permissions.FullScreenIntentsGranted}:{alarmDecision.Permissions.DisplayOverAppsGranted}:{alarmDecision.ScreenOnAndUnlocked}",
             settings.Location.Latitude.ToString("F4", System.Globalization.CultureInfo.InvariantCulture),

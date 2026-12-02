@@ -16,6 +16,7 @@ const applicationRoutes = [
   "/qibla",
   "/tasbih",
   "/qada",
+  "/qada/session",
   "/settings",
   "/settings/locations",
   "/settings/theme",

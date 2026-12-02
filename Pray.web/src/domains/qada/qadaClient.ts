@@ -52,6 +52,30 @@ export type QadaHistoryRow = {
   revertible: boolean;
 };
 
+export type QadaPlanMode = "none" | "eachFard" | "daily" | "finishBy";
+export type QadaPlan = { mode: QadaPlanMode; dailyCount: number; finishBy: string; distribution: "balanced" | "largest"; restDays: number[] };
+
+/** Today's suggestion, fixed for the whole day (worked out from what remained when the day began). */
+export type QadaTodayPlan = {
+  mode: QadaPlanMode;
+  rest: boolean;
+  expired: boolean;
+  finished: boolean;
+  daysLeft: number | null;
+  total: number;
+  counts: QadaCounts;
+  done: number;
+  complete: boolean;
+};
+
+export type QadaReminderAnchor = "time" | "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
+/** A fixed time ("HH:mm") or some minutes after a prayer. */
+export type QadaReminderItem = { anchor: QadaReminderAnchor; time: string; minutes: number };
+export type QadaReminders = { enabled: boolean; items: QadaReminderItem[] };
+
+/** What a backup holds (or what is here now), for the restore preview. */
+export type QadaBackupSummary = { exportedAt: string | null; entries: number; segments: number; owed: number; prayed: number; remaining: number };
+
 export type QadaLastAction = { entryId: string; counts: QadaCounts } | { entryIds: string[] };
 
 export type QadaSnapshot = {
@@ -72,6 +96,13 @@ export type QadaSnapshot = {
   segments: QadaSegment[];
   recent: QadaHistoryRow[];
   historyCount: number;
+  plan: QadaPlan;
+  reminders?: QadaReminders;
+  todayPlan: QadaTodayPlan | null;
+  /** Finish range at the recent pace; null until 14 days of history, in quiet mode, or with no recent pace. */
+  forecast: { from: string; to: string; pacePerDay: number } | null;
+  /** Prayers made up per day for the last 26 weeks, oldest first, starting at `from`. */
+  activity?: { from: string; counts: number[] };
   lastAction: QadaLastAction | null;
 };
 
@@ -131,6 +162,19 @@ export function useQada() {
     return result.data;
   }, []);
 
+  const exportBackup = useCallback(async () => {
+    const result = await appClient.query<{ json: string; fileName: string }>({ name: "qada.export", domain: "qada", projectionKey: "qada.export" });
+    if (!result.ok) { setError(result.error.message); return null; }
+    return result.data;
+  }, []);
+
+  const previewBackup = useCallback(async (json: string) => {
+    const result = await appClient.query<{ backup: QadaBackupSummary; current: QadaBackupSummary }>({ name: "qada.previewBackup", payload: { json }, domain: "qada", projectionKey: "qada.previewBackup" });
+    if (!result.ok) { setError(result.error.message); return null; }
+    setError(null);
+    return result.data;
+  }, []);
+
   const history = useCallback(async (offset: number, limit = 50) => {
     const result = await appClient.query<{ total: number; offset: number; items: QadaHistoryRow[] }>({
       name: "qada.getHistory", payload: { offset, limit }, domain: "qada", projectionKey: "qada.history",
@@ -158,5 +202,10 @@ export function useQada() {
     undo: (action: QadaLastAction) => run("qada.undo", action),
     revert: (id: string) => run("qada.revert", { id }),
     setPreferences: (patch: Partial<QadaSnapshot["preferences"]>) => run("qada.setPreferences", patch),
+    setPlan: (patch: Partial<QadaPlan>) => run("qada.setPlan", patch),
+    setReminders: (patch: Partial<QadaReminders>) => run("qada.setReminders", patch),
+    exportBackup,
+    previewBackup,
+    importBackup: (json: string) => run("qada.importBackup", { json }),
   };
 }

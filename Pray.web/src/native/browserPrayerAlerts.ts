@@ -28,9 +28,9 @@ export function startBrowserPrayerAlerts(): () => void {
   started = true;
   void reload();
   reloadTimer = window.setInterval(() => void reload(), RELOAD_MS);
-  // Any saved change (location, method, adhan settings, language) can move or silence alerts.
+  // Any saved change (location, method, adhan settings, language, qada reminders) can move or silence alerts.
   const unsubscribe = appClient.subscribe((event) => {
-    if (event.domain === "settings" || event.domain === "app" || event.domain === "today") void reload();
+    if (event.domain === "settings" || event.domain === "app" || event.domain === "today" || event.domain === "qada") void reload();
   });
   const onVisible = () => { if (document.visibilityState === "visible") void reload(); };
   document.addEventListener("visibilitychange", onVisible);

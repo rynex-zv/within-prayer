@@ -213,7 +213,7 @@ public sealed class NativeAppBackend {
                 _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
             "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.addSegment" or "qada.updateSegment" or
             "qada.removeSegment" or "qada.addManual" or "qada.importBalance" or "qada.setMargin" or "qada.setOwed" or
-            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" =>
+            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" or "qada.setPlan" or "qada.export" or "qada.previewBackup" or "qada.importBackup" or "qada.setReminders" =>
                 _qadaService.Execute(method, payload, _shell.Language()),
             "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
             "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
