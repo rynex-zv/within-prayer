@@ -8,6 +8,7 @@ import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/state/appStore";
+import { useDeviceClass } from "@/domains/home/homeClient";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -18,9 +19,25 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Only show menu at /settings exactly
-  if (pathname === "/settings") return <SettingsIndex />;
-  return <Outlet />;
+  const device = useDeviceClass();
+  const t = useAppLabels();
+  // Phone and tablet: the menu is its own page. Desktop and wide: the menu stays beside the open section; the
+  // Home screen editor needs the whole width for its grid, so it opens without the menu.
+  const twoPane = (device === "desktop" || device === "wide") && pathname !== "/settings/home";
+  if (!twoPane) {
+    const content = pathname === "/settings" ? <SettingsIndex /> : <Outlet />;
+    return pathname === "/settings/home" ? content : <div className="mx-auto w-full max-w-3xl">{content}</div>;
+  }
+  return (
+    <div className="mx-auto grid w-full max-w-[1500px] grid-cols-[340px_minmax(0,1fr)] items-start gap-6" data-selector-name="settings:two-pane">
+      <div className="sticky top-0"><SettingsIndex activePath={pathname} /></div>
+      <div className="min-w-0">
+        {pathname === "/settings" ? (
+          <div className="flex h-64 items-center justify-center rounded-3xl border border-dashed border-border text-muted-foreground">{t("settingsPickSection")}</div>
+        ) : <Outlet />}
+      </div>
+    </div>
+  );
 }
 
 const items = [
@@ -42,7 +59,7 @@ const groups: string[][] = [
   ["tasbihSettings", "widgets", "about"],
 ];
 
-function SettingsIndex() {
+function SettingsIndex({ activePath }: { activePath?: string } = {}) {
   usePageLog("settings");
   const t = useAppLabels();
   const direction = useAppStore((state) => state.direction);
@@ -65,9 +82,10 @@ function SettingsIndex() {
                   void navigate({ to: it.to });
                 }}
                 data-selector-name={`settings:row:${it.titleKey}`}
+                aria-current={activePath === it.to ? "page" : undefined}
                 className={cn(
                   "flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/60",
-                  direction === "rtl" && "flex-row-reverse",
+                  activePath === it.to && "bg-primary/10 text-primary",
                 )}
               >
                 <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">

@@ -13,6 +13,7 @@ import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
 import { HomeGrid } from "@/components/home/HomeGrid";
+import { DayTimeline } from "@/components/home/HomeWidgets";
 import { LayoutGrid } from "lucide-react";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 
@@ -83,6 +84,9 @@ function TodayPage() {
   const nextPrayerAt = useMemo(() => readNextPrayerTimestampFromSnapshot(data), [data]);
   const countdown = useMemo(() => formatCountdown(now, nextPrayerAt, data?.countdown), [now, nextPrayerAt, data?.countdown]);
   const progress = useMemo(() => calculatePrayerProgress(now, data), [now, data]);
+  // Desktop and wide screens show the day as a large ruler instead of the phone card stack.
+  const device = useDeviceClass();
+  const rulerLayout = device === "desktop" || device === "wide";
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -171,6 +175,61 @@ function TodayPage() {
         <Link to="/settings/adhan" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
           {L("adhan")}
         </Link>
+      </div>
+    );
+  }
+
+  if (rulerLayout && locationRuntime.status !== "choice-required") {
+    const calc = data.calculation;
+    return (
+      <div className="flex min-h-[calc(100vh-5rem)] flex-col gap-5" data-selector-name="today:desktop">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold">{data.gregorianDate}</h1>
+            <p className="mt-1 text-base text-muted-foreground">{data.hijriDate} · {data.locationTitle}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {currentTime ? (
+              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold tabular-nums text-secondary-foreground" dir="ltr">{currentTime}</span>
+            ) : null}
+            <button onClick={() => { void refresh(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("refresh")} data-selector-name="today:refresh">
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+            </button>
+            <button onClick={() => { void sharePrayerTimes(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("sharePrayerTimes")} data-selector-name="today:share-prayer-times">
+              <Share2 className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+        {shareStatus ? <p className="text-xs text-primary" data-selector-name="today:share-status">{shareStatus}</p> : null}
+
+        <section className="flex flex-1 flex-col justify-between gap-10 rounded-[28px] border border-border bg-card p-8 xl:p-12" aria-label={L("nextPrayer")}>
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <div className="flex flex-col gap-2">
+              <span className="text-lg text-muted-foreground">
+                {text("nextPrayer")} · <b className="font-semibold text-primary">{prayer(data.nextPrayerId)}</b> · <Time>{data.nextPrayerClock}</Time>
+              </span>
+              <span dir="ltr" className="font-mono text-[clamp(72px,9vw,180px)] font-medium leading-none tracking-tight tabular-nums" data-selector-name="today:countdown">{countdown}</span>
+            </div>
+            <dl className="grid min-w-[320px] gap-x-8 gap-y-1.5 border-t border-border pt-3 text-sm" data-selector-name="today:calculation-summary">
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("method")}</dt><dd>{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("madhhab")}</dt><dd>{calc.madhhabLabel}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("highLatitudeRule")}</dt><dd>{calc.highLatitudeRuleLabel}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("imsak")} / {L("iftar")}</dt><dd><Time>{data.imsakTime}</Time> / <Time>{data.iftarTime}</Time></dd></div>
+            </dl>
+          </div>
+
+          <DayTimeline data={data} now={now} large />
+
+          <ul className="grid grid-cols-6 overflow-hidden rounded-2xl border border-border">
+            {data.todayTimings.map((t) => (
+              <li key={t.id} className={cn("flex flex-col gap-1 border-s border-border px-5 py-4 first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
+                <span className="text-sm">{prayer(t.id)}</span>
+                <span dir="ltr" className="text-start font-mono text-2xl xl:text-3xl">{t.time}</span>
+                <span className="text-xs text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     );
   }

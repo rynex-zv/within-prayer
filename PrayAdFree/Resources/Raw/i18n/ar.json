@@ -734,5 +734,8 @@
   "homeImported": "تم استيراد الترتيب",
   "homeReset": "استعادة الافتراضي",
   "homeCopyFrom": "نسخ الترتيب من",
-  "homeEmptyGrid": "لا توجد ويدجتات بعد. أضف واحداً من المكتبة."
+  "homeEmptyGrid": "لا توجد ويدجتات بعد. أضف واحداً من المكتبة.",
+  "calUpcomingOccasions": "المناسبات القادمة",
+  "tasbihSpaceHint": "اضغط Space للعد",
+  "settingsPickSection": "اختر قسماً"
 }

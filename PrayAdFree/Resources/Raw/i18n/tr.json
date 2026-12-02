@@ -664,5 +664,8 @@
   "homeImported": "Düzen içe aktarıldı",
   "homeReset": "Varsayılana dön",
   "homeCopyFrom": "Düzeni şuradan kopyala",
-  "homeEmptyGrid": "Henüz bileşen yok. Kütüphaneden ekleyin."
+  "homeEmptyGrid": "Henüz bileşen yok. Kütüphaneden ekleyin.",
+  "calUpcomingOccasions": "Yaklaşan günler",
+  "tasbihSpaceHint": "Saymak için Boşluk tuşuna basın",
+  "settingsPickSection": "Bir bölüm seçin"
 }

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useProjection } from "@/hooks/useProjection";
+import { useDeviceClass } from "@/domains/home/homeClient";
 import { executeProjectionCommand, platformIntents } from "@/client/applicationClient";
 import { Card, CardTitle } from "@/components/Card";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -43,6 +44,8 @@ type Snapshot = {
 
 function QiblaPage() {
   usePageLog("qibla");
+  // The wide screen shows the compass and the map side by side instead of switching between them.
+  const wide = useDeviceClass() === "wide";
   const { data } = useProjection<Snapshot>("qibla.getSnapshot");
   const auto = Boolean(data && data.hasLocation && data.selectedHeadingMode === "auto" && data.displayMode === "Compass");
   const live = useLiveHeading(auto, data?.declination ?? 0, data?.sensor);
@@ -82,8 +85,23 @@ function QiblaPage() {
     : view.state === "permission" ? L.qiblaCompassPermission
     : data.statusMessage;
 
+  const mapView = (
+    <QiblaMap
+      latitude={data.latitude}
+      longitude={data.longitude}
+      bearing={data.bearing}
+      locationTitle={data.locationTitle}
+      labels={{
+        zoomIn: L.qiblaMapZoomIn,
+        zoomOut: L.qiblaMapZoomOut,
+        attribution: L.qiblaMapAttribution,
+      }}
+    />
+  );
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:grid lg:min-h-[calc(100vh-5rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch lg:gap-6" data-selector-name="qibla:page">
+      <aside className="order-1 flex flex-col gap-3 lg:order-2">
       <div className="flex items-center justify-end">
         <PageLog page="qibla" />
       </div>
@@ -92,7 +110,7 @@ function QiblaPage() {
         {data.hasLocation ? (
           <>
             <div className="mt-1 flex items-baseline justify-between">
-              <div className="text-4xl font-bold tabular-nums" dir="ltr">{Math.round(data.bearing)}°</div>
+              <div className="text-4xl font-bold tabular-nums lg:text-6xl" dir="ltr">{Math.round(data.bearing)}°</div>
               <div className="text-sm font-medium text-primary">{data.directionLabel}</div>
             </div>
             <div data-selector-name="qibla:device-heading" className="mt-1 text-xs text-muted-foreground" dir="ltr">
@@ -111,7 +129,7 @@ function QiblaPage() {
         )}
       </Card>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
         <SegmentedControl
           selectorPrefix="qibla:heading"
           value={data.selectedHeadingMode}
@@ -132,8 +150,11 @@ function QiblaPage() {
         />
       </div>
 
+      </aside>
+
+      <section className="order-2 flex min-w-0 flex-col gap-4 lg:order-1 lg:flex-row" aria-label={L.qiblaDirection}>
       {!data.hasLocation ? (
-        <Card className="text-center">
+        <Card className="flex-1 text-center lg:flex lg:flex-col lg:items-center lg:justify-center">
           <div className="font-semibold">{L.qiblaNoLocation}</div>
           <button
             onClick={() => platformIntents.requestPermission("location")}
@@ -142,22 +163,11 @@ function QiblaPage() {
             {L.grantPermission}
           </button>
         </Card>
-      ) : data.displayMode === "Map" ? (
-        <Card className="p-2">
-          <QiblaMap
-            latitude={data.latitude}
-            longitude={data.longitude}
-            bearing={data.bearing}
-            locationTitle={data.locationTitle}
-            labels={{
-              zoomIn: L.qiblaMapZoomIn,
-              zoomOut: L.qiblaMapZoomOut,
-              attribution: L.qiblaMapAttribution,
-            }}
-          />
-        </Card>
+      ) : data.displayMode === "Map" && !wide ? (
+        <Card className="flex-1 p-2 lg:flex lg:items-center lg:justify-center">{mapView}</Card>
       ) : (
-        <Card className="py-8">
+        <>
+        <Card className="flex-1 py-8 lg:flex lg:flex-col lg:items-center lg:justify-center lg:py-0" data-selector-name="qibla:compass-card">
           {view.state === "permission" && (
             <div className="mb-4 text-center">
               <button
@@ -169,6 +179,7 @@ function QiblaPage() {
               </button>
             </div>
           )}
+          <div className="w-full lg:scale-[1.55] xl:scale-[1.8]">
           <QiblaCompass
             bearing={data.bearing}
             needleRotation={view.needle}
@@ -190,8 +201,12 @@ function QiblaPage() {
               await applyQibla("qibla.commitManualHeading");
             }}
           />
+          </div>
         </Card>
+        {wide ? <Card className="flex flex-1 items-center justify-center p-2" data-selector-name="qibla:map-card">{mapView}</Card> : null}
+        </>
       )}
+      </section>
     </div>
   );
 }
