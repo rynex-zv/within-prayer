@@ -30,6 +30,7 @@ export const coreContract = {
     "qibla.commitManualHeading",
     "qibla.setDisplayMode",
     "qibla.setVisualFilter",
+    "qibla.setSkyGuides",
     "tasbih.getSnapshot",
     "tasbih.increment",
     "tasbih.reset",
@@ -210,6 +211,11 @@ export const coreContract = {
     },
     {
       "name": "qibla.setVisualFilter",
+      "kind": "command",
+      "domain": "qibla"
+    },
+    {
+      "name": "qibla.setSkyGuides",
       "kind": "command",
       "domain": "qibla"
     },

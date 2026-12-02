@@ -202,6 +202,8 @@ public sealed class NativeAppBackend {
             "qibla.commitManualHeading" => await CommitQiblaManualHeadingAsync().ConfigureAwait(false),
             "qibla.setDisplayMode" => await SetQiblaDisplayModeAsync(payload).ConfigureAwait(false),
             "qibla.setVisualFilter" => await SetQiblaVisualFilterAsync(payload).ConfigureAwait(false),
+            "qibla.setSkyGuides" => UpdateQibla(current => current.With(
+                skyGuides: QiblaProjection.StoreSkyGuides(QiblaProjection.ReadSkyGuidesPayload(payload)))),
             // Same Core domain service as the browser backend.
             "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
@@ -381,7 +383,8 @@ public sealed class NativeAppBackend {
             qibla.VisualFilter,
             qibla.ReadingMode.ToString(),
             qibla.FilterMode.ToString(),
-            DateTime.UtcNow));
+            DateTime.UtcNow,
+            qibla.SkyGuides));
     }
 
     private object UpdateQibla(Func<QiblaPreferences, QiblaPreferences> change) {

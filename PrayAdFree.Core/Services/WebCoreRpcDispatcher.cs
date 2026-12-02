@@ -84,6 +84,7 @@ public sealed class WebCoreRpcDispatcher {
             "qibla.commitManualHeading" => QiblaSnapshot(),
             "qibla.setDisplayMode" => SetDisplayMode(GetString(payload, "mode", null)),
             "qibla.setVisualFilter" => SetVisualFilter(GetString(payload, "mode", null)),
+            "qibla.setSkyGuides" => SetSkyGuides(payload),
 
             "tasbih.getSnapshot" or "tasbih.increment" or "tasbih.reset" or "tasbih.selectPreset" or
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
@@ -180,7 +181,8 @@ public sealed class WebCoreRpcDispatcher {
             settings.Qibla.VisualFilter,
             settings.Qibla.ReadingMode.ToString(),
             settings.Qibla.FilterMode.ToString(),
-            DateTime.UtcNow));
+            DateTime.UtcNow,
+            settings.Qibla.SkyGuides));
     }
 
     private object UpdateQibla(Func<QiblaPreferences, QiblaPreferences> change) {
@@ -213,6 +215,11 @@ public sealed class WebCoreRpcDispatcher {
     private object SetVisualFilter(string? mode) {
         var filter = AppInputContract.RequiredChoice(mode, "qibla.visualFilter", QiblaProjection.VisualFilters);
         return UpdateQibla(current => current.With(visualFilter: filter));
+    }
+
+    private object SetSkyGuides(JsonElement payload) {
+        var stored = QiblaProjection.StoreSkyGuides(QiblaProjection.ReadSkyGuidesPayload(payload));
+        return UpdateQibla(current => current.With(skyGuides: stored));
     }
 
     private object AlarmSnapshot() => WebAlarmSnapshotFactory.Inactive(CurrentLanguage);
