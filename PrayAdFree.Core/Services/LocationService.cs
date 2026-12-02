@@ -134,8 +134,11 @@ public sealed class LocationService {
             : coordinatesChanged || placeChanged ? null : current.PlaceId;
         if (placeId is <= 0) throw new ArgumentException("Place ID must be positive.", "placeId");
         var region = Clean(CorePayload.String(payload, "region") ?? (coordinatesChanged || placeChanged ? "" : current.Region));
+        // A provider resolved these names for this exact point. A small GPS move can
+        // legitimately return the same town; that is not a stale manual city label.
+        var addressResolved = ReadBool(payload, "addressResolved") == true && countryCode.Length > 0;
 
-        if (!useGps && placeChanged && !coordinatesChanged) {
+        if (!useGps && placeChanged && !coordinatesChanged && !addressResolved) {
             // A place picked from the list: its catalog coordinates and time zone are authoritative.
             var known = WebCatalog.FindPlace(countryCode, country, city);
             if (placeId is { } selectedId) known = WebCatalog.Places.FirstOrDefault(place => place.Id == selectedId);
@@ -147,14 +150,14 @@ public sealed class LocationService {
                 city = known.City;
                 if (timeZoneId.Length == 0) timeZoneId = known.TimeZoneId;
             }
-        } else if (coordinatesChanged && !placeChanged && placeId is null) {
+        } else if (coordinatesChanged && !placeChanged && placeId is null && !addressResolved) {
             countryCode = country = city = "";
         }
 
         // A catalog name must describe the stored coordinates; otherwise it is dropped (reverse geocoding names it).
         var named = WebCatalog.FindPlace(countryCode, country, city);
         if (placeId is { } namedId) named = WebCatalog.Places.FirstOrDefault(place => place.Id == namedId);
-        if (named is not null) {
+        if (named is not null && !addressResolved) {
             var nearest = WebCatalog.FindNearestPlace(latitude, longitude, CatalogMatchRadiusKm);
             if (nearest is null || !SamePlace(nearest, named.CountryCode, named.Country, named.City)) {
                 countryCode = country = city = "";
