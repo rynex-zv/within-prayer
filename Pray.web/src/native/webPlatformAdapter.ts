@@ -334,6 +334,9 @@ async function refreshBrowserGps<T>(labels: WebLabels, coreCall: BrowserCoreCall
   }
   const finalLocation = {
     ...next,
+    addressResolved: hasConfirmedAddress(address),
+    placeId: null,
+    region: "",
     city: address?.city ?? "",
     country: address?.countryCode ?? "",
     countryName: address?.country ?? "",
@@ -395,6 +398,9 @@ async function reverseGeocodeBrowserLocation<T>(labels: WebLabels, coreCall: Bro
   const next = {
     ...current.data,
     useGps: false,
+    addressResolved: hasConfirmedAddress(address),
+    placeId: null,
+    region: "",
     latitude: latitude!,
     longitude: longitude!,
     locationSource: "manual",

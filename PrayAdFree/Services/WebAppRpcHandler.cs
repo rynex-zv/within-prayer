@@ -945,6 +945,9 @@ public sealed class NativeAppBackend {
             .ConfigureAwait(false);
         // The geocoded name goes through the same confirmation rules as a browser reverse-geocode.
         var confirmation = JsonSerializer.SerializeToElement(new {
+            addressResolved = reverse is not null && !string.IsNullOrWhiteSpace(reverse.CountryCode),
+            placeId = (long?)null,
+            region = string.Empty,
             useGps = false,
             latitude,
             longitude,
