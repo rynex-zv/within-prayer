@@ -72,10 +72,13 @@ public sealed class HomeLayoutTests {
         var service = NewService(out _);
         Assert.Throws<ArgumentException>(() => service.Execute("home.addWidget", Json(new { device = "phone", widget = "ruler", width = 3, height = 1 }), "en"));
         Assert.Throws<ArgumentException>(() => service.Execute("home.resizeWidget", Json(new { device = "desktop", id = "sunPath-1", width = 4, height = 4 }), "en"));
-        var added = service.Execute("home.addWidget", Json(new { device = "phone", widget = "ruler" }), "en");
+        var added = service.Execute("home.addWidget", Json(new { device = "phone", widget = "ruler", width = 1, height = 4 }), "en");
         var ruler = Item(Device(added, "phone"), "ruler-1");
         Assert.Equal(1, ruler.GetProperty("width").GetInt32());
-        Assert.Equal(3, ruler.GetProperty("height").GetInt32());
+        Assert.Equal(4, ruler.GetProperty("height").GetInt32());
+        // The phone offers every ruler length that fits two columns, so the user can stretch or shorten it.
+        var sizes = ruler.GetProperty("sizes").EnumerateArray().Select(size => $"{size.GetProperty("width").GetInt32()}x{size.GetProperty("height").GetInt32()}").ToArray();
+        Assert.Equal(["2x1", "2x2", "1x2", "1x3", "1x4"], sizes);
     }
 
     [Fact]

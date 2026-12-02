@@ -223,6 +223,61 @@ export function DayTimeline({ data, now, vertical = false, large = false }: { da
   );
 }
 
+/**
+ * The day's six prayers as evenly spaced stations on a rail; the rail fills up to "now". Used by the ruler widget in
+ * narrow and vertical sizes, where a time-proportional ruler crowds its labels together.
+ */
+function RulerSteps({ data, now, vertical }: { data: TodaySnapshot; now: Date; vertical: boolean }) {
+  const prayer = usePrayerLabel();
+  const marks = timelineMarks(data);
+  const current = now.getTime();
+  const nextIndex = marks.findIndex((mark) => mark.at > current);
+  const segments = marks.length - 1;
+  let filled = 1;
+  if (nextIndex === 0) filled = 0;
+  else if (nextIndex > 0) {
+    const previous = marks[nextIndex - 1].at;
+    const part = Math.max(0, Math.min(1, (current - previous) / (marks[nextIndex].at - previous)));
+    filled = (nextIndex - 1 + part) / segments;
+  }
+  const state = (index: number) => (index === nextIndex ? "next" : nextIndex === -1 || index < nextIndex ? "past" : "future");
+  const dot = (index: number) => cn(
+    "relative z-10 shrink-0 rounded-full border-2 border-card",
+    state(index) === "next" ? "h-3.5 w-3.5 bg-primary ring-4 ring-primary/20" : state(index) === "past" ? "h-3 w-3 bg-primary/60" : "h-3 w-3 bg-muted-foreground/40",
+  );
+  const label = (index: number) => cn(state(index) === "next" ? "font-semibold text-primary" : state(index) === "past" ? "text-muted-foreground" : "text-card-foreground");
+
+  if (vertical) {
+    return (
+      <ol className="relative flex min-h-0 flex-1 flex-col justify-between py-1" data-selector-name="ruler-steps">
+        <span aria-hidden="true" className="absolute start-[0.375rem] top-[0.875rem] bottom-[0.875rem] w-0.5 -translate-x-1/2 rounded bg-muted rtl:translate-x-1/2" />
+        <span aria-hidden="true" className="absolute start-[0.375rem] top-[0.875rem] w-0.5 -translate-x-1/2 rounded bg-primary rtl:translate-x-1/2" style={{ height: `calc((100% - 1.75rem) * ${filled})` }} />
+        {marks.map((mark, index) => (
+          <li key={mark.id} className={cn("flex items-center gap-3 text-sm @[200px]:text-base", label(index))}>
+            <span className={dot(index)} />
+            <span className="min-w-0 flex-1 truncate">{prayer(mark.id)}</span>
+            <Clock>{mark.time}</Clock>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  return (
+    <ol className="relative grid min-h-0 flex-1 grid-cols-6 content-center" data-selector-name="ruler-steps">
+      <span aria-hidden="true" className="absolute inset-x-[8.33%] top-[calc(50%-1.25rem)] h-0.5 -translate-y-1/2 rounded bg-muted" />
+      <span aria-hidden="true" className="absolute start-[8.33%] top-[calc(50%-1.25rem)] h-0.5 -translate-y-1/2 rounded bg-primary" style={{ width: `calc(83.33% * ${filled})` }} />
+      {marks.map((mark, index) => (
+        <li key={mark.id} className={cn("flex min-w-0 flex-col items-center gap-1 text-center", label(index))}>
+          <span className={dot(index)} />
+          <span className="max-w-full truncate text-xs @[420px]:text-sm">{prayer(mark.id)}</span>
+          <Clock className="text-xs @[420px]:text-sm">{mark.time}</Clock>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function RulerWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
   const prayer = usePrayerLabel();
@@ -230,22 +285,25 @@ export function RulerWidget({ width, height }: WidgetProps) {
   const now = useNow();
   if (!data || timelineMarks(data).length < 2) return <WidgetSkeleton label={L("homeWidget_ruler")} />;
   const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
+  const vertical = height > width;
+  // Wide horizontal sizes keep the time-proportional ruler; everything narrower uses evenly spaced stations.
+  const proportional = !vertical && width >= 3;
   return (
     <WidgetFrame label={L("homeWidget_ruler")} className="gap-3">
-      <div className="flex flex-col">
-        <span className="text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="truncate text-xs text-muted-foreground @[300px]:text-sm">
           {prayer(data.nextPrayerId)} · <Clock>{data.nextPrayerClock}</Clock>
         </span>
-        <Clock className="font-mono text-4xl font-medium leading-none tracking-tight @[420px]:text-6xl">{countdown}</Clock>
+        <Clock className="whitespace-nowrap font-mono text-[clamp(1.5rem,15cqw,4.5rem)] font-medium leading-none tracking-tight">{countdown}</Clock>
       </div>
-      <DayTimeline data={data} now={now} vertical={height > width} />
+      {proportional ? <DayTimeline data={data} now={now} /> : <RulerSteps data={data} now={now} vertical={vertical} />}
     </WidgetFrame>
   );
 }
 
 // ---------- Sun path ----------
 
-export function SunPathWidget(_: WidgetProps) {
+export function SunPathWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
   const prayer = usePrayerLabel();
   const { data } = useToday();
@@ -256,66 +314,81 @@ export function SunPathWidget(_: WidgetProps) {
   const maghrib = byId("maghrib");
   if (!data || !sunrise || !maghrib) return <WidgetSkeleton label={L("homeWidget_sunPath")} />;
 
-  // Day arc: sunrise on the reading-start side, sunset on the other, highest at mid-day.
+  // The drawing follows the widget's shape: a tall arc fills square sizes instead of a thin strip at the bottom.
+  const tall = height >= width;
+  const view = tall
+    ? { w: 800, h: 600, horizon: 480, night: 540, rx: 320, ry: 390, fs: 34, sun: 26 }
+    : { w: 800, h: 320, horizon: 228, night: 278, rx: 330, ry: 180, fs: 24, sun: 16 };
   const rtl = data.isRtl;
-  const cx = 400, horizon = 210, rx = 340, ry = 170;
+  const cx = view.w / 2;
   const point = (at: number) => {
     const t = Math.max(0, Math.min(1, (at - sunrise.at) / (maghrib.at - sunrise.at)));
     const angle = Math.PI * t;
-    const x = rtl ? cx + rx * Math.cos(angle) : cx - rx * Math.cos(angle);
-    return { x, y: horizon - ry * Math.sin(angle) };
+    const x = rtl ? cx + view.rx * Math.cos(angle) : cx - view.rx * Math.cos(angle);
+    return { x, y: view.horizon - view.ry * Math.sin(angle) };
   };
-  const startX = rtl ? cx + rx : cx - rx;
-  const endX = rtl ? cx - rx : cx + rx;
+  const startX = rtl ? cx + view.rx : cx - view.rx;
+  const endX = rtl ? cx - view.rx : cx + view.rx;
   const sweep = rtl ? 0 : 1;
   const current = now.getTime();
   const isDay = current >= sunrise.at && current <= maghrib.at;
   const sun = point(current);
   const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
-  const dayMarks = marks.filter((mark) => mark.at >= sunrise.at && mark.at <= maghrib.at);
+  const dayMarks = marks.filter((mark) => mark.at > sunrise.at && mark.at < maghrib.at);
+  const edgeMarks = [sunrise, maghrib];
   const nightMarks = marks.filter((mark) => mark.at < sunrise.at || mark.at > maghrib.at);
 
   return (
-    <WidgetFrame label={L("homeWidget_sunPath")}>
+    <WidgetFrame label={L("homeWidget_sunPath")} className="gap-2">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-xs text-muted-foreground">{L("homeWidget_sunPath")}</div>
-          <div className="text-lg font-semibold @[420px]:text-2xl">
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground @[300px]:text-sm">{L("homeWidget_sunPath")}</div>
+          <div className="truncate text-lg font-semibold @[420px]:text-2xl">
             {prayer(data.nextPrayerId)} <Clock className="text-amber-400">{data.nextPrayerClock}</Clock>
           </div>
         </div>
-        <Clock className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">{countdown}</Clock>
+        <Clock className="shrink-0 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 @[300px]:text-sm">{countdown}</Clock>
       </div>
-      <svg viewBox="0 0 800 280" className="mt-auto h-auto max-h-full w-full" role="img" aria-label={L("homeWidgetDescription_sunPath")}>
-        <line x1="20" y1={horizon} x2="780" y2={horizon} className="stroke-border" strokeWidth="1.5" />
-        <line x1="20" y1="248" x2="780" y2="248" className="stroke-border" strokeDasharray="3 5" />
-        <path d={`M${startX} ${horizon} A${rx} ${ry} 0 0 ${sweep} ${endX} ${horizon}`} fill="none" className="stroke-muted-foreground/40" strokeWidth="2" strokeDasharray="4 6" />
+      <svg viewBox={`0 0 ${view.w} ${view.h}`} preserveAspectRatio="xMidYMax meet" className="min-h-0 w-full flex-1" role="img" aria-label={L("homeWidgetDescription_sunPath")}>
+        <line x1="20" y1={view.horizon} x2={view.w - 20} y2={view.horizon} className="stroke-border" strokeWidth="2" />
+        <line x1="20" y1={view.night} x2={view.w - 20} y2={view.night} className="stroke-border" strokeDasharray="4 7" />
+        <path d={`M${startX} ${view.horizon} A${view.rx} ${view.ry} 0 0 ${sweep} ${endX} ${view.horizon}`} fill="none" className="stroke-muted-foreground/40" strokeWidth="3" strokeDasharray="6 9" />
         {isDay ? (
-          <path d={`M${startX} ${horizon} A${rx} ${ry} 0 0 ${sweep} ${sun.x.toFixed(1)} ${sun.y.toFixed(1)}`} fill="none" stroke="#F0A44C" strokeWidth="3" strokeLinecap="round" />
+          <path d={`M${startX} ${view.horizon} A${view.rx} ${view.ry} 0 0 ${sweep} ${sun.x.toFixed(1)} ${sun.y.toFixed(1)}`} fill="none" stroke="#F0A44C" strokeWidth="5" strokeLinecap="round" />
         ) : null}
         {dayMarks.map((mark) => {
           const p = point(mark.at);
           return (
             <g key={mark.id}>
-              <circle cx={p.x} cy={p.y} r={mark.isNext ? 7 : 5} className={mark.isNext ? "fill-card" : "fill-card-foreground"} stroke={mark.isNext ? "#F0A44C" : "none"} strokeWidth="2.5" />
-              <text x={p.x} y={p.y < 120 ? p.y - 14 : p.y + 26} textAnchor="middle" fontSize="15" className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
+              <circle cx={p.x} cy={p.y} r={mark.isNext ? 11 : 8} className={mark.isNext ? "fill-card" : "fill-card-foreground"} stroke={mark.isNext ? "#F0A44C" : "none"} strokeWidth="4" />
+              <text x={p.x} y={p.y - view.fs * 0.9} textAnchor="middle" fontSize={view.fs} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
+            </g>
+          );
+        })}
+        {edgeMarks.map((mark) => {
+          const p = point(mark.at);
+          const inward = (p.x < cx ? 1 : -1) * view.fs * 1.6;
+          return (
+            <g key={mark.id}>
+              <circle cx={p.x} cy={p.y} r={mark.isNext ? 11 : 8} className={mark.isNext ? "fill-card" : "fill-card-foreground"} stroke={mark.isNext ? "#F0A44C" : "none"} strokeWidth="4" />
+              <text x={p.x + inward} y={p.y - view.fs * 0.5} textAnchor="middle" fontSize={view.fs} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
             </g>
           );
         })}
         {nightMarks.map((mark) => {
           const before = mark.at < sunrise.at;
-          const x = (before ? startX : endX) + (before === rtl ? 25 : -25);
+          const x = (before ? startX : endX) + (before === rtl ? 30 : -30);
           return (
             <g key={mark.id}>
-              <circle cx={x} cy="248" r="4" className={mark.isNext ? "fill-amber-300" : "fill-card-foreground"} />
-              <text x={x} y="272" textAnchor="middle" fontSize="14" className="fill-muted-foreground">{prayer(mark.id)}</text>
+              <circle cx={x} cy={view.night} r="7" className={mark.isNext ? "fill-amber-300" : "fill-card-foreground"} />
+              <text x={x + (x < cx ? 1 : -1) * view.fs * 1.7} y={view.night + view.fs * 0.35} textAnchor="middle" fontSize={view.fs * 0.9} className={mark.isNext ? "fill-amber-300 font-semibold" : "fill-muted-foreground"}>{prayer(mark.id)}</text>
             </g>
           );
         })}
         {isDay ? (
           <g>
-            <circle cx={sun.x} cy={sun.y} r="19" fill="none" stroke="#F0A44C" strokeOpacity=".3" strokeWidth="2" />
-            <circle cx={sun.x} cy={sun.y} r="12" fill="#F0A44C" />
+            <circle cx={sun.x} cy={sun.y} r={view.sun * 1.6} fill="none" stroke="#F0A44C" strokeOpacity=".3" strokeWidth="3" />
+            <circle cx={sun.x} cy={sun.y} r={view.sun} fill="#F0A44C" />
           </g>
         ) : null}
       </svg>
