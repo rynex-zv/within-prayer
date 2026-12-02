@@ -10,16 +10,17 @@ import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
 
-const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings"];
+const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"];
 /** Routes without app navigation (full-screen flows). */
 const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
 /** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
-const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings/home"];
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings/home"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
   "/qibla",
   "/tasbih",
+  "/qada",
   "/settings",
   "/settings/home",
   "/settings/locations",

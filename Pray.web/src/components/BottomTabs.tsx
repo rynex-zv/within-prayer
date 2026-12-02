@@ -1,6 +1,6 @@
 import { UpdateBadge } from "./UpdateBadge";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { Sun, Calendar, Compass, Circle, Settings as SettingsIcon } from "lucide-react";
+import { Sun, Calendar, Compass, Circle, ListChecks, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/state/appStore";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
@@ -10,6 +10,7 @@ const tabs = [
   { to: "/calendar", icon: Calendar, key: "calendar" },
   { to: "/qibla", icon: Compass, key: "qibla" },
   { to: "/tasbih", icon: Circle, key: "tasbih" },
+  { to: "/qada", icon: ListChecks, key: "qada" },
   { to: "/settings", icon: SettingsIcon, key: "settings" },
 ] as const;
 
