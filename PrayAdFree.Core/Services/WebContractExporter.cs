@@ -71,6 +71,11 @@ public static class WebContractExporter {
         "qada.undo",
         "qada.revert",
         "qada.setPreferences",
+        "qada.setPlan",
+        "qada.export",
+        "qada.previewBackup",
+        "qada.importBackup",
+        "qada.setReminders",
         "home.getSnapshot",
         "home.export",
         "home.import",
@@ -143,7 +148,7 @@ public static class WebContractExporter {
         // Sensor lifecycle changes no saved state. As commands they emitted "qibla changed" events that invalidated
         // the Qibla projection, which stopped and restarted the sensor in an endless loop on native hosts.
         "qibla.startSensor" or "qibla.stopSensor" or
-        "tasbih.getSnapshot" or "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
+        "tasbih.getSnapshot" or "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.export" or "qada.previewBackup" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
         "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,

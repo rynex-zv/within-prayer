@@ -57,6 +57,11 @@ export const coreContract = {
     "qada.undo",
     "qada.revert",
     "qada.setPreferences",
+    "qada.setPlan",
+    "qada.export",
+    "qada.previewBackup",
+    "qada.importBackup",
+    "qada.setReminders",
     "home.getSnapshot",
     "home.export",
     "home.import",
@@ -361,6 +366,31 @@ export const coreContract = {
     },
     {
       "name": "qada.setPreferences",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setPlan",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.export",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.previewBackup",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.importBackup",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setReminders",
       "kind": "command",
       "domain": "qada"
     },

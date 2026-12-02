@@ -258,6 +258,18 @@ Heatmap, forecasting, milestones, backup & restore, today-missed link (if a dail
 - Browser storage: every write is compare-and-swap; on a conflict (another tab) all unsaved operations are replayed on the latest state. Each tab keeps its own crash journal, applied on the next start only if that tab is gone.
 - Not in v1 (as planned): planner, guided session, widgets, reminders, heatmap, forecast, backup.
 
+## 14a. After v1 (2026-12-02, not yet committed)
+
+- Android `versionCode`/`ApplicationVersion` raised to 11 (the phone had 10).
+- **Planner** (`qada.setPlan`): none / one with each fard / N per day / finish by a date; balanced or largest-first; rest days (Sun=0 … Sat=6). Today's suggestion is worked out from what remained when the day began, so it stays fixed while you pray. Shows "done / planned" and ✓, never a shortfall.
+- **Guided session** (`/qada/session`): from today's plan, a number of full days, or one prayer; in rounds; optional intention line; rak'at shown (Witr 3 only with the Hanafi preset). Done records once even on a double tap; Skip, End and "Undo last". Ends with a short summary and Az-Zumar 39:53.
+- **Forecast**: after 14 days of history, a finish range (month to month) from the 14- and 30-day pace. Hidden in quiet mode, when nothing is left, with no recent pace, or beyond 100 years.
+- **Heatmap**: the last 26 weeks of prayers made up per day. Shades only show what was done; empty days are neutral.
+- **Backup & restore** (`qada.export`, `qada.previewBackup`, `qada.importBackup`): a strict versioned JSON file (`prayadfree.qada` v1), saved as a file or copied as text. Restore always previews first (backup vs now), replaces everything, and can be undone right after. Any damage gives one clear error and changes nothing. Reminders are an optional field, so older backups still restore.
+- **Reminders** (`qada.setReminders`): up to 3, each at a fixed time or 0–240 minutes after a prayer. They are quiet notifications with no adhan, and work even with adhan off. Core (`QadaService.ReminderAlerts`) skips rest days, skips today once the plan is done, and stops once everything is made up. The text never mentions counts. Native: `LocalNotificationScheduler` group 7; rescheduling follows `QadaService.ReminderScheduleKey`, which changes only when reminders, rest days, "today's plan is done" or "all made up" change (part of `AppSettingsFingerprint.PrayerSchedule`). Browser: `alerts.getUpcoming` includes them (`soundId adhan_silent`) and they fire only while the app is open. A fixed time follows the device clock on native and the location clock in the browser; these differ only for a manual city in another time zone.
+- Save errors also show inside the Plan and Reminders cards, next to the button.
+- Still to do: Home widget + native widget.
+
 ## 15. Open questions
 
 - Final save/undo shape after using v1 (§8).

@@ -41,6 +41,7 @@ public sealed class HomeLayoutService {
         new("hijriDate", [new(1, 1), new(2, 1)]),
         new("fasting", [new(1, 1), new(2, 1)]),
         new("tasbihCounter", [new(1, 1), new(1, 2)]),
+        new("qada", [new(1, 1), new(2, 1)]),
         new("qibla", [new(1, 1), new(2, 2)]),
         new("calendarMonth", [new(2, 2), new(3, 2)]),
         new("moonPhase", [new(1, 1), new(2, 1), new(2, 2)])

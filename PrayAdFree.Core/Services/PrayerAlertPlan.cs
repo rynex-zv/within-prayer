@@ -11,29 +11,39 @@ namespace PrayAdFree.Core.Services;
 public static class PrayerAlertPlan {
     public static object Upcoming(AppSettings settings, DateTime utcNow, string language, WebPrayerMonthFactory factory) {
         var notifications = settings.Notifications;
-        if (!notifications.EnableAdhan) return new { enabled = false, items = Array.Empty<object>() };
+        var qadaOn = settings.Qada?.Reminders?.Enabled == true;
+        if (!notifications.EnableAdhan && !qadaOn) return new { enabled = false, items = Array.Empty<object>() };
 
         var utc = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
         var today = DateOnly.FromDateTime(LocationClock.Now(settings, utc));
         var planner = new PrayerSchedulePlanner();
-        var items = new List<object>();
+        var items = new List<(long At, object Item)>();
         foreach (var date in new[] { today, today.AddDays(1) }) {
             var day = factory.TryBuildDay(settings, date); // polar days have no times: nothing to alert
             if (day is null) continue;
+            // Qada reminders are quiet (no adhan) and independent of the adhan switch.
+            foreach (var reminder in QadaService.ReminderAlerts(settings.Qada, day, today, language)) {
+                var at = LocationClock.ToUtc(reminder.Time, settings.Location.TimeZoneId);
+                if (at <= utc) continue;
+                var ms = new DateTimeOffset(at).ToUnixTimeMilliseconds();
+                items.Add((ms, new { prayer = $"qada{reminder.Index}", atUnixMilliseconds = ms, title = reminder.Title, body = reminder.Body, soundId = "adhan_silent" }));
+            }
+            if (!notifications.EnableAdhan) continue;
             foreach (var alert in planner.BuildSchedule(day, notifications)) {
                 var at = LocationClock.ToUtc(alert.Time, settings.Location.TimeZoneId);
                 if (at <= utc) continue;
                 var name = WebCatalog.Translate(language, alert.Prayer.ToString());
                 var sound = notifications.PrayerOverrides.FirstOrDefault(item => item.Prayer == alert.Prayer)?.SoundKey ?? notifications.SoundKey;
-                items.Add(new {
+                var ms = new DateTimeOffset(at).ToUnixTimeMilliseconds();
+                items.Add((ms, new {
                     prayer = alert.Prayer.ToString(),
-                    atUnixMilliseconds = new DateTimeOffset(at).ToUnixTimeMilliseconds(),
+                    atUnixMilliseconds = ms,
                     title = string.Format(WebCatalog.Translate(language, "Notification_PrayerTitle"), name),
                     body = string.Format(WebCatalog.Translate(language, "Notification_PrayerBody"), name),
                     soundId = string.IsNullOrWhiteSpace(sound) ? PrayerAlertSettingsService.DefaultSoundKey : sound
-                });
+                }));
             }
         }
-        return new { enabled = true, items };
+        return new { enabled = true, items = items.OrderBy(entry => entry.At).Select(entry => entry.Item).ToList() };
     }
 }
