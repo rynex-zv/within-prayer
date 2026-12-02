@@ -1,18 +1,18 @@
-﻿{
-    "files":  [
-                  {
-                      "url":  "/downloads/android/PrayAdFree-Android-0.0.506-web424.apk",
-                      "version":  "0.0.506 (web 424)",
-                      "platform":  "android",
-                      "label":  "Download Android APK",
-                      "kind":  "apk"
-                  },
-                  {
-                      "url":  "/downloads/windows/PrayAdFree-Windows-x64-0.0.501-web418.zip",
-                      "version":  "0.0.501 (web 418)",
-                      "platform":  "windows",
-                      "label":  "Download Windows x64 ZIP",
-                      "kind":  "zip"
-                  }
-              ]
+{
+  "files": [
+    {
+      "version": "0.0.507 (web 642)",
+      "kind": "apk",
+      "url": "/downloads/android/PrayAdFree-Android-0.0.507-web642.apk",
+      "label": "Download Android APK",
+      "platform": "android"
+    },
+    {
+      "version": "0.0.507 (web 642)",
+      "kind": "zip",
+      "url": "/downloads/windows/PrayAdFree-Windows-x64-0.0.507-web642.zip",
+      "label": "Download Windows x64 ZIP",
+      "platform": "windows"
+    }
+  ]
 }
