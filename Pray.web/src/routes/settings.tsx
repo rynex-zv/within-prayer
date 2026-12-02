@@ -21,15 +21,15 @@ function SettingsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const device = useDeviceClass();
   const t = useAppLabels();
-  // Phone and tablet: the menu is its own page. Desktop and wide: the menu stays beside the open section; the
-  // Home screen editor needs the whole width for its grid, so it opens without the menu.
-  const twoPane = (device === "desktop" || device === "wide") && pathname !== "/settings/home";
+  // Phone and tablet: the menu is its own page. Desktop and wide: every section, the Home screen editor included,
+  // opens beside the menu (one settings layout everywhere).
+  const twoPane = device === "desktop" || device === "wide";
   if (!twoPane) {
     const content = pathname === "/settings" ? <SettingsIndex /> : <Outlet />;
     return pathname === "/settings/home" ? content : <div className="mx-auto w-full max-w-3xl">{content}</div>;
   }
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] grid-cols-[340px_minmax(0,1fr)] items-start gap-6" data-selector-name="settings:two-pane">
+    <div className="mx-auto grid w-full max-w-[110rem] grid-cols-[21rem_minmax(0,1fr)] items-start gap-6" data-selector-name="settings:two-pane">
       <div className="sticky top-0"><SettingsIndex activePath={pathname} /></div>
       <div className="min-w-0">
         {pathname === "/settings" ? (
