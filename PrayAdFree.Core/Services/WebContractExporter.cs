@@ -44,6 +44,7 @@ public static class WebContractExporter {
         "qibla.commitManualHeading",
         "qibla.setDisplayMode",
         "qibla.setVisualFilter",
+        "qibla.setSkyGuides",
         "tasbih.getSnapshot",
         "tasbih.increment",
         "tasbih.reset",
