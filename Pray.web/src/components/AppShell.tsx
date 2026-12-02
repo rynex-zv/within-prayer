@@ -332,7 +332,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           data-selector-name={`route:${pathname}`}
         >
-          <div className={cn("mx-auto w-full", wideRoute ? "max-w-[2400px]" : "max-w-3xl")}>
+          <div className={cn("mx-auto w-full", !wideRoute && "max-w-3xl")}>
           {shell.bootstrapStatus === "error" ? (
             <div role="alert" data-selector-name="app:bootstrap-error" className="mx-auto mt-12 max-w-md rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-center">
               <h1 className="text-lg font-semibold text-destructive">{languageProxy.errorSomethingWentWrong}</h1>

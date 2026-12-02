@@ -667,5 +667,7 @@
   "homeEmptyGrid": "Aucun widget. Ajoutez-en un depuis la bibliothèque.",
   "calUpcomingOccasions": "Occasions à venir",
   "tasbihSpaceHint": "Appuyez sur Espace pour compter",
-  "settingsPickSection": "Choisissez une section"
+  "settingsPickSection": "Choisissez une section",
+  "homeTodayLocked": "La page du jour est fixe et ne peut pas être modifiée. Votre disposition personnalisée est conservée.",
+  "homeUseCustom": "Passer en personnalisé et modifier"
 }

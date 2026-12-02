@@ -737,5 +737,7 @@
   "homeEmptyGrid": "لا توجد ويدجتات بعد. أضف واحداً من المكتبة.",
   "calUpcomingOccasions": "المناسبات القادمة",
   "tasbihSpaceHint": "اضغط Space للعد",
-  "settingsPickSection": "اختر قسماً"
+  "settingsPickSection": "اختر قسماً",
+  "homeTodayLocked": "صفحة اليوم ثابتة ولا تُعدَّل. ترتيبك المخصص محفوظ كما هو.",
+  "homeUseCustom": "التبديل إلى المخصصة والتعديل"
 }

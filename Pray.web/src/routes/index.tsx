@@ -179,42 +179,64 @@ function TodayPage() {
     );
   }
 
-  if (rulerLayout && locationRuntime.status !== "choice-required") {
+  if (rulerLayout) {
     const calc = data.calculation;
     return (
-      <div className="flex min-h-[calc(100vh-5rem)] flex-col gap-5" data-selector-name="today:desktop">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold">{data.gregorianDate}</h1>
-            <p className="mt-1 text-base text-muted-foreground">{data.hijriDate} · {data.locationTitle}</p>
+      <div className="flex flex-col gap-5" data-selector-name="today:desktop">
+        {locationRuntime.status === "choice-required" ? <LocationRecovery error={locationRuntime.error} compact /> : null}
+        <div className="flex items-center justify-center gap-2">
+          <p className="text-center text-base font-medium text-primary" dir={data.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
+          <PageLog page="today" />
+        </div>
+
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-6 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold">{data.locationTitle}</h1>
+              <p className="text-base text-muted-foreground">{data.gregorianDate} · {data.hijriDate}</p>
+              {locationRuntime.source ? (
+                <p data-selector-name="today:location-source" className="text-sm text-muted-foreground">{L("locationSource")}: {L(`locationSource_${locationRuntime.source}`)}</p>
+              ) : null}
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {currentTime ? (
-              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold tabular-nums text-secondary-foreground" dir="ltr">{currentTime}</span>
+              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-4 py-1.5 text-base font-semibold tabular-nums text-secondary-foreground" dir="ltr">{currentTime}</span>
             ) : null}
             <button onClick={() => { void refresh(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("refresh")} data-selector-name="today:refresh">
-              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
             </button>
             <button onClick={() => { void sharePrayerTimes(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("sharePrayerTimes")} data-selector-name="today:share-prayer-times">
-              <Share2 className="h-4 w-4" />
+              <Share2 className="h-5 w-5" />
             </button>
           </div>
         </header>
-        {shareStatus ? <p className="text-xs text-primary" data-selector-name="today:share-status">{shareStatus}</p> : null}
+        {shareStatus ? <p className="text-sm text-primary" data-selector-name="today:share-status">{shareStatus}</p> : null}
 
-        <section className="flex flex-1 flex-col justify-between gap-10 rounded-[28px] border border-border bg-card p-8 xl:p-12" aria-label={L("nextPrayer")}>
-          <div className="flex flex-wrap items-end justify-between gap-8">
-            <div className="flex flex-col gap-2">
+        <section className="flex flex-col gap-8 rounded-[1.75rem] border border-border bg-card p-8 2xl:p-10" aria-label={L("nextPrayer")}>
+          <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
+            <div className="flex min-w-0 flex-col gap-3">
               <span className="text-lg text-muted-foreground">
-                {text("nextPrayer")} · <b className="font-semibold text-primary">{prayer(data.nextPrayerId)}</b> · <Time>{data.nextPrayerClock}</Time>
+                {text("nextPrayer")} · {text(data.nextPrayerDayId)} · <b className="font-semibold text-primary">{prayer(data.nextPrayerId)}</b> · <Time>{data.nextPrayerClock}</Time>
+                {data.showNextPrayerBaseClock ? <span className="ms-2 text-sm line-through opacity-70"><Time>{data.nextPrayerBaseClock}</Time></span> : null}
               </span>
-              <span dir="ltr" className="font-mono text-[clamp(72px,9vw,180px)] font-medium leading-none tracking-tight tabular-nums" data-selector-name="today:countdown">{countdown}</span>
+              <div><span dir="ltr" className="inline-block font-mono text-[clamp(4rem,7vw,9rem)] font-medium leading-none tracking-tight tabular-nums" data-selector-name="today:countdown">{countdown}</span></div>
+              <div className="mt-1 max-w-xl" data-selector-name="today:prayer-progress">
+                <div className="mb-1 flex items-center justify-between text-sm text-muted-foreground">
+                  <span>{L("prayerProgress")}</span><span dir="ltr">{Math.round(progress.percent)}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted" aria-label={L("prayerProgress")}>
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${progress.percent}%` }} />
+                </div>
+              </div>
             </div>
-            <dl className="grid min-w-[320px] gap-x-8 gap-y-1.5 border-t border-border pt-3 text-sm" data-selector-name="today:calculation-summary">
-              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("method")}</dt><dd>{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}</dd></div>
+            <dl className="grid gap-2 rounded-2xl bg-muted/40 p-4 text-base" data-selector-name="today:calculation-summary">
+              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("method")}</dt><dd className="text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}</dd></div>
               <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("madhhab")}</dt><dd>{calc.madhhabLabel}</dd></div>
               <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("highLatitudeRule")}</dt><dd>{calc.highLatitudeRuleLabel}</dd></div>
-              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("imsak")} / {L("iftar")}</dt><dd><Time>{data.imsakTime}</Time> / <Time>{data.iftarTime}</Time></dd></div>
+              <div className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("imsak")}</dt><dd><Time>{data.imsakTime}</Time></dd></div>
+              <div className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("iftar")}</dt><dd><Time>{data.iftarTime}</Time></dd></div>
             </dl>
           </div>
 
@@ -223,13 +245,18 @@ function TodayPage() {
           <ul className="grid grid-cols-6 overflow-hidden rounded-2xl border border-border">
             {data.todayTimings.map((t) => (
               <li key={t.id} className={cn("flex flex-col gap-1 border-s border-border px-5 py-4 first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
-                <span className="text-sm">{prayer(t.id)}</span>
-                <span dir="ltr" className="text-start font-mono text-2xl xl:text-3xl">{t.time}</span>
-                <span className="text-xs text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
+                <span className="text-base">{prayer(t.id)}</span>
+                <span><span dir="ltr" className="inline-block font-mono text-3xl">{t.time}</span></span>
+                <span className="text-sm text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
               </li>
             ))}
           </ul>
         </section>
+
+        {data.statusMessage ? <p className="text-center text-sm text-muted-foreground">{data.statusMessage}</p> : null}
+        {webVersion ? (
+          <div data-selector-name="today:version" className="text-center text-xs text-muted-foreground" dir="ltr">{formatWebVersionLabel(L, webVersion)}</div>
+        ) : null}
       </div>
     );
   }
@@ -245,7 +272,7 @@ function TodayPage() {
       </div>
 
       {webVersion ? (
-        <div data-selector-name="today:version" className="text-center text-[11px] text-muted-foreground" dir="ltr">
+        <div data-selector-name="today:version" className="text-center text-[0.6875rem] text-muted-foreground" dir="ltr">
           {formatWebVersionLabel(L, webVersion)}
         </div>
       ) : null}

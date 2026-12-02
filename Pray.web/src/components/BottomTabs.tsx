@@ -41,7 +41,7 @@ export function BottomTabs({ labels }: { labels: Record<string, string> }) {
                 }}
                 data-selector-name={`tab:${t.key}`}
                 className={cn(
-                  "relative flex w-full flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-all duration-200 active:scale-95",
+                  "relative flex w-full flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[0.6875rem] font-medium transition-all duration-200 active:scale-95",
                   active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -95,7 +95,7 @@ export function SideNav({ labels }: { labels: Record<string, string> }) {
             aria-current={active ? "page" : undefined}
             data-selector-name={`side-tab:${t.key}`}
             className={cn(
-              "relative flex flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-medium transition xl:flex-row xl:gap-3 xl:px-3 xl:text-sm",
+              "relative flex flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[0.6875rem] font-medium transition xl:flex-row xl:gap-3 xl:px-3 xl:text-sm",
               active ? "bg-primary/15 font-semibold text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
           >

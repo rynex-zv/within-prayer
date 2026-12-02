@@ -667,5 +667,7 @@
   "homeEmptyGrid": "Henüz bileşen yok. Kütüphaneden ekleyin.",
   "calUpcomingOccasions": "Yaklaşan günler",
   "tasbihSpaceHint": "Saymak için Boşluk tuşuna basın",
-  "settingsPickSection": "Bir bölüm seçin"
+  "settingsPickSection": "Bir bölüm seçin",
+  "homeTodayLocked": "Bugün sayfası sabittir, düzenlenemez. Özel düzeniniz olduğu gibi korunur.",
+  "homeUseCustom": "Özele geç ve düzenle"
 }
