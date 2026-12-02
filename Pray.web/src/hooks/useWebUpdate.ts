@@ -2,6 +2,7 @@ import { executeCommand } from "@/client/applicationClient";
 import { useEffect, useState } from "react";
 import type { WebUpdateSnapshot } from "@/native/webUpdateTypes";
 import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl, normalizeNativeWebUpdate } from "@/native/legacyWindowsUpdate";
+import { ensureNativeWebUpdateMonitoring, publishNativeWebUpdate } from '@/native/nativeWebUpdate';
 
 const emptySnapshot: WebUpdateSnapshot = {
   status: "idle",
@@ -21,6 +22,7 @@ export function useWebUpdate(): WebUpdateSnapshot & { apply: () => Promise<void>
     const onNativeUpdate = () => setSnapshot(getWebUpdateSnapshot());
     window.addEventListener("pray:native-web-update", onNativeUpdate);
     onNativeUpdate();
+    void ensureNativeWebUpdateMonitoring();
     return () => window.removeEventListener("pray:native-web-update", onNativeUpdate);
   }, []);
 
@@ -29,7 +31,7 @@ export function useWebUpdate(): WebUpdateSnapshot & { apply: () => Promise<void>
     apply: async () => {
       if (window.__prayWebUpdate) await window.__prayWebUpdate.apply();
       else if (window.__prayNativeWebUpdate?.availableVersion) {
-        setSnapshot(value => ({ ...value, status: "applying" }));
+        publishNativeWebUpdate({ ...getWebUpdateSnapshot(), status: "applying" });
         const result = await executeCommand("mauiWebber.pullRemote");
         if (!result.ok) {
           const bundledVersion = document.querySelector<HTMLMetaElement>('meta[name="pray-web-version"]')?.content ?? "";
@@ -37,7 +39,7 @@ export function useWebUpdate(): WebUpdateSnapshot & { apply: () => Promise<void>
             location.replace(legacyWindowsReloadUrl(location.href));
             return;
           }
-          setSnapshot(value => ({ ...value, status: "ready", error: result.error }));
+          publishNativeWebUpdate({ ...getWebUpdateSnapshot(), status: "ready", error: result.error });
           throw new Error(result.error);
         }
       }

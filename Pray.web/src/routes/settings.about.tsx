@@ -146,7 +146,7 @@ function AboutPage() {
           <div className="text-2xl font-bold">{info.name}</div>
           <p className="mt-1 text-sm text-muted-foreground">{info.tagline}</p>
           {webVersion ? <p className="mt-2 text-xs text-muted-foreground" data-selector-name="about:web-version" dir="ltr">{formatWebVersionLabel(t, webVersion)}</p> : null}
-          {webUpdate.status === "ready" || webUpdate.status === "applying" ? (
+          {webUpdate.status === "ready" || webUpdate.status === "applying" || (webUpdate.status === "error" && webUpdate.availableVersion) ? (
             <button
               type="button"
               onClick={() => void applyWebUpdate()}
@@ -160,6 +160,7 @@ function AboutPage() {
                 : t("webUpdateButton").replace("{0}", webUpdate.availableVersion || webUpdate.latestVersion)}
             </button>
           ) : null}
+          {webUpdate.error ? <p role="status" data-selector-name="about:web-update-error" className="mt-2 text-sm text-destructive">{t('webUpdateFailed')}</p> : null}
         </Card>
         <Card className="space-y-2 text-sm">
           <p>{info.privacy}</p>

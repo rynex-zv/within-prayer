@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 function installLegacyArabicBackend(){
   window.mauiWebberNative={postMessage(){}};
   window.mauiWebber={call:async(method)=>{
+    if(method==='mauiWebber.getRemoteUrl' && window.__testUpdateBase) return {ok:true,data:{url:window.__testUpdateBase}};
     if(method.startsWith('calendar.')) {
       window.__lastCalendarMethod=method;
       return {ok:true,data:{selectedMonth:'يناير 2026',selectedMonthValue:'2026-01',monthName:'يناير',yearNumber:2026,monthNumber:1,hijriMonthLabel:'رجب 1447',statusMessage:'',days:[{
@@ -67,6 +68,11 @@ export async function verifyLocalUpdateBundle(dist){
     assert.equal(await recovery.evaluate(()=>window.__recoveryMethod),'mauiWebber.pullRemote','Native recovery must pull a new interface without replacing the APK or clearing settings');
     // Older Windows apps serve their downloaded slot through this virtual host.
     const windowsContext=await browser.newContext({serviceWorkers:'block'});
+    await windowsContext.addInitScript(()=>{window.__testUpdateBase='https://native-updates.test/';});
+    let updateChecks=0;
+    await windowsContext.route('https://native-updates.test/webber-manifest.json**',async route=>{
+      updateChecks++;await route.fulfill({json:{version:'900',displayVersion:'0.0.3.900'},headers:{'Access-Control-Allow-Origin':'*'}});
+    });
     await windowsContext.addInitScript({content:`setTimeout(${installLegacyArabicBackend.toString()}, 3000);`});
     await windowsContext.route('https://app.prayadfree.local/**',async route=>{
       const path=new URL(route.request().url()).pathname.slice(1)||'index.html';
@@ -82,7 +88,7 @@ export async function verifyLocalUpdateBundle(dist){
     assert.deepEqual(windowsErrors,[],'Old Windows virtual-host updates must render');
     await windowsPage.waitForFunction(()=>document.documentElement.lang==='ar',null,{timeout:15000});
     assert.ok(!(await windowsPage.locator('#app').innerText()).includes('404'),'Windows cold start must select hash routing before the native bridge arrives');
-    await windowsPage.getByRole('button',{name:'الإعدادات',exact:true}).click();
+    await windowsPage.locator('[data-selector-name="side-tab:settings"]').click();
     await windowsPage.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
     await windowsPage.getByRole('button',{name:/الشاشة الرئيسية/}).click();
     await windowsPage.locator('[data-selector-name="feature:unavailable"]').waitFor();
@@ -93,6 +99,17 @@ export async function verifyLocalUpdateBundle(dist){
     await windowsPage.locator('[data-selector-name="calendar:next"]').click();
     assert.equal(await windowsPage.evaluate(()=>window.__lastCalendarMethod),'calendar.nextMonth');
     assert.deepEqual(windowsErrors,[],'Calendar must render and navigate with the installed monthly snapshot');
+    await windowsPage.locator('[data-selector-name="side-tab:settings"] [data-selector-name="update:badge"]').waitFor();
+    assert.ok(updateChecks>0,'Installed host must check for updates without opening About or pulling manually');
+    await windowsPage.setViewportSize({width:430,height:932});
+    await windowsPage.locator('[data-selector-name="tab:settings"] [data-selector-name="update:badge"]').waitFor();
+    if(process.env.PRAY_UPDATE_EVIDENCE) await windowsPage.screenshot({path:resolve(process.env.PRAY_UPDATE_EVIDENCE,'mobile-update-badge.png')});
+    await windowsPage.evaluate(()=>{
+      document.querySelector('meta[name="pray-web-version"]').content='0.0.3.900';
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await windowsPage.waitForFunction(()=>!document.querySelector('[data-selector-name="update:badge"]'));
+    assert.ok(updateChecks>1,'Resume must recheck and clear the badge after the new document is running');
     // Relative Vite assets must also work when a browser opens a nested route.
     server=createServer(async(req,res)=>{
       try {

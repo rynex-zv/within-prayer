@@ -50,17 +50,43 @@ namespace PrayAdFree.Tests.Updates {
             Assert.False(Directory.Exists(Path.Combine(slot, "active")));
         }
 
-        private static MauiWebberUpdater Create(string current, string next, bool corrupt, out string slot) {
+        [Fact]
+        public async Task Matching_version_with_different_files_is_an_update_not_already_installed() {
+            var updater = Create("0.0.3.100", "0.0.3.100", false, out var slot, sameVersion: true, changedContents: true);
+            await updater.ResolveStartupFileAsync();
+            var before = updater.InstalledBundleIdentity;
+            Assert.Equal("updated", (await updater.CheckForUpdatesAsync()).Status);
+            Assert.False(Directory.Exists(Path.Combine(slot, "active")));
+            var result = await updater.PullRemoteAndActivateAsync();
+            Assert.Equal("updated", result.Status);
+            Assert.NotEqual(before, updater.InstalledBundleIdentity);
+            Assert.Contains("replacement", await File.ReadAllTextAsync(result.StartupFile!));
+            var identity = updater.InstalledBundleIdentity;
+            Assert.Equal("same", (await updater.PullRemoteAndActivateAsync()).Status);
+            Assert.Equal(identity, updater.InstalledBundleIdentity);
+        }
+
+        [Fact]
+        public async Task Matching_version_and_files_really_are_already_installed() {
+            var updater = Create("0.0.3.100", "0.0.3.100", false, out var slot, sameVersion: true);
+            await updater.ResolveStartupFileAsync();
+            Assert.Equal("same", (await updater.CheckForUpdatesAsync()).Status);
+            Assert.False(Directory.Exists(Path.Combine(slot, "staging")));
+        }
+
+        private static MauiWebberUpdater Create(string current, string next, bool corrupt, out string slot, bool sameVersion = false, bool changedContents = false) {
             var id = Guid.NewGuid().ToString("N");
             var html = Encoding.UTF8.GetBytes("<!doctype html><html><body>updated</body></html>");
             var files = new[] { new { path = "index.html", sha256 = Convert.ToHexString(SHA256.HashData(html)).ToLowerInvariant() } };
             var embedded = JsonSerializer.SerializeToUtf8Bytes(new { version = "100", cacheVersion = current, entry = "index.html", files });
-            var remote = JsonSerializer.SerializeToUtf8Bytes(new { version = "101", cacheVersion = next, entry = "index.html", files });
+            var remoteHtml = changedContents ? Encoding.UTF8.GetBytes("<!doctype html><html><body>replacement</body></html>") : html;
+            var remoteFiles = new[] { new { path = "index.html", sha256 = Convert.ToHexString(SHA256.HashData(remoteHtml)).ToLowerInvariant() } };
+            var remote = JsonSerializer.SerializeToUtf8Bytes(new { version = sameVersion ? "100" : "101", cacheVersion = next, entry = "index.html", files = remoteFiles });
             FileSystem.Packages[id + "/webber-manifest.json"] = embedded;
             FileSystem.Packages[id + "/index.html"] = html;
             var options = new MauiWebberOptions { AppId = id, EmbeddedRoot = id, RemoteBaseUrl = new Uri("https://updates.test/"), StorageFolderName = "updater-tests" };
             slot = Path.Combine(FileSystem.AppDataDirectory, options.StorageFolderName, id);
-            return new MauiWebberUpdater(options, new HttpClient(new Handler(remote, corrupt ? Encoding.UTF8.GetBytes("corrupt") : html)));
+            return new MauiWebberUpdater(options, new HttpClient(new Handler(remote, corrupt ? Encoding.UTF8.GetBytes("corrupt") : remoteHtml)));
         }
 
         private sealed class Handler(byte[] manifest, byte[] html) : HttpMessageHandler {
