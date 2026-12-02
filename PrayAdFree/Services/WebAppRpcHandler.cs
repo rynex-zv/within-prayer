@@ -29,6 +29,7 @@ public sealed class NativeAppBackend {
     private readonly WidgetProfileService _widgets;
     private readonly TasbihService _tasbihService;
     private readonly HomeLayoutService _homeService;
+    private readonly QadaService _qadaService;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
@@ -70,6 +71,7 @@ public sealed class NativeAppBackend {
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
         _homeService = new HomeLayoutService(settingsService);
+        _qadaService = new QadaService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
@@ -209,6 +211,10 @@ public sealed class NativeAppBackend {
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" =>
                 _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
+            "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.addSegment" or "qada.updateSegment" or
+            "qada.removeSegment" or "qada.addManual" or "qada.importBalance" or "qada.setMargin" or "qada.setOwed" or
+            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" =>
+                _qadaService.Execute(method, payload, _shell.Language()),
             "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
             "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
                 _homeService.Execute(method, payload, _shell.Language()),

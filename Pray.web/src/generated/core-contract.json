@@ -38,6 +38,21 @@
     "tasbih.updateItem",
     "tasbih.moveItem",
     "tasbih.removeItem",
+    "qada.getSnapshot",
+    "qada.getHistory",
+    "qada.preview",
+    "qada.addSegment",
+    "qada.updateSegment",
+    "qada.removeSegment",
+    "qada.addManual",
+    "qada.importBalance",
+    "qada.setMargin",
+    "qada.setOwed",
+    "qada.pray",
+    "qada.prayFullDay",
+    "qada.undo",
+    "qada.revert",
+    "qada.setPreferences",
     "home.getSnapshot",
     "home.export",
     "home.import",
@@ -269,6 +284,81 @@
       "name": "tasbih.removeItem",
       "kind": "command",
       "domain": "tasbih"
+    },
+    {
+      "name": "qada.getSnapshot",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.getHistory",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.preview",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.addSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.updateSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.removeSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.addManual",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.importBalance",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setMargin",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setOwed",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.pray",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.prayFullDay",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.undo",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.revert",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setPreferences",
+      "kind": "command",
+      "domain": "qada"
     },
     {
       "name": "home.getSnapshot",

@@ -13,6 +13,7 @@ public static class AppSettingsFingerprint {
     public static string PrayerSchedule(AppSettings settings) =>
         JsonSerializer.Serialize(settings with {
             Tasbih = new TasbihSettings(),
+            Qada = new QadaSettings(),
             Home = new HomeLayoutSettings(),
             Qibla = new QiblaPreferences(),
             ThemeMode = ThemeMode.Auto,
