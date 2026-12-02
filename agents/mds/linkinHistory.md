@@ -249,6 +249,13 @@ Per-check status values: `WORKING GOOD`, `BROKEN`, `STATUS SAVED BROKEN`, `VALUE
 - Native embedded chunk-main.js SHA-256: 0fb1c3b74e6c3460a48f7dfc59ce0f392bf249e2e90a723f7691b323cfc47212.
 
 
+## 2026-12-02 — Native Windows and Android release 0.0.507
+
+- Published and downloaded both native installers through the public website; both remote SHA-256 hashes match the local release files. Both embed interface 0.0.3.642, with web epoch unchanged.
+- Windows Release was launched and its prayer UI visually checked. Android versionCode increased to 9 and its verified certificate matches the previous direct-download APK. The retained Android Debug certificate is not a Play production signature; no phone was connected for installation acceptance.
+- PASS: 521 Core/SDK tests, TypeScript, architecture checks, ZIP content checks and public APK/ZIP MIME types. Packaging excludes the browser profile and validates Windows native/web versions.
+- Details, sizes, hashes, commands and limits: `agents/mds/native-release-2026-12-02.md`. Evidence: `artifacts/native-release-2026-12-01/`.
+
 ## 2026-12-01 — Clean update/recovery URLs, subversion 0.0.3.642
 
 - Removed generation of pray-version and pray-restart address-bar parameters. Update application keeps commit/resume state in sessionStorage, replaces the URL with its clean route/query/hash, then explicitly reloads. Bounded runtime retries use sessionStorage and clean reloads without URL nonces.
