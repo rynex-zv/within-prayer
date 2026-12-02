@@ -7,7 +7,8 @@ using PrayAdFree.Core.Services;
 namespace PrayAdFree.WebBridge;
 
 public static partial class WebRpcBridge {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    // Shared label tables are serialized once per language and copied afterwards (see CachedLabelsJsonConverter).
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new CachedLabelsJsonConverter() } };
     [JSExport]
     [SupportedOSPlatform("browser")]
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The WASM connector serializes Core RPC envelopes after preserving PrayAdFree.Core as a trimmer root.")]
