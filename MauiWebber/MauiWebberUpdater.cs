@@ -22,6 +22,7 @@ public sealed class MauiWebberUpdater {
     private readonly IMauiWebberLogger _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _embeddedVersion;
+    private MauiWebberManifest? _embeddedManifest;
 
     public MauiWebberUpdater(MauiWebberOptions options, HttpClient? httpClient = null, IMauiWebberLogger? logger = null) {
         _options = options;
@@ -30,6 +31,19 @@ public sealed class MauiWebberUpdater {
     }
 
     public MauiWebberOptions Options => _options;
+    public string? InstalledVersion => CurrentInstalledVersion();
+    public string? InstalledBundleIdentity {
+        get {
+            var active = LoadManifest(SlotPath(ActiveSlot));
+            var manifest = active?.Version == InstalledVersion ? active : _embeddedManifest;
+            if (manifest == null) return null;
+            var files = manifest.Files.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
+                .Select(file => new { path = file.Path.ToLowerInvariant(), sha256 = file.Sha256?.ToLowerInvariant() });
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
+                manifest.Version, manifest.CacheVersion, manifest.ContractVersion, manifest.Entry, files
+            })));
+        }
+    }
 
     public Uri RemoteBaseUrl => LoadRemoteBaseUrl();
 
@@ -132,7 +146,7 @@ public sealed class MauiWebberUpdater {
                                     CompareVersions(activeManifest.Version, embeddedManifest.Version) >= 0
                 ? activeManifest
                 : embeddedManifest;
-            if (string.Equals(installedManifest.Version, remoteManifest.Version, StringComparison.Ordinal)) {
+            if (IsSameBundle(installedManifest, remoteManifest)) {
                 _logger.Log("UpdateCheck.Skip", $"same_version:{remoteManifest.Version}");
                 return MauiWebberUpdateResult.SameVersion(remoteManifest.Version);
             }
@@ -145,6 +159,11 @@ public sealed class MauiWebberUpdater {
             }
 
             var staging = SlotPath(StagingSlot);
+            if (IsHealthy(staging) && IsSlotSameBundle(staging, remoteManifest) &&
+                remoteManifest.Files.All(file => File.Exists(Path.Combine(staging, NormalizeRelativePath(file.Path))) &&
+                    IsHashValid(File.ReadAllBytes(Path.Combine(staging, NormalizeRelativePath(file.Path))), file.Sha256))) {
+                return MauiWebberUpdateResult.Updated(remoteManifest.Version) with { Automatic = CacheEpoch(remoteManifest.CacheVersion) > CacheEpoch(installedManifest.CacheVersion) };
+            }
             DeleteDirectory(staging);
             Directory.CreateDirectory(staging);
             await WriteManifestAsync(staging, remoteManifest, token).ConfigureAwait(false);
@@ -179,20 +198,10 @@ public sealed class MauiWebberUpdater {
                 return MauiWebberUpdateResult.Failed("Downloaded web bundle failed health checks.", CurrentInstalledVersion());
             }
 
-            RewriteHtmlForLocalSlot(staging, remoteManifest);
-
-            var active = SlotPath(ActiveSlot);
-            var previous = SlotPath(PreviousSlot);
-            if (_options.RollbackEnabled && Directory.Exists(active)) {
-                DeleteDirectory(previous);
-                Directory.Move(active, previous);
-            } else {
-                DeleteDirectory(active);
-            }
-
-            Directory.Move(staging, active);
-            _logger.Log("UpdateCheck.Success", $"version={remoteManifest.Version};ms={(DateTime.UtcNow - started).TotalMilliseconds:F0}");
-            return MauiWebberUpdateResult.Updated(remoteManifest.Version);
+            // A background check must not replace files under the running WebView.
+            // Keep the validated bundle staged until activation is requested.
+            _logger.Log("UpdateCheck.Staged", $"version={remoteManifest.Version};ms={(DateTime.UtcNow - started).TotalMilliseconds:F0}");
+            return MauiWebberUpdateResult.Updated(remoteManifest.Version) with { Automatic = CacheEpoch(remoteManifest.CacheVersion) > CacheEpoch(installedManifest.CacheVersion) };
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.CheckForUpdates");
             DeleteDirectory(SlotPath(StagingSlot));
@@ -206,13 +215,35 @@ public sealed class MauiWebberUpdater {
         }
     }
 
+    private static int CacheEpoch(string version) {
+        var parts = version.Split('.');
+        return parts.Length >= 3 && int.TryParse(parts[2], out var epoch) ? epoch : 0;
+    }
+
     public async Task<MauiWebberUpdateResult> PullRemoteAndActivateAsync(CancellationToken cancellationToken = default) {
         var result = await CheckForUpdatesAsync(cancellationToken).ConfigureAwait(false);
         if (string.Equals(result.Status, "error", StringComparison.Ordinal)) {
             return result;
         }
-
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try {
+        var staging = SlotPath(StagingSlot);
         var active = SlotPath(ActiveSlot);
+        if (string.Equals(result.Status, "updated", StringComparison.Ordinal)) {
+            if (!IsHealthy(staging) || !IsSlotSameVersion(staging, result.Version))
+                return MauiWebberUpdateResult.Failed("The staged web update is not ready for activation.", CurrentInstalledVersion());
+            RewriteHtmlForLocalSlot(staging, LoadManifest(staging)!);
+            var previous = SlotPath(PreviousSlot);
+            if (_options.RollbackEnabled && Directory.Exists(active)) {
+                DeleteDirectory(previous);
+                Directory.Move(active, previous);
+            } else { DeleteDirectory(active); }
+            try { Directory.Move(staging, active); }
+            catch {
+                if (!Directory.Exists(active) && IsHealthy(previous)) Directory.Move(previous, active);
+                throw;
+            }
+        }
         if (!IsHealthy(active)) {
             if (string.Equals(result.Status, "same", StringComparison.Ordinal)) {
                 var embedded = SlotPath(EmbeddedSlot);
@@ -247,6 +278,7 @@ public sealed class MauiWebberUpdater {
             Version = LoadManifest(active)?.Version ?? result.Version,
             StartupFile = entry
         };
+        } finally { _gate.Release(); }
     }
 
     public void UseEmbeddedOnNextStartup() {
@@ -301,6 +333,18 @@ public sealed class MauiWebberUpdater {
             await using var target = File.Create(targetPath);
             await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
         }
+
+        // Version files are deliberately not in the manifest (the browser must never cache them), but the embedded
+        // app reads them for its About screen. Without them every native start logged a 404 and showed no version.
+        foreach (var versionFile in new[] { "version.web.json", "version.web.info" }) {
+            try {
+                await using var source = await FileSystem.OpenAppPackageFileAsync($"{_options.EmbeddedRoot.TrimEnd('/', '\\')}/{versionFile}").ConfigureAwait(false);
+                await using var target = File.Create(Path.Combine(embedded, versionFile));
+                await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+            } catch (FileNotFoundException) {
+                // Older bundles without version metadata: the UI falls back gracefully.
+            }
+        }
     }
 
     private async Task<MauiWebberManifest> LoadEmbeddedManifestAsync(CancellationToken cancellationToken) {
@@ -309,6 +353,7 @@ public sealed class MauiWebberUpdater {
         var manifest = await JsonSerializer.DeserializeAsync<MauiWebberManifest>(stream, JsonOptions, cancellationToken).ConfigureAwait(false)
             ?? new MauiWebberManifest { Version = "embedded", Entry = _options.StartupFile };
         _embeddedVersion = manifest.Version;
+        _embeddedManifest = manifest;
         return manifest;
     }
 
@@ -404,8 +449,14 @@ public sealed class MauiWebberUpdater {
     }
 
     private bool IsSlotSameBundle(string slotPath, MauiWebberManifest expected) {
-        var installed = LoadManifest(slotPath);
-        if (!string.Equals(installed?.Version, expected.Version, StringComparison.Ordinal) ||
+        return IsSameBundle(LoadManifest(slotPath), expected);
+    }
+
+    private static bool IsSameBundle(MauiWebberManifest? installed, MauiWebberManifest expected) {
+        if (installed == null || !string.Equals(installed.Version, expected.Version, StringComparison.Ordinal) ||
+            !string.Equals(installed.CacheVersion, expected.CacheVersion, StringComparison.Ordinal) ||
+            !string.Equals(installed.Entry, expected.Entry, StringComparison.Ordinal) ||
+            installed.ContractVersion != expected.ContractVersion ||
             installed!.Files.Count != expected.Files.Count) {
             return false;
         }
@@ -549,6 +600,8 @@ public sealed record MauiWebberUpdateResult(
     string? Version,
     string? StartupFile,
     string? Error) {
+    public bool Automatic { get; init; }
+
     public static MauiWebberUpdateResult Updated(string version) {
         return new("updated", version, null, null);
     }

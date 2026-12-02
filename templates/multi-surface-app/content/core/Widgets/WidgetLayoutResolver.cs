@@ -32,5 +32,7 @@ public sealed class WidgetLayoutResolver {
 }
 
 public interface IWidgetRenderer<out TResult> {
+    string Platform { get; }
+    bool CanRender(WidgetHostCapabilities capabilities);
     TResult Render(WidgetRenderTree tree, WidgetHostCapabilities host);
 }

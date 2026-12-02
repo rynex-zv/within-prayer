@@ -4,7 +4,7 @@ using PrayAdFree.Core.Contracts;
 namespace PrayAdFree.Core.Services;
 
 public static class WebContractExporter {
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 
     public static object Export() {
         return new {
@@ -44,6 +44,7 @@ public static class WebContractExporter {
         "qibla.commitManualHeading",
         "qibla.setDisplayMode",
         "qibla.setVisualFilter",
+        "qibla.setSkyGuides",
         "tasbih.getSnapshot",
         "tasbih.increment",
         "tasbih.reset",
@@ -55,7 +56,19 @@ public static class WebContractExporter {
         "tasbih.updateItem",
         "tasbih.moveItem",
         "tasbih.removeItem",
+        "home.getSnapshot",
+        "home.export",
+        "home.import",
+        "home.setMode",
+        "home.addWidget",
+        "home.moveWidget",
+        "home.swapWidgets",
+        "home.resizeWidget",
+        "home.removeWidget",
+        "home.copyLayout",
+        "home.reset",
         "alarm.getSnapshot",
+        "alerts.getUpcoming",
         "alarm.snooze",
         "alarm.stop",
         "alarm.test",
@@ -64,6 +77,12 @@ public static class WebContractExporter {
         "permissions.requestAll",
         "location.refresh",
         "location.reverseGeocode",
+        "geo.initialize",
+        "geo.getSnapshot",
+        "geo.loadCountry",
+        "geo.search",
+        "geo.cancelSearch",
+        "geo.transport",
         "adhan.sound.addCustom",
         "adhan.sound.preview",
         "adhan.sound.stopPreview",
@@ -83,6 +102,11 @@ public static class WebContractExporter {
         "widgets.getPreview",
         "widgets.getInstalledInstances",
         "widgets.assignProfile",
+        "widgets.companion.getState",
+        "widgets.companion.updateSettings",
+        "widgets.companion.open",
+        "widgets.companion.close",
+        "widgets.companion.beginDrag",
         "onboarding.getSnapshot",
         "onboarding.complete",
         "automation.writeReports",
@@ -101,9 +125,13 @@ public static class WebContractExporter {
     public static RpcOperationKind Classify(string name) => name switch {
         "app.bootstrap" or "app.getShellSnapshot" or "app.getLocalization" or "app.getLanguageObject" or
         "today.getSnapshot" or "calendar.getSnapshot" or "qibla.getSnapshot" or
-        "tasbih.getSnapshot" or "alarm.getSnapshot" or "settings.getSnapshot" or
-        "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or
-        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" => RpcOperationKind.Query,
+        // Sensor lifecycle changes no saved state. As commands they emitted "qibla changed" events that invalidated
+        // the Qibla projection, which stopped and restarted the sensor in an endless loop on native hosts.
+        "qibla.startSensor" or "qibla.stopSensor" or
+        "tasbih.getSnapshot" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
+        "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
+        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
+        "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
         "alarm.test" or "notification.test" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or

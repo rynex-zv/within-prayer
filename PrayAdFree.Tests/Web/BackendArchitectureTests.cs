@@ -28,48 +28,35 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Native_projection_ports_resolve_to_application_services_not_viewmodels() {
+    public void Native_today_port_resolves_to_its_application_service() {
         var root = FindRepoRoot();
         var registrations = File.ReadAllText(Path.Combine(root, "PrayAdFree", "MauiProgram.cs"));
-        foreach (var mapping in new[] {
-            "ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>())",
-            "ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarApplicationService>())",
-            "IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaApplicationService>())",
-            "ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihApplicationService>())"
-        }) Assert.Contains(mapping, registrations, StringComparison.Ordinal);
-
-        Assert.DoesNotContain("ITodayProjectionSource>(sp => sp.GetRequiredService<HomeViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaViewModel>())", registrations, StringComparison.Ordinal);
-        Assert.DoesNotContain("ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihViewModel>())", registrations, StringComparison.Ordinal);
+        Assert.Contains("ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>())", registrations, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Application_projection_services_have_no_ui_thread_or_device_dependencies() {
+    public void Today_application_service_has_no_ui_thread_or_device_dependencies() {
         var root = FindRepoRoot();
-        foreach (var name in new[] { "TodayApplicationService.cs", "CalendarApplicationService.cs", "QiblaApplicationService.cs", "TasbihApplicationService.cs" }) {
-            var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", name));
-            Assert.Contains("ApplicationService", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("MainThread", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("new Command", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Vibration.Default", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Microsoft.Maui.ApplicationModel", source, StringComparison.Ordinal);
-            Assert.DoesNotContain("Microsoft.Maui.Devices", source, StringComparison.Ordinal);
+        var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "TodayApplicationService.cs"));
+        Assert.DoesNotContain("MainThread", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("new Command", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vibration.Default", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft.Maui.ApplicationModel", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft.Maui.Devices", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Legacy_xaml_ui_stays_removed() {
+        // The UI is the web app on every platform; the old XAML pages, their view models and the Calendar/Qibla/
+        // Tasbih application services behind them were unreachable and duplicated Core rules.
+        var root = FindRepoRoot();
+        Assert.False(Directory.Exists(Path.Combine(root, "PrayAdFree", "ViewModels")));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "PrayAdFree", "Pages"), "*.xaml"));
+        foreach (var name in new[] { "CalendarApplicationService.cs", "QiblaApplicationService.cs", "TasbihApplicationService.cs" }) {
+            Assert.False(File.Exists(Path.Combine(root, "PrayAdFree", "Services", name)), name);
         }
-    }
-
-    [Fact]
-    public void Xaml_projection_viewmodels_only_adapt_commands_and_device_feedback() {
-        var root = FindRepoRoot();
-        var source = File.ReadAllText(Path.Combine(root, "PrayAdFree", "ViewModels", "ProjectionViewModels.cs"));
-        Assert.Contains("HomeViewModel : TodayApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("CalendarViewModel : CalendarApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("QiblaViewModel : QiblaApplicationService", source, StringComparison.Ordinal);
-        Assert.Contains("TasbihViewModel : TasbihApplicationService", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SaveSettings", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("GetMonthAsync", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("UpdateLocationAsync", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ScheduleNotificationsAsync", source, StringComparison.Ordinal);
+        var shell = File.ReadAllText(Path.Combine(root, "PrayAdFree", "AppShell.xaml.cs"));
+        Assert.DoesNotContain("Routing.RegisterRoute(\"settings_", shell, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -97,7 +84,7 @@ public sealed class BackendArchitectureTests {
         var engine = File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "WebCoreExecutionEngine.cs"));
         Assert.DoesNotContain("static readonly WebCoreRpcDispatcher", bridge, StringComparison.Ordinal);
         Assert.Contains("CallWithState", bridge, StringComparison.Ordinal);
-        Assert.Contains("new WebCoreRpcDispatcher(persisted.State, persisted.Revision)", engine, StringComparison.Ordinal);
+        Assert.Contains("new WebCoreRpcDispatcher(persisted.State, persisted.Revision, persisted.Settings)", engine, StringComparison.Ordinal);
         Assert.Contains("WebExecutionResult", engine, StringComparison.Ordinal);
     }
 
@@ -128,8 +115,12 @@ public sealed class BackendArchitectureTests {
         Assert.DoesNotContain("ResolveAfterNavigationFailureAsync", host, StringComparison.Ordinal);
         Assert.Contains("WebView.ReleaseBlocker", host, StringComparison.Ordinal);
         Assert.Contains("EnsureCoreWebView2Async", host, StringComparison.Ordinal);
-        Assert.Contains("--force-renderer-accessibility", host, StringComparison.Ordinal);
-        Assert.DoesNotContain("--force-renderer-accessibility=complete", host, StringComparison.Ordinal);
+        // Browser arguments live in one helper (accessibility always; Debug-only opt-in CDP port for E2E tests).
+        var webView2 = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberWebView2.cs"));
+        Assert.Contains("MauiWebberWebView2.BrowserArguments()", host, StringComparison.Ordinal);
+        Assert.Contains("--force-renderer-accessibility", webView2, StringComparison.Ordinal);
+        Assert.DoesNotContain("--force-renderer-accessibility=complete", webView2, StringComparison.Ordinal);
+        Assert.Contains("#if DEBUG", webView2, StringComparison.Ordinal);
         Assert.DoesNotContain("CreateCoreWebView2ControllerAsync", host, StringComparison.Ordinal);
         Assert.DoesNotContain("CoreWebView2ControllerWindowReference.CreateFromWindowHandle", host, StringComparison.Ordinal);
         Assert.DoesNotContain("windowsWebView.Opacity = 0", host, StringComparison.Ordinal);
@@ -194,7 +185,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("5 * 60 * 1000", shell, StringComparison.Ordinal);
         Assert.Contains("IsLocationPermissionGrantedAsync", native, StringComparison.Ordinal);
         Assert.Contains("RefreshIpLocationAsync", native, StringComparison.Ordinal);
-        Assert.Contains("vpnWarning = locationSource == \"ip\"", native, StringComparison.Ordinal);
+        // The IP/VPN warning is part of the shared Locations projection used by both backends.
+        Assert.Contains("vpnWarning = source == \"ip\"", File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "LocationService.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -216,7 +208,14 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("refreshAppLocation(\"gps\")", today, StringComparison.Ordinal);
         Assert.Contains("refreshAppLocation(\"ip\")", today, StringComparison.Ordinal);
         Assert.Contains("today:location-choice", today, StringComparison.Ordinal);
-        Assert.Contains("watchBrowserPermissionChanges", permissions, StringComparison.Ordinal);
+        // Both permission screens re-check on every platform (native: host push on resume + focus/visibility).
+        Assert.Contains("watchPermissionChanges", permissions, StringComparison.Ordinal);
+        Assert.Contains("watchPermissionChanges", onboarding, StringComparison.Ordinal);
+        Assert.DoesNotContain("grantedPermissions", onboarding, StringComparison.Ordinal);
+        var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        var center = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "AppPermissionCenterService.cs"));
+        Assert.Contains("_ = PublishPermissionsAsync(\"resume\")", native, StringComparison.Ordinal);
+        Assert.DoesNotContain("SnapshotLifetime", center, StringComparison.Ordinal);
         Assert.Contains("await confirmAppLocation(confirmedLocation)", onboarding, StringComparison.Ordinal);
         Assert.Contains("visibilitychange", shell, StringComparison.Ordinal);
         Assert.Contains("resumeAppState", shell, StringComparison.Ordinal);
@@ -254,12 +253,18 @@ public sealed class BackendArchitectureTests {
         var androidManifest = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Platforms", "Android", "AndroidManifest.xml"));
         var downloadManifest = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "public", "downloads", "manifest.json"));
 
-        Assert.Contains("<ApplicationDisplayVersion>0.0.506</ApplicationDisplayVersion>", project, StringComparison.Ordinal);
-        Assert.Contains("<ApplicationVersion>8</ApplicationVersion>", project, StringComparison.Ordinal);
-        Assert.Contains("android:versionCode=\"8\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains("android:versionName=\"0.0.506\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains("PrayAdFree-Android-0.0.506-web424.apk", downloadManifest, StringComparison.Ordinal);
-        Assert.Contains("\"version\":  \"0.0.506 (web 424)\"", downloadManifest, StringComparison.Ordinal);
+        var projectXml = System.Xml.Linq.XDocument.Parse(project);
+        var version = projectXml.Descendants("ApplicationDisplayVersion").Single().Value;
+        var code = projectXml.Descendants("ApplicationVersion").Single().Value;
+        Assert.True(Version.TryParse(version, out _));
+        Assert.True(int.TryParse(code, out var versionCode) && versionCode > 0);
+        Assert.Contains($"android:versionCode=\"{code}\"", androidManifest, StringComparison.Ordinal);
+        Assert.Contains($"android:versionName=\"{version}\"", androidManifest, StringComparison.Ordinal);
+        using var downloads = System.Text.Json.JsonDocument.Parse(downloadManifest.TrimStart('\uFEFF'));
+        var android = downloads.RootElement.GetProperty("files").EnumerateArray()
+            .Single(file => file.GetProperty("platform").GetString() == "android");
+        Assert.StartsWith($"/downloads/android/PrayAdFree-Android-{version}-web", android.GetProperty("url").GetString());
+        Assert.StartsWith($"{version} (web ", android.GetProperty("version").GetString());
     }
 
     [Fact]
@@ -271,23 +276,31 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("PromptForCustomAdhanSoundNameAsync", backend, StringComparison.Ordinal);
         Assert.Contains("CustomAdhanNamePrompt", backend, StringComparison.Ordinal);
         Assert.Contains("Name = customName.Trim()", backend, StringComparison.Ordinal);
-        Assert.Contains("new PlatformOperationCompletion(BuildAdhanSettings(updated), \"settings.adhan\")", backend, StringComparison.Ordinal);
+        // The confirmed projection now comes from the shared Core service.
+        Assert.Contains("new PlatformOperationCompletion(_alerts.Snapshot(\"adhan\", _shell.Language()), \"settings.adhan\")", backend, StringComparison.Ordinal);
         Assert.Contains("Array.isArray(payload?.sounds)", route, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Qibla_arrow_is_device_relative_and_sensor_updates_are_smoothed_and_serialized() {
+    public void Qibla_arrow_is_device_relative_and_sensor_updates_are_smoothed_once_and_pushed() {
         var root = FindRepoRoot();
-        var service = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "QiblaApplicationService.cs"));
         var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "qibla.tsx"));
+        var math = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "headingMath.ts"));
+        var live = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "useLiveHeading.ts"));
+        var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
 
-        Assert.Contains("NeedleRotation = NormalizeHeading(Bearing - Heading)", service, StringComparison.Ordinal);
-        Assert.Contains("NormalizeDelta(normalized - current)", service, StringComparison.Ordinal);
-        Assert.Contains("headingRequestActive", route, StringComparison.Ordinal);
-        Assert.Contains("delta * 0.18", route, StringComparison.Ordinal);
-        Assert.Contains("screen?.orientation?.angle", route, StringComparison.Ordinal);
-        Assert.Contains("qibla.startSensor", route, StringComparison.Ordinal);
-        Assert.Contains("Compass.ReadingChanged", File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs")), StringComparison.Ordinal);
+        // Needle is relative to where the screen points; one time-based smoother with Core parameters.
+        Assert.Contains("normalizeDegrees(bearing - heading)", math, StringComparison.Ordinal);
+        Assert.Contains("1 - Math.exp(-dt / timeConstantMs)", math, StringComparison.Ordinal);
+        Assert.Contains("screen?.orientation?.angle", live, StringComparison.Ordinal);
+        // Native pushes samples; the page never polls or sends a heading per frame.
+        Assert.Contains("qibla.startSensor", live, StringComparison.Ordinal);
+        Assert.Contains("mauiwebber:sensor", live, StringComparison.Ordinal);
+        Assert.Contains("MauiWebberEventHub.PublishSensor", native, StringComparison.Ordinal);
+        Assert.Contains("Compass.ReadingChanged", native, StringComparison.Ordinal);
+        Assert.DoesNotContain("setInterval", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("qibla.updateHeading", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("qibla.updateHeading", live, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -303,7 +316,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("Array.isArray(data.items)", permissions, StringComparison.Ordinal);
         Assert.Contains("data.showWindowsControls === true", notifications, StringComparison.Ordinal);
         Assert.Contains("DeviceInfo.Platform == DevicePlatform.WinUI", native, StringComparison.Ordinal);
-        Assert.Contains("TasbihPreset_", native, StringComparison.Ordinal);
+        // Preset names are i18n keys (TasbihPreset_*) translated by the shared Core Tasbih service.
+        Assert.Contains("TasbihPreset_", File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "TasbihService.cs")), StringComparison.Ordinal);
         Assert.Contains("grid-cols-1", tasbih, StringComparison.Ordinal);
     }
 
@@ -337,8 +351,11 @@ public sealed class BackendArchitectureTests {
             Assert.Contains("AppInputContract.RequiredChoice", source, StringComparison.Ordinal);
             Assert.Contains("Unknown settings section", source, StringComparison.Ordinal);
         }
-        Assert.Contains("AppInputContract.RequiredIndex", native, StringComparison.Ordinal);
-        Assert.Contains("Unknown Tasbih preset ID", browser, StringComparison.Ordinal);
+        // Tasbih validation lives once in Core and both backends route to it.
+        var tasbih = File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "TasbihService.cs"));
+        Assert.Contains("Unknown Tasbih preset ID", tasbih, StringComparison.Ordinal);
+        Assert.Contains("_tasbihService.Execute(", native, StringComparison.Ordinal);
+        Assert.Contains("_tasbih.Execute(", browser, StringComparison.Ordinal);
     }
 
     [Fact]

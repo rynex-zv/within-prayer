@@ -1,15 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useProjection } from "@/hooks/useProjection";
-import { executeCommand, executeProjectionCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
+import { useDeviceClass } from "@/domains/home/homeClient";
+import { executeProjectionCommand, platformIntents } from "@/client/applicationClient";
 import { Card, CardTitle } from "@/components/Card";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { QiblaCompass } from "@/components/QiblaCompass";
+import { FitSquare, ScaledSquare } from "@/components/FitSquare";
 import { QiblaMap } from "@/components/QiblaMap";
 import { cn } from "@/lib/utils";
 import { MapPin } from "lucide-react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { isAligned, normalizeDegrees, qiblaNeedle } from "@/domains/qibla/headingMath";
+import { useLiveHeading, type QiblaSensorParams } from "@/domains/qibla/useLiveHeading";
+import { useSkyGuides, type SkyGuide } from "@/domains/qibla/useSkyGuides";
+import { MoonMark, ShadowMark, SunMark } from "@/components/SkyGuideIcons";
 
 export const Route = createFileRoute("/qibla")({
   head: () => ({
@@ -20,178 +26,143 @@ export const Route = createFileRoute("/qibla")({
 
 type Option = { id: string; label: string };
 type Snapshot = {
-  bearing: number; heading: number; latitude: number; longitude: number;
+  hasLocation: boolean;
+  bearing: number;
+  heading: number | null;
+  headingReference: "true";
+  declination: number;
+  declinationModel: string;
+  declinationWithinModelValidity: boolean;
+  latitude: number; longitude: number;
   needleRotation: number; compassRotation: number;
   directionLabel: string; locationTitle: string; statusMessage: string;
   selectedHeadingMode: string; selectedReadingMode: string; selectedFilterMode: string;
   displayMode: "Compass" | "Map"; visualFilter: "None" | "Night" | "Contrast";
-  state: "searching" | "permissionMissing" | "sensor" | "manual" | "aligned" | "map";
+  state: "noLocation" | "sensor" | "manual" | "aligned" | "map";
   isAligned?: boolean;
+  sensor: QiblaSensorParams;
   headingModes: Option[]; readingModes: Option[]; filterModes: Option[];
+  /** Missing on native hosts built before sky guides existed. */
+  selectedSkyGuides?: string[]; skyGuideOptions?: Option[];
   labels: Record<string, string>;
 };
 
+const NO_GUIDES: string[] = [];
+
 function QiblaPage() {
   usePageLog("qibla");
-  const { data, setData } = useProjection<Snapshot>("qibla.getSnapshot");
-  const lastSensorSent = useRef(0);
-  const smoothedHeading = useRef<number | null>(null);
-  const queuedHeading = useRef<number | null>(null);
-  const headingRequestActive = useRef(false);
+  // The wide screen shows the compass and the map side by side instead of switching between them.
+  const wide = useDeviceClass() === "wide";
+  const { data } = useProjection<Snapshot>("qibla.getSnapshot");
+  // Wide screens show the compass next to the map in both display modes, so it needs the live heading in both;
+  // without it Core's "map" state left a needle at 0° that looked like a real direction.
+  const auto = Boolean(data && data.hasLocation && data.selectedHeadingMode === "auto" && (data.displayMode === "Compass" || wide));
+  const live = useLiveHeading(auto, data?.declination ?? 0, data?.sensor);
+  const alignedRef = useRef(false);
+  // Manual drag in progress (degrees); the saved heading changes only on release, the readout follows live.
+  const [dragDelta, setDragDelta] = useState(0);
+  // An older native host (web bundle updated, app not yet) has no sky-guide setting: show none rather than fail.
+  const skySupported = Array.isArray(data?.skyGuideOptions) && Array.isArray(data?.selectedSkyGuides);
+  const sky = useSkyGuides(Boolean(data?.hasLocation) && skySupported, data?.latitude ?? 0, data?.longitude ?? 0, data?.bearing ?? 0, data?.selectedSkyGuides ?? NO_GUIDES);
 
   const applyQibla = useCallback(async (method: string, payload?: unknown) => {
-    const res = await executeProjectionCommand<Snapshot>(method, "qibla.snapshot", payload);
-    if (res.ok) {
-      setData(res.data);
+    // executeProjectionCommand installs the returned snapshot in the shared store.
+    await executeProjectionCommand<Snapshot>(method, "qibla.snapshot", payload);
+  }, []);
+
+  // Compass state for the live (auto) mode, derived from the stream with Core's thresholds.
+  const view = useMemo(() => {
+    if (!data) return null;
+    if (!auto) {
+      alignedRef.current = false;
+      return { state: data.state as string, needle: data.needleRotation, compass: data.compassRotation, heading: data.heading, aligned: Boolean(data.isAligned) };
     }
-  }, [setData]);
-
-  const queueSensorHeading = useCallback((heading: number) => {
-    queuedHeading.current = heading;
-    if (headingRequestActive.current) return;
-    headingRequestActive.current = true;
-
-    void (async () => {
-      try {
-        while (queuedHeading.current !== null) {
-          const next = queuedHeading.current;
-          queuedHeading.current = null;
-          const response = await executeProjectionCommand<Snapshot>("qibla.updateHeading", "qibla.snapshot", { heading: next });
-          if (response.ok) setData(response.data);
-        }
-      } finally {
-        headingRequestActive.current = false;
-      }
-    })();
-  }, [setData]);
-
-  useEffect(() => {
-    if (!data || data.selectedHeadingMode !== "auto") {
-      return;
+    if (live.heading === null || live.status === "unsupported" || live.status === "permission" || live.status === "searching") {
+      alignedRef.current = false;
+      return { state: live.status, needle: 0, compass: 0, heading: null, aligned: false };
     }
+    const needle = qiblaNeedle(data.bearing, live.heading);
+    const aligned = live.status === "live" && isAligned(alignedRef.current, needle, data.sensor.alignedEnterDegrees, data.sensor.alignedExitDegrees);
+    alignedRef.current = aligned;
+    const state = live.status === "calibrate" ? "calibrate" : aligned ? "aligned" : "sensor";
+    return { state, needle, compass: normalizeDegrees(-live.heading), heading: live.heading, aligned };
+  }, [auto, data, live.heading, live.status]);
 
-    if (nativeBackendReady()) {
-      let disposed = false;
-      let pollId: number | undefined;
-      void executeProjectionCommand<Snapshot>("qibla.startSensor", "qibla.snapshot").then((response) => {
-        if (!disposed && response.ok) setData(response.data);
-      });
-      pollId = globalThis.setInterval(() => {
-        void executeCommand<Snapshot>("qibla.getSnapshot").then((response) => {
-          if (!disposed && response.ok) setData(response.data);
-        });
-      }, 250);
-      return () => {
-        disposed = true;
-        if (pollId !== undefined) globalThis.clearInterval(pollId);
-        void executeCommand("qibla.stopSensor");
-      };
-    }
-
-    const acceptRawHeading = (rawHeading: number) => {
-      const now = performance.now();
-      if (now - lastSensorSent.current < 100) {
-        return;
-      }
-      if (!Number.isFinite(rawHeading)) return;
-
-      lastSensorSent.current = now;
-      const normalized = ((rawHeading % 360) + 360) % 360;
-      const current = smoothedHeading.current;
-      if (current === null) {
-        smoothedHeading.current = normalized;
-        queueSensorHeading(normalized);
-        return;
-      }
-
-      const delta = ((normalized - current + 540) % 360) - 180;
-      if (Math.abs(delta) < 0.8) return;
-      const next = ((current + delta * 0.18) % 360 + 360) % 360;
-      smoothedHeading.current = next;
-      queueSensorHeading(next);
-    };
-
-    const onOrientation = (event: DeviceOrientationEvent) => {
-      const webkitHeading = (event as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-      const isAbsoluteEvent = event.type === "deviceorientationabsolute" || event.absolute === true;
-      // A relative alpha starts from an arbitrary browser-defined zero and is
-      // not a compass. Ignore it instead of presenting a precise-looking but
-      // incorrect Qibla direction.
-      if (!isAbsoluteEvent && typeof webkitHeading !== "number") return;
-      const screenAngle = globalThis.screen?.orientation?.angle ?? 0;
-      if (typeof webkitHeading === "number") acceptRawHeading(webkitHeading + screenAngle);
-      else if (typeof event.alpha === "number") acceptRawHeading(360 - event.alpha + screenAngle);
-    };
-
-    type OrientationSensor = EventTarget & { quaternion?: readonly number[]; start(): void; stop(): void };
-    const SensorConstructor = (globalThis as typeof globalThis & {
-      AbsoluteOrientationSensor?: new (options: { frequency: number; referenceFrame: "device" }) => OrientationSensor;
-    }).AbsoluteOrientationSensor;
-    let absoluteSensor: OrientationSensor | undefined;
-    let fallbackAttached = false;
-    const attachFallback = () => {
-      if (fallbackAttached) return;
-      fallbackAttached = true;
-      window.addEventListener("deviceorientationabsolute", onOrientation);
-      window.addEventListener("deviceorientation", onOrientation);
-    };
-    if (SensorConstructor) {
-      try {
-        absoluteSensor = new SensorConstructor({ frequency: 10, referenceFrame: "device" });
-        absoluteSensor.addEventListener("reading", () => {
-          const q = absoluteSensor?.quaternion;
-          if (!q || q.length < 4) return;
-          const [x, y, z, w] = q;
-          const yaw = Math.atan2(2 * ((w * z) + (x * y)), 1 - (2 * ((y * y) + (z * z)))) * 180 / Math.PI;
-          const screenAngle = globalThis.screen?.orientation?.angle ?? 0;
-          acceptRawHeading(360 - yaw + screenAngle);
-        });
-        absoluteSensor.addEventListener("error", attachFallback, { once: true });
-        absoluteSensor.start();
-      } catch {
-        absoluteSensor = undefined;
-      }
-    }
-    if (!absoluteSensor) attachFallback();
-    return () => {
-      window.removeEventListener("deviceorientationabsolute", onOrientation);
-      window.removeEventListener("deviceorientation", onOrientation);
-      absoluteSensor?.stop();
-      queuedHeading.current = null;
-      smoothedHeading.current = null;
-    };
-  }, [data?.selectedHeadingMode, queueSensorHeading, setData]);
-
-  if (!data) return <div className="h-80 animate-pulse rounded-xl bg-muted" />;
+  if (!data || !view) return <div className="h-80 animate-pulse rounded-xl bg-muted" />;
   const L = data.labels;
 
-  const noPerm = data.state === "permissionMissing";
+  const statusMessage =
+    view.state === "aligned" ? L.aligned
+    : view.state === "calibrate" ? L.qiblaCalibrate
+    : view.state === "unsupported" ? L.qiblaUnsupported
+    : view.state === "searching" ? L.qiblaSearching
+    : view.state === "permission" ? L.qiblaCompassPermission
+    : data.statusMessage;
+
+  // Wide screens keep the notes in the side panel; on a phone they sit right under the dial or map they explain.
+  const skyNotes = data.hasLocation && (sky.guides.length > 0 || sky.kaabaTransit) ? (
+    <SkyGuideNotes
+      guides={sky.guides}
+      kaabaTransit={sky.kaabaTransit}
+      southern={sky.southern}
+      manual={data.selectedHeadingMode === "manual"}
+      labels={L}
+    />
+  ) : null;
+
+  const fitClass = "flex min-h-0 w-full flex-1 items-center justify-center";
+  const mapView = (
+    <FitSquare fallback={320} max={1100} className={fitClass}>{(size) => (
+    <QiblaMap
+      size={size}
+      latitude={data.latitude}
+      longitude={data.longitude}
+      bearing={data.bearing}
+      locationTitle={data.locationTitle}
+      labels={{
+        zoomIn: L.qiblaMapZoomIn,
+        zoomOut: L.qiblaMapZoomOut,
+        attribution: L.qiblaMapAttribution,
+        rotate: L.qiblaMapRotate,
+        resetNorth: L.qiblaMapResetNorth,
+      }}
+      sky={sky.guides}
+      southern={sky.southern}
+    />
+    )}</FitSquare>
+  );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:grid lg:min-h-[calc(100vh-5rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch lg:gap-6" data-selector-name="qibla:page">
+      <aside className="order-1 flex flex-col gap-3 lg:order-2">
       <div className="flex items-center justify-end">
         <PageLog page="qibla" />
       </div>
       <Card>
         <CardTitle>{L.qiblaDirection}</CardTitle>
-        <div className="mt-1 flex items-baseline justify-between">
-          <div className="text-4xl font-bold tabular-nums" dir="ltr">{Math.round(data.bearing)}°</div>
-          <div className="text-sm font-medium text-primary">{data.directionLabel}</div>
-        </div>
-        <div data-selector-name="qibla:device-heading" className="mt-1 text-xs text-muted-foreground" dir="ltr">
-          {L.compass ?? "Compass"}: {Math.round(data.heading)}°
-        </div>
-        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-          <MapPin className="h-3 w-3" />{data.locationTitle}
-        </div>
-        {data.statusMessage && (
-          <div className={cn("mt-2 text-xs", data.isAligned ? "text-success" : "text-muted-foreground")}>
-            {data.statusMessage}
+        {data.hasLocation ? (
+          <>
+            <div className="mt-1 flex items-baseline justify-between">
+              <div className="text-4xl font-bold tabular-nums lg:text-6xl" dir="ltr">{Math.round(data.bearing)}°</div>
+              <div className="text-sm font-medium text-primary">{data.directionLabel}</div>
+            </div>
+            <div data-selector-name="qibla:device-heading" className="mt-1 text-xs text-muted-foreground" dir="ltr">
+              {L.compass ?? "Compass"}: {view.heading === null ? "—" : `${Math.round(normalizeDegrees(view.heading + dragDelta))}°`}
+              {auto && <span className="ms-2 opacity-70">· {L.qiblaTrueNorthNote}</span>}
+            </div>
+            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="h-3 w-3" />{data.locationTitle}
+            </div>
+          </>
+        ) : null}
+        {statusMessage && (
+          <div data-selector-name="qibla:status" className={cn("mt-2 text-xs", view.aligned ? "text-success" : "text-muted-foreground")}>
+            {statusMessage}
           </div>
         )}
       </Card>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
         <SegmentedControl
           selectorPrefix="qibla:heading"
           value={data.selectedHeadingMode}
@@ -210,11 +181,24 @@ function QiblaPage() {
           onChange={(id) => applyQibla("qibla.setVisualFilter", { mode: id })}
           options={data.filterModes}
         />
+        {data.hasLocation && skySupported && (
+          <SkyGuideChips
+            label={L.qiblaSkyGuides}
+            options={data.skyGuideOptions ?? []}
+            selected={data.selectedSkyGuides ?? []}
+            onChange={(guides) => applyQibla("qibla.setSkyGuides", { guides })}
+          />
+        )}
       </div>
 
-      {noPerm ? (
-        <Card className="text-center">
-          <div className="font-semibold">{L.permissionMissing}</div>
+      {wide && skyNotes}
+
+      </aside>
+
+      <section className="order-2 flex min-w-0 flex-col gap-4 lg:order-1 lg:flex-row" aria-label={L.qiblaDirection}>
+      {!data.hasLocation ? (
+        <Card className="flex-1 text-center lg:flex lg:flex-col lg:items-center lg:justify-center">
+          <div className="font-semibold">{L.qiblaNoLocation}</div>
           <button
             onClick={() => platformIntents.requestPermission("location")}
             className="mt-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
@@ -222,27 +206,30 @@ function QiblaPage() {
             {L.grantPermission}
           </button>
         </Card>
-      ) : data.displayMode === "Map" ? (
-        <Card className="p-2">
-          <QiblaMap
-            latitude={data.latitude}
-            longitude={data.longitude}
-            bearing={data.bearing}
-            locationTitle={data.locationTitle}
-            labels={{
-              zoomIn: L.qiblaMapZoomIn,
-              zoomOut: L.qiblaMapZoomOut,
-              attribution: L.qiblaMapAttribution,
-            }}
-          />
-        </Card>
+      ) : data.displayMode === "Map" && !wide ? (
+        <Card className="flex flex-1 flex-col gap-2 p-2">{mapView}{skyNotes}</Card>
       ) : (
-        <Card className="py-8">
+        <>
+        <Card className="flex flex-1 flex-col items-center py-6 lg:py-8" data-selector-name="qibla:compass-card">
+          {view.state === "permission" && (
+            <div className="mb-4 text-center">
+              <button
+                onClick={() => { void live.requestPermission(); }}
+                data-selector-name="qibla:enable-compass"
+                className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              >
+                {L.grantPermission}
+              </button>
+            </div>
+          )}
+          <FitSquare fallback={280} max={820} className={fitClass}>{(size) => (
+          <ScaledSquare base={300} size={Math.max(240, size - 32)}>
+          <div className="p-[10px]">
           <QiblaCompass
             bearing={data.bearing}
-            needleRotation={data.needleRotation}
-            compassRotation={data.compassRotation}
-            state={data.state}
+            needleRotation={view.needle}
+            compassRotation={view.compass}
+            state={view.state}
             visualFilter={data.visualFilter}
             cardinalLabels={{
               north: L.cardinalNorth,
@@ -250,8 +237,10 @@ function QiblaPage() {
               south: L.cardinalSouth,
               west: L.cardinalWest,
             }}
-            manual={data.state === "manual"}
-            onDrag={() => undefined}
+            manual={data.selectedHeadingMode === "manual"}
+            sky={sky.guides}
+            southern={sky.southern}
+            onDrag={setDragDelta}
             onDragEnd={async (delta) => {
               if (delta !== 0) {
                 await applyQibla("qibla.adjustManualHeading", { delta });
@@ -259,7 +248,93 @@ function QiblaPage() {
               await applyQibla("qibla.commitManualHeading");
             }}
           />
+          </div>
+          </ScaledSquare>
+          )}</FitSquare>
+          {!wide && skyNotes ? <div className="mt-4 w-full">{skyNotes}</div> : null}
         </Card>
+        {wide ? <Card className="flex flex-1 flex-col p-2" data-selector-name="qibla:map-card">{mapView}</Card> : null}
+        </>
+      )}
+      </section>
+    </div>
+  );
+}
+
+/** Multi-select chips: the user picks which sky guides to show, so the dial never gets more than they want. */
+function SkyGuideChips({ label, options, selected, onChange }: {
+  label: string; options: Option[]; selected: string[]; onChange: (guides: string[]) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label} data-selector-name="qibla:sky">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      {options.map((option) => {
+        const on = selected.includes(option.id);
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={on}
+            data-selector-name={`qibla:sky:${option.id}`}
+            onClick={() => onChange(on ? selected.filter((id) => id !== option.id) : [...selected, option.id])}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+              on ? "bg-card text-foreground shadow-sm ring-1 ring-primary/60" : "bg-muted text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {option.id === "sun" ? <SunMark size={16} /> : option.id === "moon" ? <MoonMark size={16} illumination={0.6} waxing /> : <ShadowMark size={16} />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function fill(template: string | undefined, values: Record<string, string>) {
+  return (template ?? "").replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+}
+
+/** One line per chosen guide (where it is and how the Qibla relates to it), the how-to hint and the Kaaba-transit day. */
+function SkyGuideNotes({ guides, kaabaTransit, southern, manual, labels: L }: {
+  guides: SkyGuide[]; kaabaTransit: Date | null; southern: boolean; manual: boolean; labels: Record<string, string>;
+}) {
+  const names: Record<string, string> = { sun: L.qiblaSkySun, moon: L.qiblaSkyMoon, shadow: L.qiblaSkyShadow };
+  const anyVisible = guides.some((guide) => guide.state.kind === "visible");
+  const time = kaabaTransit
+    ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { hour: "2-digit", minute: "2-digit" }).format(kaabaTransit)
+    : "";
+  return (
+    <div className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground" data-selector-name="qibla:sky-notes">
+      {guides.map((guide) => {
+        let text: string;
+        if (guide.state.kind === "overhead") text = L.qiblaSkySunOverhead;
+        else if (guide.state.kind === "below") text = guide.id === "moon" ? L.qiblaSkyMoonHidden : L.qiblaSkySunBelow;
+        else {
+          const offset = guide.offset ?? 0;
+          const deg = String(Math.round(Math.abs(offset)));
+          const key = Math.abs(offset) < 1 ? "qiblaSkyAhead" : offset > 0 ? "qiblaSkyRightOf" : "qiblaSkyLeftOf";
+          text = fill(L[key], { body: names[guide.id], deg });
+        }
+        return (
+          <div key={guide.id} className="flex items-center gap-2" data-sky-note={guide.id}>
+            <span className="shrink-0">
+              {guide.id === "sun" ? <SunMark size={16} />
+                : guide.id === "moon" ? <MoonMark size={16} illumination={guide.illumination ?? 1} waxing={guide.waxing ?? true} southern={southern} />
+                : <ShadowMark size={16} />}
+            </span>
+            <span className={cn(guide.state.kind === "visible" && "text-foreground")}>{text}</span>
+            {guide.state.kind === "visible" && (
+              <bdi dir="ltr" className="ms-auto shrink-0 tabular-nums">{Math.round(guide.state.azimuth)}°</bdi>
+            )}
+          </div>
+        );
+      })}
+      {anyVisible && <div className="leading-relaxed">{manual ? L.qiblaSkyHintManual : L.qiblaSkyHintAuto}</div>}
+      {kaabaTransit && (
+        <div className="rounded-lg bg-primary/10 px-2 py-1.5 leading-relaxed text-foreground" data-selector-name="qibla:kaaba-transit">
+          {fill(L.qiblaRasdToday, { time })}
+        </div>
       )}
     </div>
   );

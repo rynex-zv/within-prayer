@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.IO;
 using System;
@@ -9,15 +9,22 @@ using Plugin.LocalNotification.iOSOption;
 using Plugin.LocalNotification.WindowsOption;
 using Pray_Ad_Free.Pages;
 using Pray_Ad_Free.Services;
-using Pray_Ad_Free.ViewModels;
 using MauiWebber;
 
 namespace Pray_Ad_Free {
     public static class MauiProgram {
-        public static MauiApp CreateMauiApp() {
+        /// <summary>PRAY_BRIDGE_TRACE=true|false wins; otherwise tracing follows automation runs (E2E diagnostics).</summary>
+    internal static bool BridgeTracingEnabled() {
+        var value = Environment.GetEnvironmentVariable("PRAY_BRIDGE_TRACE");
+        return bool.TryParse(value, out var explicitValue) ? explicitValue : AutomationRuntime.IsEnabled;
+    }
+
+    public static MauiApp CreateMauiApp() {
             LocalizationBootstrapper.EnsureInitialized();
 
             var builder = MauiApp.CreateBuilder();
+            // Label tables (~33 KB) inside bridge answers are serialized once per language (same bytes as before).
+            MauiWebberPage.AddJsonConverter(new PrayAdFree.Core.Services.CachedLabelsJsonConverter());
             builder
                 .UseMauiApp<App>()
                 .ConfigureMauiHandlers(handlers => {
@@ -142,6 +149,11 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<ApplicationOperationCoalescer>();
             builder.Services.AddSingleton(_ => new WidgetProfileService(
                 new JsonFileWidgetProfileRepository(WidgetStoragePaths.ProfilePath)));
+#if WINDOWS && PRAY_WIDGETS
+            builder.Services.AddSingleton<IWindowsWidgetCompanionService, WindowsWidgetCompanionService>();
+#else
+            builder.Services.AddSingleton<IWindowsWidgetCompanionService, NullWindowsWidgetCompanionService>();
+#endif
             builder.Services.AddHttpClient<PhotonGeoProvider>(client => {
                 client.BaseAddress = new Uri("https://photon.komoot.io/");
             });
@@ -164,6 +176,7 @@ namespace Pray_Ad_Free {
             });
             builder.Services.AddSingleton<INetworkPrivacyService, NetworkPrivacyService>();
             builder.Services.AddSingleton<IWindowsBackgroundModeService, WindowsBackgroundModeService>();
+            builder.Services.AddSingleton<IWindowsWidgetStartupRegistration, WindowsWidgetStartupRegistration>();
             builder.Services.AddSingleton<IAppLogger, AppLogger>();
             builder.Services.AddSingleton<IMauiWebberLogger, MauiWebberAppLogger>();
             builder.Services.AddSingleton<AlarmReminderCatalogService>();
@@ -191,16 +204,17 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<NotificationBootstrapper>();
             builder.Services.AddSingleton<INotificationBootstrapper>(sp => sp.GetRequiredService<NotificationBootstrapper>());
             builder.Services.AddSingleton(new MauiWebberOptions {
-                AppId = "prayadfree-app",
+                AppId = AutomationRuntime.IsEnabled ? "prayadfree-update-tests" : "prayadfree-app",
                 EmbeddedRoot = "web",
-                RemoteBaseUrl = new Uri("http://pray.rynex.nl/"),
-                ManifestUrl = new Uri("http://pray.rynex.nl/webber-manifest.json"),
+                RemoteBaseUrl = new Uri("https://pray.rynex.nl/"),
+                ManifestUrl = new Uri("https://pray.rynex.nl/webber-manifest.json"),
                 StorageFolderName = "MauiWebber",
                 StartupFile = "index.html",
                 UpdatePolicy = MauiWebberUpdatePolicy.LocalFirst,
                 RollbackEnabled = true,
+                UpdateCheckTimeout = TimeSpan.FromMinutes(3),
                 IntegrityMode = MauiWebberIntegrityMode.OptionalHash,
-                AppendJsLog = true,
+                AppendJsLog = BridgeTracingEnabled(),
                 RequiredContractVersion = WebContractExporter.SchemaVersion
             });
             builder.Services.AddSingleton(sp => new MauiWebberUpdater(
@@ -211,43 +225,14 @@ namespace Pray_Ad_Free {
             builder.Services.AddTransient<NativeAppBackend>();
             builder.Services.AddTransient<WebAppRpcHandler>();
 
-            builder.Services.AddTransient<HomeViewModel>();
-            builder.Services.AddTransient<CalendarViewModel>();
-            builder.Services.AddTransient<QiblaViewModel>();
-            builder.Services.AddSingleton<SettingsViewModel>();
-            builder.Services.AddTransient<AboutViewModel>();
-            builder.Services.AddTransient<TasbihViewModel>();
             builder.Services.AddSingleton<TodayApplicationService>();
-            builder.Services.AddSingleton<CalendarApplicationService>();
-            builder.Services.AddSingleton<QiblaApplicationService>();
-            builder.Services.AddSingleton<TasbihApplicationService>();
             builder.Services.AddSingleton<ITodayProjectionSource>(sp => sp.GetRequiredService<TodayApplicationService>());
-            builder.Services.AddSingleton<ICalendarProjectionSource>(sp => sp.GetRequiredService<CalendarApplicationService>());
-            builder.Services.AddSingleton<IQiblaProjectionSource>(sp => sp.GetRequiredService<QiblaApplicationService>());
-            builder.Services.AddSingleton<ITasbihProjectionSource>(sp => sp.GetRequiredService<TasbihApplicationService>());
             builder.Services.AddSingleton<IWindowsWidgetProjectionPublisher, WindowsWidgetProjectionPublisher>();
-            builder.Services.AddTransient<LanguageSelectionViewModel>();
-            builder.Services.AddTransient<AlarmRemindersViewModel>();
-            builder.Services.AddTransient<AppPermissionsViewModel>();
-            builder.Services.AddTransient<LocationSetupViewModel>();
-            builder.Services.AddTransient<OnboardingViewModel>();
 
-            builder.Services.AddTransient<HomePage>();
             builder.Services.AddTransient<TodayWebPage>();
-            builder.Services.AddTransient<CalendarPage>();
-            builder.Services.AddTransient<QiblaPage>();
-            builder.Services.AddTransient<TasbihPage>();
-            builder.Services.AddTransient<SettingsPage>();
-            builder.Services.AddTransient<SettingsLocationsPage>();
-            builder.Services.AddTransient<SettingsDiagnosticsPage>();
-            builder.Services.AddTransient<SettingsAdhanPage>();
-            builder.Services.AddTransient<SettingsNotificationsPage>();
-            builder.Services.AddTransient<SettingsPermissionsPage>();
-            builder.Services.AddTransient<SettingsAlarmRemindersPage>();
-            builder.Services.AddTransient<SettingsTasbihPage>();
-            builder.Services.AddTransient<AboutPage>();
-            builder.Services.AddTransient<LanguageSelectionPage>();
-            builder.Services.AddTransient<OnboardingPage>();
+#if WINDOWS && PRAY_WIDGETS
+            builder.Services.AddTransient<WidgetCompanionPage>();
+#endif
             builder.Services.AddTransient<AppShell>();
 
             builder.Services.AddSingleton<AppPermissionCenterService>();

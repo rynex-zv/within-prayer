@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.AppNotifications;
 using PrayAdFree.Core.Services;
 using Pray_Ad_Free.Services;
-using Pray_Ad_Free.ViewModels;
 using Windows.System;
 using WinRT.Interop;
 using WinForms = System.Windows.Forms;
@@ -34,7 +33,7 @@ namespace Pray_Ad_Free.WinUI {
 
         public App() {
             Trace("WinUI.App.ctor:start");
-            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--force-renderer-accessibility");
+            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", MauiWebber.MauiWebberWebView2.BrowserArguments());
             Trace("WinUI.WebView2.AccessibilityForced");
             InitializeComponent();
             Trace("WinUI.App.ctor:end");
@@ -90,7 +89,8 @@ namespace Pray_Ad_Free.WinUI {
             RuntimeStabilityState.SetWindowsSafeStartupMode(_safeStartupMode);
             Trace($"WinUI.OnLaunched:start args='{args.Arguments ?? string.Empty}'");
             Trace($"WinUI.OnLaunched:safeStartupMode={_safeStartupMode}");
-            _hideOnLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled();
+            _hideOnLaunch = (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled()) ||
+                WindowsWidgetStartupRegistration.IsCompanionLaunch(args.Arguments);
             Trace($"WinUI.OnLaunched:hideOnLaunch={_hideOnLaunch}");
 
             try {
@@ -328,10 +328,6 @@ namespace Pray_Ad_Free.WinUI {
 
         private bool ShouldHideOnClose() {
             try {
-                if (global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsViewModel)) is SettingsViewModel viewModel) {
-                    return viewModel.HideOnCloseEnabled;
-                }
-
                 if (global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsService)) is SettingsService settingsService) {
                     return settingsService.Load().Notifications.HideOnCloseOnWindows;
                 }

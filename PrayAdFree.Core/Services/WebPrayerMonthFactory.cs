@@ -14,6 +14,13 @@ namespace PrayAdFree.Core.Services;
 public sealed class WebPrayerMonthFactory {
     public const string EngineId = "SharedCoreAdhan";
 
+    // Computed days, keyed by every input BuildDay reads. The calendar alone computes ~45 days per call (16-22 ms in
+    // interpreted WebAssembly); navigating months, reopening Today and widgets all reuse them. PrayerDay is
+    // immutable, so sharing instances is safe. null = polar day (no times).
+    private static readonly Dictionary<string, PrayerDay?> DayCache = new(StringComparer.Ordinal);
+    private static readonly Lock DayCacheGate = new();
+    private const int DayCacheLimit = 1500;
+
     public PrayerMonth BuildMonth(AppSettings settings, int year, int month) {
         return new PrayerMonth {
             Year = year,
@@ -21,30 +28,76 @@ public sealed class WebPrayerMonthFactory {
             LocationKey = $"{settings.Location.Latitude:F4},{settings.Location.Longitude:F4}",
             MethodKey = $"{EngineId}-{ResolveMethod(settings)}-{settings.Madhhab}-{settings.HighLatitudeRule}",
             FetchedOnUtc = DateTime.UtcNow,
+            // Polar days have no prayer times; they are left out so the remaining days are still scheduled.
             Days = Enumerable.Range(1, DateTime.DaysInMonth(year, month))
-                .Select(day => BuildDay(settings, new DateOnly(year, month, day)))
+                .Select(day => TryBuildDay(settings, new DateOnly(year, month, day)))
+                .OfType<PrayerDay>()
                 .ToArray()
         };
     }
+
+    /// <summary>The day, or null when the sun does not rise or set there on that date (see <see cref="PrayerTimesUnavailableException"/>).</summary>
+    public PrayerDay? TryBuildDay(AppSettings settings, DateOnly date) {
+        try {
+            return BuildDay(settings, date);
+        } catch (PrayerTimesUnavailableException) {
+            return null;
+        }
+    }
+
+    private static string DayKey(AppSettings settings, DateOnly date, Models.CalculationMethod method) {
+        var l = settings.Location;
+        var o = settings.Offsets;
+        var a = settings.SunAngles;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{date:yyyy-MM-dd}|{l.Latitude:R}|{l.Longitude:R}|{l.TimeZoneId}|{method}|{settings.Madhhab}|{settings.HighLatitudeRule}|{a.Fajr:R},{a.Isha:R}|{o.Imsak},{o.Fajr},{o.Sunrise},{o.Dhuhr},{o.Asr},{o.Maghrib},{o.Isha}");
+    }
+
+    /// <summary>A day without prayer times (only its date and Hijri date), for calendars that show polar days.</summary>
+    public PrayerDay UnavailableDay(AppSettings settings, DateOnly date) => new() {
+        Date = date,
+        TimeZoneId = ResolveTimeZone(settings.Location.TimeZoneId),
+        Hijri = BuildHijri(date).Value
+    };
 
     public PrayerDay BuildDay(AppSettings settings, DateOnly date) {
         if (!IsValidCoordinate(settings.Location.Latitude, settings.Location.Longitude)) {
             throw new InvalidOperationException("Location is missing or invalid. Enable GPS or set a manual city.");
         }
+        var key = DayKey(settings, date, ResolveMethod(settings));
+        lock (DayCacheGate) {
+            if (DayCache.TryGetValue(key, out var cached)) return cached ?? throw new PrayerTimesUnavailableException(date);
+        }
+        PrayerDay? result;
+        try {
+            result = ComputeDay(settings, date);
+        } catch (PrayerTimesUnavailableException) {
+            result = null;
+        }
+        lock (DayCacheGate) {
+            if (DayCache.Count >= DayCacheLimit) DayCache.Clear();
+            DayCache[key] = result;
+        }
+        return result ?? throw new PrayerTimesUnavailableException(date);
+    }
 
+    private PrayerDay ComputeDay(AppSettings settings, DateOnly date) {
         var coordinates = new Coordinates(settings.Location.Latitude, settings.Location.Longitude);
         var parameters = BuildParameters(settings);
         var calculated = new Batoulapps.Adhan.PrayerTimes(
             coordinates,
             new DateComponents(date.Year, date.Month, date.Day),
             parameters);
+        // The engine returns DateTime.MinValue when the sun never reaches the required angle (polar day/night).
+        if (calculated.Fajr == default || calculated.Sunrise == default || calculated.Dhuhr == default ||
+            calculated.Asr == default || calculated.Maghrib == default || calculated.Isha == default) {
+            throw new PrayerTimesUnavailableException(date);
+        }
         var timeZone = ResolveTimeZone(settings.Location.TimeZoneId);
         // Convert every astronomical instant independently. A single noon
         // offset is wrong on daylight-saving transition days: Fajr can occur
         // before the clock change while Dhuhr occurs after it.
-        DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.SpecifyKind(utc, DateTimeKind.Utc),
-            timeZone);
+        DateTime Local(DateTime utc) => LocationClock.FromUtc(utc, timeZone);
         var baseFajr = Local(calculated.Fajr);
         var resolvedMethod = ResolveMethod(settings);
         var baseMaghribUtc = resolvedMethod switch {
@@ -58,7 +111,7 @@ public sealed class WebPrayerMonthFactory {
             : 0;
         return new PrayerDay {
             Date = date,
-            TimeZoneId = timeZone.Id,
+            TimeZoneId = timeZone,
             Hijri = hijri.Value,
             Timings = new PrayAdFree.Core.Models.PrayerTimings {
                 // PrayerDay stores the base Imsak clock. The user-configured
@@ -108,7 +161,9 @@ public sealed class WebPrayerMonthFactory {
             Models.CalculationMethod.France => Angles(12, 12),
             Models.CalculationMethod.Turkey => Angles(18, 17),
             Models.CalculationMethod.Russia => Angles(16, 15),
-            Models.CalculationMethod.Jakim => Angles(20, 18),
+            // Malaysia's national 2019 decision changed Subuh from 20° to 18°.
+            Models.CalculationMethod.Jakim => Angles(18, 18),
+            Models.CalculationMethod.FcnaCanada => Angles(13, 13),
             Models.CalculationMethod.Tunisia => Angles(18, 18),
             Models.CalculationMethod.Algeria => Angles(18, 17),
             Models.CalculationMethod.Kemenag => Angles(20, 18),
@@ -139,7 +194,7 @@ public sealed class WebPrayerMonthFactory {
         var utcDate = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var decimalHours = new SolarTime(utcDate, coordinates).HourAngle(-angleBelowHorizon, afterTransit: true);
         if (!double.IsFinite(decimalHours)) {
-            throw new InvalidOperationException($"The {angleBelowHorizon:0.##} degree Maghrib angle is not computable for this date and location.");
+            throw new PrayerTimesUnavailableException(date);
         }
 
         return utcDate.AddHours(decimalHours).Round(TimeSpan.FromMinutes(1));
@@ -150,13 +205,13 @@ public sealed class WebPrayerMonthFactory {
             ? MethodResolver.ResolveRequired(settings.Location.CountryCode, settings.Location.TimeZoneId)
             : settings.Method;
 
-    private static TimeZoneInfo ResolveTimeZone(string id) {
+    private static string ResolveTimeZone(string id) {
         if (string.IsNullOrWhiteSpace(id)) {
             throw new ArgumentException("Location time-zone ID is required; the device time zone will not be substituted.", nameof(id));
         }
 
         try {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
+            return LocationClock.IsKnown(id) ? id : throw new TimeZoneNotFoundException(id);
         } catch (TimeZoneNotFoundException exception) {
             throw new ArgumentException($"Unknown location time-zone ID '{id}'.", nameof(id), exception);
         } catch (InvalidTimeZoneException exception) {

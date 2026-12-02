@@ -52,7 +52,13 @@ let browser;
 try {
   await waitForServer(baseUrl);
   browser = await chromium.launch({ executablePath: findBrowser(), headless: true });
-  await testVersionFirstWorkerUpdate(browser);
+  if (!process.argv.includes("--recovery-only")) {
+    await testVersionFirstWorkerUpdate(browser);
+    await testVersionFirstWorkerUpdate(browser, true);
+  }
+  await testLegacyLinkCleanup(browser);
+  if (process.argv.includes("--recovery-only") || process.argv.includes("--url-only")) await testPartiallyLoadedRuntimeRecovery(browser);
+  if (!process.argv.includes("--update-only") && !process.argv.includes("--recovery-only") && !process.argv.includes("--url-only")) {
   await testForeignExtensionFailureIgnored(browser);
   await testEntryAssetRecovery(browser);
   await testPartiallyLoadedRuntimeRecovery(browser);
@@ -60,6 +66,7 @@ try {
   await testExtremeBandwidth(browser);
   await testOfflineStatus(browser);
   await testWarmRefreshWorksFromServiceWorkerCache(browser);
+  }
   process.stdout.write("degraded network tests passed\n");
 } finally {
   if (browser) await browser.close();
@@ -117,7 +124,7 @@ async function testForeignExtensionFailureIgnored(browser) {
   await context.close();
 }
 
-async function testVersionFirstWorkerUpdate(browser) {
+async function testVersionFirstWorkerUpdate(browser, autoRepair = false) {
   const versionPath = resolve(testDist, "version.web.info");
   const metadataPath = resolve(testDist, "version.web.json");
   const workerPath = resolve(testDist, "pray-sw.js");
@@ -128,8 +135,14 @@ async function testVersionFirstWorkerUpdate(browser) {
   const currentVersion = String(originalMetadata.version || originalVersionFile.trim());
   const currentBuild = Number(originalMetadata.build || originalVersionFile.trim() || "0");
   const nextBuild = currentBuild + 1000;
-  const nextVersion = `0.0.99.${nextBuild}`;
+  const nextEpoch = Number(originalMetadata.cacheEpoch) + (autoRepair ? 1 : 0);
+  const nextVersion = `0.0.${nextEpoch}.${nextBuild}`;
   const context = await browser.newContext();
+  let geoFailures = 0;
+  await context.route("https://api-app.rynex.nl/api/v1/geo/**", route => {
+    geoFailures += 1;
+    return route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*", "Retry-After": "60" }, json: { error: "catalogue_unavailable" } });
+  });
   const page = await context.newPage();
   const requestOrder = [];
   page.on("request", (request) => {
@@ -144,20 +157,52 @@ async function testVersionFirstWorkerUpdate(browser) {
     assert.ok(requestOrder.indexOf("wasm") < 0 || requestOrder.indexOf("version") < requestOrder.indexOf("wasm"), "The version metadata check must happen before WebAssembly starts.");
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), currentVersion);
 
+    await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+    assert.equal(geoFailures, 0, "Cold boot must not request the optional geo API.");
+    // Separately exercise catalogue failure, without making it part of startup or update logic.
+    await page.evaluate(() => window.prayerCompanion.call("geo.initialize", {}));
+    for (let attempt = 0; geoFailures === 0 && attempt < 50; attempt++) await page.waitForTimeout(100);
+    assert.ok(geoFailures > 0, "The explicit geo-503 failure must be exercised.");
+    const failuresBeforeUpgrade = geoFailures;
+    await page.evaluate(async () => {
+      await window.prayerCompanion.call("settings.update", { section: "locations", field: "value", value: {
+        useGps: false, locationSource: "manual", country: "NL", countryName: "Netherlands", city: "Utrecht",
+        latitude: 52.09083, longitude: 5.12222, timeZoneId: "Europe/Amsterdam", placeId: 2745912
+      } });
+      await window.prayerCompanion.call("onboarding.complete", {});
+    });
+    const assertSavedLocation = async () => {
+      await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+      const saved = await page.evaluate(() => window.prayerCompanion.call("settings.getSnapshot", { section: "locations" }));
+      assert.equal(saved.placeId, 2745912);
+      assert.equal(saved.latitude, 52.09083);
+      assert.equal(saved.longitude, 5.12222);
+      assert.equal(geoFailures, failuresBeforeUpgrade, "Reload and update must not trigger geo API requests.");
+    };
     await writeFile(versionPath, `${nextBuild}\n`, "utf8");
     await writeFile(metadataPath, `${JSON.stringify({
       ...originalMetadata,
       version: nextVersion,
       build: nextBuild,
       legacyVersion: String(nextBuild),
-      cacheEpoch: 99,
-      minimumSupportedVersion: nextVersion,
+      cacheEpoch: nextEpoch,
+      minimumSupportedVersion: `0.0.${nextEpoch}.0`,
       serviceWorker: `/pray-sw.js?v=${encodeURIComponent(nextVersion)}`,
       generatedAt: new Date().toISOString(),
     }, null, 2)}\n`, "utf8");
     await writeFile(workerPath, originalWorker
       .replace(`const VERSION = ${JSON.stringify(currentVersion)};`, `const VERSION = ${JSON.stringify(nextVersion)};`)
       .replace(`const LEGACY_VERSION = ${JSON.stringify(String(currentBuild))};`, `const LEGACY_VERSION = ${JSON.stringify(String(nextBuild))};`), "utf8");
+    if (autoRepair) {
+      const worker = await readFile(workerPath, "utf8");
+      await writeFile(workerPath, worker.replace(`const FULL_RELEASE_EPOCH = ${originalMetadata.cacheEpoch};`, `const FULL_RELEASE_EPOCH = ${nextEpoch};`));
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(expected => new URL(navigator.serviceWorker.controller?.scriptURL || location.href).searchParams.get("v") === expected, nextVersion, { timeout: 180_000 });
+      await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
+      await assertSavedLocation();
+      console.log("PASS full release auto-updates with geo API 503; saved location preserved");
+      return;
+    }
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => window.__prayWebUpdate?.getSnapshot().status === "ready" && window.__prayWebUpdate.getSnapshot().availableVersion === expected, nextVersion, { timeout: 180_000 });
@@ -170,10 +215,27 @@ async function testVersionFirstWorkerUpdate(browser) {
       return (await caches.keys()).includes(`pray-web-${expected}`);
     }, nextVersion, { timeout: 15_000 });
 
+    assert.equal(await page.locator('[data-selector-name="app:update-dialog"]').count(), 0, "Subversions must not open a popup.");
+    await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+    await page.locator('[data-selector-name="tab:settings"] [data-selector-name="update:badge"]').waitFor();
+    await page.locator('[data-selector-name="tab:settings"]').click();
+    await page.locator('[data-selector-name="settings:row:about"] [data-selector-name="update:badge"]').waitFor();
+    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-badges.png") });
+    await page.locator('[data-selector-name="settings:row:about"]').click();
+    const updateButton = page.locator('[data-selector-name="about:web-update"]');
+    await updateButton.waitFor({ state: "visible" });
+    await page.screenshot({ path: resolve(root, "../artifacts/update-release-2026-12-01/update-in-about.png") });
     await page.evaluate(() => {
-      void window.__prayWebUpdate?.apply();
+      const url = new URL(location.href);
+      url.searchParams.set("keep", "yes"); url.hash = "saved";
+      history.replaceState(history.state, "", url.href);
     });
-    await page.waitForURL((url) => url.searchParams.get("pray-version") === nextVersion, { timeout: 30_000 });
+    const reloaded = page.waitForEvent("framenavigated", { predicate: frame => frame === page.mainFrame(), timeout: 30_000 });
+    await updateButton.click();
+    await reloaded;
+    assert.equal(new URL(page.url()).searchParams.get("keep"), "yes");
+    assert.equal(new URL(page.url()).hash, "#saved");
+    assert.doesNotMatch(page.url(), /[?&]pray-(?:version|restart)=/);
     await page.waitForFunction(() => document.querySelector("#pray-boot")?.getAttribute("data-visible") === "false", null, { timeout: 120_000 });
     await page.waitForFunction((expected) => navigator.serviceWorker.ready.then((registration) => registration.active?.scriptURL.includes(`v=${expected}`)), nextVersion, { timeout: 30_000 });
     await page.waitForFunction(async (expected) => {
@@ -181,6 +243,9 @@ async function testVersionFirstWorkerUpdate(browser) {
       return versionCaches.includes(`pray-web-${expected}`) && versionCaches.every((key) => key === `pray-web-${expected}`);
     }, nextVersion, { timeout: 30_000 });
 
+    await assertSavedLocation();
+    assert.equal(await page.locator('[data-selector-name="update:badge"]').count(), 0, "Update badges must clear after activation.");
+    console.log("PASS subversion: small Settings/About badges, no popup, update via About, badges clear, no geo requests on reload");
     await writeFile(versionPath, originalVersionFile, "utf8");
     await writeFile(metadataPath, originalMetadataFile, "utf8");
     await writeFile(workerPath, originalWorker, "utf8");
@@ -190,6 +255,34 @@ async function testVersionFirstWorkerUpdate(browser) {
     await writeFile(workerPath, originalWorker, "utf8");
     await context.close();
   }
+}
+
+async function testLegacyLinkCleanup(browser) {
+  for (const failMain of [true, false]) {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    let failed = false;
+    if (failMain) await page.route("**/assets/main-*.js", route => {
+      failed = true;
+      return route.fulfill({ contentType: "text/javascript", body: 'throw new Error("Deliberate startup failure");' });
+    });
+    try {
+      await page.goto(`${baseUrl}/?pray-version=0.0.3.638&pray-restart=2-1796158207608&keep=yes#saved`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => !/[?&]pray-(?:version|restart)=/.test(location.href));
+      assert.equal(new URL(page.url()).searchParams.get("keep"), "yes");
+      assert.equal(new URL(page.url()).hash, "#saved");
+      if (failMain) {
+        for (let i = 0; !failed && i < 50; i++) await page.waitForTimeout(100);
+        assert.ok(failed, "URL cleanup must be tested when application startup fails.");
+      } else {
+        await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => window.prayerCompanion?.isReady(), null, { timeout: 60_000 });
+        assert.doesNotMatch(page.url(), /[?&]pray-(?:version|restart)=/);
+      }
+    } finally { await context.close(); }
+  }
+  console.log("PASS old version/restart links clean before startup, including failed startup; other query/hash preserved");
 }
 
 async function testPartiallyLoadedRuntimeRecovery(browser) {
@@ -203,9 +296,10 @@ async function testPartiallyLoadedRuntimeRecovery(browser) {
   const page = await context.newPage();
   let injectedFailure = false;
   let mainDocumentNavigations = 0;
+  const navigationUrls = [];
   const bootWarnings = [];
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) mainDocumentNavigations += 1;
+    if (frame === page.mainFrame()) { mainDocumentNavigations += 1; navigationUrls.push(frame.url()); }
   });
   page.on("console", (message) => {
     if (message.text().includes("[pray.boot]")) bootWarnings.push(message.text());
@@ -229,6 +323,8 @@ async function testPartiallyLoadedRuntimeRecovery(browser) {
   assert.ok(bootWarnings.some((line) => line.includes("runtime_restart")), "The runtime restart must be diagnosed.");
   await page.waitForFunction(() => !/[?&]pray-restart=/.test(location.href));
   assert.doesNotMatch(page.url(), /[?&]pray-restart=/, "The recovery query marker must be removed after a successful boot.");
+  assert.ok(navigationUrls.every(url => !/[?&]pray-(?:version|restart)=/.test(url)), "Runtime retries must never add markers to the address.");
+  console.log("PASS contaminated runtime recovers by clean reload without URL markers");
   await context.close();
 }
 

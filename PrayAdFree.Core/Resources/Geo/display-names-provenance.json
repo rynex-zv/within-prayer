@@ -1,0 +1,14 @@
+{
+  "sourceResourceSha256": "437f425712cd09ab438ce175da53b9a348ce3881300b7752e55ecef916b597a5",
+  "sources": {
+    "alternateNamesV2.zip": "9372e0a8fdf6678f65a12129b7bc87fd5350dae110a5315008b97126133ff477",
+    "admin1CodesASCII.txt": "2e4867f5397acb056ea26377601b57af37cb4c81399770225018e9e439e91ad3",
+    "admin2Codes.txt": "228a4a693be0fb2f17b7f027508c20f25d15157a9eb60d26b18019dba8c8ed8e",
+    "territories-ar.json": "b78c4a11a9ad8358048998bcda2eb49e205d5ab281f85991ed097af7b972c3d7"
+  },
+  "sourceGeneratedUtc": "2026-12-01T17:01:37.232048+00:00",
+  "scope": "Verified starter-ID Arabic names only; country names from Unicode CLDR; no guessed translations.",
+  "places": 997,
+  "localizedPlaces": 730,
+  "bytes": 70087
+}

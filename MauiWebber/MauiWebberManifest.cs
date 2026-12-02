@@ -9,6 +9,9 @@ public sealed class MauiWebberManifest {
     [JsonPropertyName("version")]
     public string Version { get; init; } = "";
 
+    [JsonPropertyName("cacheVersion")]
+    public string CacheVersion { get; init; } = "";
+
     [JsonPropertyName("entry")]
     public string Entry { get; init; } = "index.html";
 

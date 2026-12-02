@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
@@ -10,6 +10,7 @@ import { useProjection } from "@/hooks/useProjection";
 import { clearApplicationCaches } from "@/lib/siteDataReset";
 import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hooks/useWebVersion";
 import { useWebUpdate } from "@/hooks/useWebUpdate";
+import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl } from "@/native/legacyWindowsUpdate";
 
 export const Route = createFileRoute("/settings/about")({
   component: AboutPage,
@@ -87,6 +88,11 @@ function AboutPage() {
       const data = "data" in res ? res.data : undefined;
       const version = data?.lastPulledVersion ?? data?.version ?? t("unknown");
       if (!res.ok) {
+        const bundledVersion = document.querySelector<HTMLMetaElement>('meta[name="pray-web-version"]')?.content ?? "";
+        if (canReloadLegacyWindowsUpdate(res.error, location.hostname, bundledVersion)) {
+          location.replace(legacyWindowsReloadUrl(location.href));
+          return;
+        }
         setPullStatus(`${res.error || t("webUpdateFailed")} ${t("lastPulledVersion")}: ${version}`);
         return;
       }
@@ -140,7 +146,7 @@ function AboutPage() {
           <div className="text-2xl font-bold">{info.name}</div>
           <p className="mt-1 text-sm text-muted-foreground">{info.tagline}</p>
           {webVersion ? <p className="mt-2 text-xs text-muted-foreground" data-selector-name="about:web-version" dir="ltr">{formatWebVersionLabel(t, webVersion)}</p> : null}
-          {webUpdate.status === "ready" || webUpdate.status === "applying" ? (
+          {webUpdate.status === "ready" || webUpdate.status === "applying" || (webUpdate.status === "error" && webUpdate.availableVersion) ? (
             <button
               type="button"
               onClick={() => void applyWebUpdate()}
@@ -154,18 +160,20 @@ function AboutPage() {
                 : t("webUpdateButton").replace("{0}", webUpdate.availableVersion || webUpdate.latestVersion)}
             </button>
           ) : null}
+          {webUpdate.error ? <p role="status" data-selector-name="about:web-update-error" className="mt-2 text-sm text-destructive">{t('webUpdateFailed')}</p> : null}
         </Card>
         <Card className="space-y-2 text-sm">
           <p>{info.privacy}</p>
           <p>{info.source}</p>
+          <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
         </Card>
         <Card className="space-y-2">
           <div className="text-sm font-semibold">{info.contact}</div>
           <div className="space-y-1 text-sm">
-            <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" />{info.email}</div>
-            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" />{info.phone}</div>
-            <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" />{info.website}</div>
+            <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.email}</bdi></div>
+            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.phone}</bdi></div>
+            <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.website}</bdi></div>
             <p className="text-xs text-muted-foreground">{info.websiteNote}</p>
           </div>
         </Card>
@@ -190,7 +198,7 @@ function AboutPage() {
         </Card>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => platformIntents.openEmail(info.email)} className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Mail className="h-4 w-4" /> {t("emailRynex")}</button>
-          <button onClick={() => platformIntents.call(info.phone)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Phone className="h-4 w-4" /> {t("callRynex")} {info.phone}</button>
+          <button onClick={() => platformIntents.call(info.phone)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Phone className="h-4 w-4" /> {t("callRynex")} <bdi dir="ltr">{info.phone}</bdi></button>
           <button onClick={() => platformIntents.openUrl(info.website)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Globe className="h-4 w-4" /> {t("openWebsite")}</button>
           <button onClick={() => platformIntents.reportIssue()} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Bug className="h-4 w-4" /> {t("report")}</button>
           <DownloadControl state={downloadState} label={t} />
@@ -198,13 +206,14 @@ function AboutPage() {
         </div>
         <div className="grid gap-2">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="remote-web-url">{t("remoteWebBundleUrl")}</label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <input
               id="remote-web-url"
+              dir="ltr"
               value={remoteUrl}
               onChange={(event) => setRemoteUrl(event.currentTarget.value)}
               data-selector-name="about:remote-web-url"
-              className="min-h-10 rounded-md border border-input bg-card px-3 py-2 text-sm"
+              className="w-full min-w-0 min-h-10 rounded-md border border-input bg-card px-3 py-2 text-sm"
               inputMode="url"
               spellCheck={false}
             />

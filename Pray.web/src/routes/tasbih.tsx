@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { type PointerEvent, useMemo, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTasbih } from "@/domains/tasbih/tasbihClient";
 import { Card } from "@/components/Card";
 import { Picker } from "@/components/Picker";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
+import { FitSquare, ScaledSquare } from "@/components/FitSquare";
+import { useDeviceClass } from "@/domains/home/homeClient";
 
 export const Route = createFileRoute("/tasbih")({
   head: () => ({
@@ -62,6 +64,7 @@ function TasbihRing({
   const startY = useRef(0);
   const dragDistanceRef = useRef(0);
   const busyRef = useRef(false);
+  const pendingTaps = useRef(0);
   const ignoreNextClick = useRef(false);
 
   const size = 280;
@@ -71,11 +74,16 @@ function TasbihRing({
   const dragStep = 32;
   const swipeThreshold = 22;
 
+  // Every tap counts: taps that arrive while one is in flight are queued and sent in order (previously dropped).
   const incrementOnce = async () => {
+    pendingTaps.current += 1;
     if (busyRef.current) return;
     busyRef.current = true;
     try {
-      await onIncrement();
+      while (pendingTaps.current > 0) {
+        pendingTaps.current -= 1;
+        await onIncrement();
+      }
     } finally {
       busyRef.current = false;
     }
@@ -275,6 +283,23 @@ function TasbihPage() {
 
   const t = useAppLabels();
   const { data, increment, reset, selectPreset } = useTasbih();
+  const device = useDeviceClass();
+  const large = device === "desktop" || device === "wide";
+
+  // Keyboard counting on computers: Space counts unless the user is typing in a field.
+  const incrementRef = useRef(increment);
+  incrementRef.current = increment;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || event.repeat) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) || target.getAttribute("role") === "button")) return;
+      event.preventDefault();
+      void incrementRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!data) {
     return <div className="h-80 animate-pulse rounded-xl bg-muted" />;
@@ -284,13 +309,24 @@ function TasbihPage() {
     (p) => p.id === data.selectedPresetId,
   );
 
+  // Progress through the preset's phrases (same order and targets Core uses).
+  let consumed = 0;
+  const itemProgress = (selectedPreset?.items ?? []).map((item) => {
+    const done = Math.max(0, Math.min(item.targetCount, data.count - consumed));
+    const current = data.count >= consumed && data.count < consumed + item.targetCount;
+    consumed += item.targetCount;
+    return { done, current };
+  });
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-end">
+    <div className="flex flex-col gap-3 lg:grid lg:min-h-[calc(100vh-5rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6" data-selector-name="tasbih:page">
+      <div className="flex items-center justify-end lg:hidden">
         <PageLog page="tasbih" />
       </div>
 
-      <Card className="flex flex-col items-center gap-4 py-6">
+      <Card className="flex flex-col items-center gap-4 py-6 lg:py-10">
+        <FitSquare fallback={280} min={240} max={large ? 760 : 280} className="flex w-full min-h-0 items-center justify-center lg:flex-1">{(size) => (
+        <ScaledSquare base={280} size={size}>
         <TasbihRing
           count={data.count}
           currentPhrase={data.currentPhrase}
@@ -298,7 +334,10 @@ function TasbihPage() {
           beadCount={33}
           onIncrement={increment}
         />
+        </ScaledSquare>
+        )}</FitSquare>
 
+        <div className="flex flex-wrap items-center justify-center gap-3">
         <button
           onClick={reset}
           data-selector-name="tasbih:reset"
@@ -307,9 +346,11 @@ function TasbihPage() {
           <RotateCcw className="h-4 w-4" />
           {t("reset")}
         </button>
+        <span className="hidden text-base text-muted-foreground lg:inline">{t("tasbihSpaceHint")}</span>
+        </div>
       </Card>
 
-      <Card>
+      <Card className="lg:self-start">
         <div className="mb-2 text-sm font-semibold">{t("presets")}</div>
 
         <Picker
@@ -342,11 +383,16 @@ function TasbihPage() {
           {selectedPreset?.items.map((it, i) => (
             <li
               key={i}
-              className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-sm"
+              className={cn("flex flex-col gap-1.5 rounded-md px-3 py-2 text-sm", itemProgress[i]?.current ? "bg-primary/15 text-primary" : "bg-muted/60")}
             >
-              <span>{it.text}</span>
-              <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                ×{it.targetCount}
+              <span className="flex items-center justify-between gap-2">
+                <span>{it.text}</span>
+                <span dir="ltr" className="text-xs font-semibold tabular-nums text-muted-foreground">
+                  {itemProgress[i]?.done ?? 0} / {it.targetCount}
+                </span>
+              </span>
+              <span className="h-1 overflow-hidden rounded-full bg-background/60">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${((itemProgress[i]?.done ?? 0) / Math.max(1, it.targetCount)) * 100}%` }} />
               </span>
             </li>
           ))}

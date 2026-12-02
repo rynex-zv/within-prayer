@@ -63,13 +63,13 @@ public static class WebCatalog {
         MinutesBefore: 10);
 
     public static IReadOnlyList<WebPlaceOption> Places { get; } = new[] {
-        new WebPlaceOption("Netherlands", "NL", "Amsterdam", 52.3676, 4.9041),
-        new WebPlaceOption("Netherlands", "NL", "Rotterdam", 51.9244, 4.4777),
-        new WebPlaceOption("Netherlands", "NL", "Utrecht", 52.0907, 5.1214),
-        new WebPlaceOption("Saudi Arabia", "SA", "Makkah", 21.3891, 39.8579),
-        new WebPlaceOption("Saudi Arabia", "SA", "Madinah", 24.5247, 39.5692),
-        new WebPlaceOption("Saudi Arabia", "SA", "Riyadh", 24.7136, 46.6753)
-    };
+        new WebPlaceOption("Netherlands", "NL", "Amsterdam", 52.3676, 4.9041, "Europe/Amsterdam", 2759794),
+        new WebPlaceOption("Netherlands", "NL", "Rotterdam", 51.9244, 4.4777, "Europe/Amsterdam", 2747891),
+        new WebPlaceOption("Netherlands", "NL", "Utrecht", 52.0907, 5.1214, "Europe/Amsterdam", 2745912),
+        new WebPlaceOption("Saudi Arabia", "SA", "Makkah", 21.3891, 39.8579, "Asia/Riyadh", 104515),
+        new WebPlaceOption("Saudi Arabia", "SA", "Madinah", 24.5247, 39.5692, "Asia/Riyadh", 109223),
+        new WebPlaceOption("Saudi Arabia", "SA", "Riyadh", 24.7136, 46.6753, "Asia/Riyadh", 108410)
+    }.Concat(GeoStarter.Places).GroupBy(place => place.Id).Select(group => group.First()).ToArray();
 
     public static IReadOnlyList<WebCountryOption> Countries => Places
         .GroupBy(item => new { item.CountryCode, item.Country })
@@ -107,6 +107,12 @@ public static class WebCatalog {
         new WebLabeledOption("none", "filter_none"),
         new WebLabeledOption("night", "filter_night"),
         new WebLabeledOption("contrast", "filter_contrast")
+    };
+
+    public static IReadOnlyList<WebLabeledOption> QiblaSkyGuides { get; } = new[] {
+        new WebLabeledOption("sun", "qiblaSkySun"),
+        new WebLabeledOption("moon", "qiblaSkyMoon"),
+        new WebLabeledOption("shadow", "qiblaSkyShadow")
     };
 
     public static IReadOnlyList<WebReminderOption> BuiltInAlarmReminders { get; } = new[] {

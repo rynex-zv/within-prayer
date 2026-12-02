@@ -1,9 +1,9 @@
 {
-  "version": "439",
-  "displayVersion": "0.0.1.439",
-  "cacheVersion": "0.0.1.439",
-  "minimumSupportedVersion": "0.0.1.439",
-  "contractVersion": 6,
+  "version": "677",
+  "displayVersion": "0.0.3.677",
+  "cacheVersion": "0.0.3.677",
+  "minimumSupportedVersion": "0.0.3.0",
+  "contractVersion": 7,
   "target": "phone",
   "entry": "index.html",
   "files": [
@@ -57,11 +57,15 @@
     },
     {
       "path": "assets/app.js",
-      "sha256": "be4eee20a4c68c48400af7ed046a841b6611dd1192cf734cbd221f272ac57703"
+      "sha256": "2bc8922872ee942b62fdf184547e261e91fd6e48b6d978ddc36c7e2db2405a69"
     },
     {
       "path": "assets/chunk-main.js",
-      "sha256": "035e3254a6779ee3323193c2e95fee662d540af0d95f71cde85707879432ca24"
+      "sha256": "6857e203ede71d326f5620b560c057856041c3d3a67c7f5bd062c67aeeccbb3f"
+    },
+    {
+      "path": "assets/chunk-runner.js",
+      "sha256": "6f39c3283b247fcb25bbe8e611d5fd91238cde53934200f12263af5d39ff1a41"
     },
     {
       "path": "assets/inter-cyrillic-400-normal.woff",
@@ -289,15 +293,15 @@
     },
     {
       "path": "assets/main.css",
-      "sha256": "a0540571695b3411f4bc9ef1b28de36f0b9c3e22a0c8311b3a9bc8b496ebcf80"
+      "sha256": "093c44b0338d248aaa57d062cba790ff8d5354129b025bdcd53731e54bd2039e"
     },
     {
       "path": "assets/styles.css",
-      "sha256": "bf2ec88ab6168a4786a6fcbd5860ebdc2157bd96a058283a93cdddf73989dc2d"
+      "sha256": "62b234f8ad1b362dc3eadbc18259ee65725615c9f58cba92f567a3c60f3c82e7"
     },
     {
       "path": "index.html",
-      "sha256": "f1b43392c1e72475e412e854fe803b85e27400d469e14d6409ff346b3e27b6fa"
+      "sha256": "9347dac6754444e9659089da0e959ee3cdc2ecf45188cb89f4ab8ea641215382"
     }
   ]
 }

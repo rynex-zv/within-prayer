@@ -214,6 +214,31 @@ public sealed class WidgetProfileService {
         }
     }
 
+    public WidgetCompanionSettings UpdateCompanion(WidgetCompanionSettingsPatch patch) {
+        lock (_sync) {
+            if (patch.ExpectedRevision.HasValue && patch.ExpectedRevision.Value != _document.Revision) {
+                throw new InvalidOperationException("Widget companion settings revision conflict.");
+            }
+            var current = _document.Companion;
+            var profileId = string.IsNullOrWhiteSpace(patch.ProfileId) ? current.ProfileId : patch.ProfileId.Trim();
+            _ = Find(profileId);
+            var family = patch.Family ?? current.Family;
+            if (family is not (WidgetFamily.Compact or WidgetFamily.Medium or WidgetFamily.Large or WidgetFamily.Schedule)) {
+                throw new ArgumentException("Windows Companion supports Compact, Medium, Large, or Schedule dimensions.");
+            }
+            var updated = current with {
+                StartWithWindows = patch.StartWithWindows ?? current.StartWithWindows,
+                ProfileId = profileId,
+                Family = family,
+                Left = patch.Left ?? current.Left,
+                Top = patch.Top ?? current.Top
+            };
+            if (updated == current) return current;
+            Commit(_document with { Revision = _document.Revision + 1, Companion = updated });
+            return updated;
+        }
+    }
+
     public WidgetProfile Find(string id) {
         lock (_sync) return _document.Profiles.FirstOrDefault(item => item.Id == id)
             ?? throw new KeyNotFoundException($"Widget profile {id} was not found.");
@@ -229,8 +254,12 @@ public sealed class WidgetProfileService {
     private static WidgetProfileDocument Normalize(WidgetProfileDocument? document) {
         var defaults = BuildDefaults();
         if (document is null) return new WidgetProfileDocument { Profiles = defaults };
-        var profiles = document.Profiles.Count == 0 ? defaults : document.Profiles.Select(Validate).ToArray();
-        return document with { Profiles = profiles };
+        var storedProfiles = document.Profiles?.Where(item => item is not null).ToArray() ?? [];
+        var profiles = storedProfiles.Length == 0 ? defaults : storedProfiles.Select(Validate).ToArray();
+        var companion = document.Companion ?? new WidgetCompanionSettings();
+        if (!profiles.Any(item => item.Id == companion.ProfileId)) companion = companion with { ProfileId = profiles[0].Id };
+        if (companion.Family is not (WidgetFamily.Compact or WidgetFamily.Medium or WidgetFamily.Large or WidgetFamily.Schedule)) companion = companion with { Family = WidgetFamily.Medium };
+        return document with { Profiles = profiles, Assignments = document.Assignments?.Where(item => item is not null).ToArray() ?? [], Companion = companion };
     }
 
     private static WidgetProfile[] BuildDefaults() => Catalog.Select((item, index) => new WidgetProfile {

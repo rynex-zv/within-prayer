@@ -115,9 +115,7 @@ public sealed class WidgetProjectionFactory {
 
     private static long ToUnixMilliseconds(DateTime local, string timeZoneId) {
         try {
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            var unspecified = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-            return new DateTimeOffset(unspecified, zone.GetUtcOffset(unspecified)).ToUnixTimeMilliseconds();
+            return new DateTimeOffset(LocationClock.ToUtc(local, timeZoneId)).ToUnixTimeMilliseconds();
         } catch (TimeZoneNotFoundException) {
             throw new InvalidOperationException($"Unknown widget time zone: {timeZoneId}");
         } catch (InvalidTimeZoneException exception) {

@@ -1,6 +1,10 @@
 namespace PrayAdFree.Core.Models;
 
-public sealed class AppSettings {
+/// <summary>
+/// The single persisted application model on every platform (native file store, browser IndexedDB).
+/// A record so updates use `settings with { ... }` and never silently drop fields.
+/// </summary>
+public sealed record AppSettings {
     public LocationSettings Location { get; init; } = new LocationSettings();
     public CalculationMethod Method { get; init; } = CalculationMethod.Auto;
     public Madhhab Madhhab { get; init; } = Madhhab.Shafi;
@@ -15,9 +19,12 @@ public sealed class AppSettings {
     public ClockFormat ClockFormat { get; init; } = ClockFormat.Auto;
     public int TextScale { get; init; }
     public TasbihSettings Tasbih { get; init; } = new TasbihSettings();
+    /// <summary>Customizable Home screen: one independent widget layout per device class.</summary>
+    public HomeLayoutSettings Home { get; init; } = new HomeLayoutSettings();
     public string Language { get; init; } = "auto";
     public bool LanguageSelected { get; init; }
     public ThemeMode ThemeMode { get; init; } = ThemeMode.Auto;
-    public int AccentIndex { get; init; }
+    /// <summary>Default 6 = teal on every platform. Saved settings always contain the value, so existing installs keep theirs.</summary>
+    public int AccentIndex { get; init; } = 6;
     public bool OnboardingCompleted { get; init; }
 }

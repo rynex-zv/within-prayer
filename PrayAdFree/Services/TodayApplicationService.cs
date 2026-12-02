@@ -156,6 +156,7 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
             // month is being calculated. Use that same confirmed input for the
             // projection and notification schedule instead of the stale copy.
             _settings = _dataService.LoadSettings();
+            _scheduleFingerprint = AppSettingsFingerprint.PrayerSchedule(_settings);
             var today = month.Days.FirstOrDefault(day => day.Date == DateOnly.FromDateTime(DateTime.Today));
             _today = today;
             if (today == null) {
@@ -379,7 +380,14 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
 
     private void OnLanguageChanged(object? sender, EventArgs args) => RefreshLocalization();
 
+    private string? _scheduleFingerprint;
+
     private async void OnSettingsChanged(object? sender, EventArgs args) {
+        // Only settings that change prayer times or the notification schedule justify a month recalculation and a
+        // full reschedule. Tasbih counts, Qibla display and theme changes are saved too and must stay cheap.
+        var fingerprint = AppSettingsFingerprint.PrayerSchedule(_dataService.LoadSettings());
+        if (string.Equals(fingerprint, _scheduleFingerprint, StringComparison.Ordinal)) return;
+        _scheduleFingerprint = fingerprint;
         // Repository commits must not wait for recalculation or notification scheduling.
         await Task.Yield();
         await RefreshAsync().ConfigureAwait(false);

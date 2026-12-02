@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WidgetCompanionRouteImport } from './routes/widget-companion'
 import { Route as TestRouteImport } from './routes/test'
 import { Route as TasbihRouteImport } from './routes/tasbih'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -23,10 +24,17 @@ import { Route as SettingsTasbihRouteImport } from './routes/settings.tasbih'
 import { Route as SettingsPermissionsRouteImport } from './routes/settings.permissions'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsLocationsRouteImport } from './routes/settings.locations'
+import { Route as SettingsHomeRouteImport } from './routes/settings.home'
+import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
 import { Route as SettingsAlarmsRouteImport } from './routes/settings.alarms'
 import { Route as SettingsAdhanRouteImport } from './routes/settings.adhan'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
 
+const WidgetCompanionRoute = WidgetCompanionRouteImport.update({
+  id: '/widget-companion',
+  path: '/widget-companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TestRoute = TestRouteImport.update({
   id: '/test',
   path: '/test',
@@ -97,6 +105,16 @@ const SettingsLocationsRoute = SettingsLocationsRouteImport.update({
   path: '/locations',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsHomeRoute = SettingsHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsAlarmsRoute = SettingsAlarmsRouteImport.update({
   id: '/alarms',
   path: '/alarms',
@@ -122,9 +140,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -141,9 +162,12 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -161,9 +185,12 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
+  '/widget-companion': typeof WidgetCompanionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
@@ -182,9 +209,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
+    | '/settings/home'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -201,9 +231,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
+    | '/settings/home'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -220,9 +253,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasbih'
     | '/test'
+    | '/widget-companion'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/credits'
+    | '/settings/home'
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
@@ -240,10 +276,18 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   TasbihRoute: typeof TasbihRoute
   TestRoute: typeof TestRoute
+  WidgetCompanionRoute: typeof WidgetCompanionRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/widget-companion': {
+      id: '/widget-companion'
+      path: '/widget-companion'
+      fullPath: '/widget-companion'
+      preLoaderRoute: typeof WidgetCompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/test': {
       id: '/test'
       path: '/test'
@@ -342,6 +386,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsLocationsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/home': {
+      id: '/settings/home'
+      path: '/home'
+      fullPath: '/settings/home'
+      preLoaderRoute: typeof SettingsHomeRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/credits': {
+      id: '/settings/credits'
+      path: '/credits'
+      fullPath: '/settings/credits'
+      preLoaderRoute: typeof SettingsCreditsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/alarms': {
       id: '/settings/alarms'
       path: '/alarms'
@@ -370,6 +428,8 @@ interface SettingsRouteChildren {
   SettingsAboutRoute: typeof SettingsAboutRoute
   SettingsAdhanRoute: typeof SettingsAdhanRoute
   SettingsAlarmsRoute: typeof SettingsAlarmsRoute
+  SettingsCreditsRoute: typeof SettingsCreditsRoute
+  SettingsHomeRoute: typeof SettingsHomeRoute
   SettingsLocationsRoute: typeof SettingsLocationsRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPermissionsRoute: typeof SettingsPermissionsRoute
@@ -382,6 +442,8 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAboutRoute: SettingsAboutRoute,
   SettingsAdhanRoute: SettingsAdhanRoute,
   SettingsAlarmsRoute: SettingsAlarmsRoute,
+  SettingsCreditsRoute: SettingsCreditsRoute,
+  SettingsHomeRoute: SettingsHomeRoute,
   SettingsLocationsRoute: SettingsLocationsRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPermissionsRoute: SettingsPermissionsRoute,
@@ -403,6 +465,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   TasbihRoute: TasbihRoute,
   TestRoute: TestRoute,
+  WidgetCompanionRoute: WidgetCompanionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
