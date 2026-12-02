@@ -60,7 +60,11 @@ async function healthy(expected){
  return screen;
 }
 try{
- adb('shell','am','start','-n',activity);await connect();const initial=await healthy();
+ // Refuse the real user's repository/updater. Fixtures belong to an isolated
+ // automation build; they must never occupy a production release number there.
+ await connect();const initial=await healthy();
+ const bootstrap=await page.evaluate(()=>window.mauiWebber.call('app.bootstrap',{}));
+ assert.equal(bootstrap.data?.projections?.capabilities?.automation,true,'Refusing to apply test fixtures to a non-automation phone app');
  const currentBuild=Number(initial.version?.split('.').at(-1));
  assert.ok(Number.isFinite(currentBuild),'The current interface must expose a build number');
  prepareVersion(Math.max(Number(manifest.version),currentBuild+1));result.version=version;

@@ -22,6 +22,7 @@ public sealed class MauiWebberUpdater {
     private readonly IMauiWebberLogger _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _embeddedVersion;
+    private MauiWebberManifest? _embeddedManifest;
 
     public MauiWebberUpdater(MauiWebberOptions options, HttpClient? httpClient = null, IMauiWebberLogger? logger = null) {
         _options = options;
@@ -31,6 +32,18 @@ public sealed class MauiWebberUpdater {
 
     public MauiWebberOptions Options => _options;
     public string? InstalledVersion => CurrentInstalledVersion();
+    public string? InstalledBundleIdentity {
+        get {
+            var active = LoadManifest(SlotPath(ActiveSlot));
+            var manifest = active?.Version == InstalledVersion ? active : _embeddedManifest;
+            if (manifest == null) return null;
+            var files = manifest.Files.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
+                .Select(file => new { path = file.Path.ToLowerInvariant(), sha256 = file.Sha256?.ToLowerInvariant() });
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
+                manifest.Version, manifest.CacheVersion, manifest.ContractVersion, manifest.Entry, files
+            })));
+        }
+    }
 
     public Uri RemoteBaseUrl => LoadRemoteBaseUrl();
 
@@ -133,7 +146,7 @@ public sealed class MauiWebberUpdater {
                                     CompareVersions(activeManifest.Version, embeddedManifest.Version) >= 0
                 ? activeManifest
                 : embeddedManifest;
-            if (string.Equals(installedManifest.Version, remoteManifest.Version, StringComparison.Ordinal)) {
+            if (IsSameBundle(installedManifest, remoteManifest)) {
                 _logger.Log("UpdateCheck.Skip", $"same_version:{remoteManifest.Version}");
                 return MauiWebberUpdateResult.SameVersion(remoteManifest.Version);
             }
@@ -340,6 +353,7 @@ public sealed class MauiWebberUpdater {
         var manifest = await JsonSerializer.DeserializeAsync<MauiWebberManifest>(stream, JsonOptions, cancellationToken).ConfigureAwait(false)
             ?? new MauiWebberManifest { Version = "embedded", Entry = _options.StartupFile };
         _embeddedVersion = manifest.Version;
+        _embeddedManifest = manifest;
         return manifest;
     }
 
@@ -435,8 +449,14 @@ public sealed class MauiWebberUpdater {
     }
 
     private bool IsSlotSameBundle(string slotPath, MauiWebberManifest expected) {
-        var installed = LoadManifest(slotPath);
-        if (!string.Equals(installed?.Version, expected.Version, StringComparison.Ordinal) ||
+        return IsSameBundle(LoadManifest(slotPath), expected);
+    }
+
+    private static bool IsSameBundle(MauiWebberManifest? installed, MauiWebberManifest expected) {
+        if (installed == null || !string.Equals(installed.Version, expected.Version, StringComparison.Ordinal) ||
+            !string.Equals(installed.CacheVersion, expected.CacheVersion, StringComparison.Ordinal) ||
+            !string.Equals(installed.Entry, expected.Entry, StringComparison.Ordinal) ||
+            installed.ContractVersion != expected.ContractVersion ||
             installed!.Files.Count != expected.Files.Count) {
             return false;
         }

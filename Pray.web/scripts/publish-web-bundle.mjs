@@ -7,8 +7,17 @@ import {verifyLocalUpdateBundle} from './verify-local-update.mjs';
 export async function publishWebBundle(source, target='dist') {
   source=resolve(source);target=resolve(target);
   if(source===target) throw new Error('Publication must use a separate staging directory');
-  await verifyLocalUpdateBundle(source);
   const manifest=JSON.parse(await readFile(join(source,'webber-manifest.json'),'utf8'));
+  let published;
+  try {published=JSON.parse(await readFile(join(target,'webber-manifest.json'),'utf8'));}
+  catch(error){if(error.code!=='ENOENT')throw error;}
+  const identity=bundle=>JSON.stringify([bundle.entry,bundle.contractVersion,bundle.cacheVersion,
+    bundle.files.map(file=>[file.path,file.sha256]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+  if(published && published.version===manifest.version && identity(published)!==identity(manifest))
+    throw new Error(`Web version ${manifest.version} was already published with different files. Allocate a new release number.`);
+  if(published && Number(manifest.version)<Number(published.version))
+    throw new Error('Cannot publish an older web release over the current release.');
+  await verifyLocalUpdateBundle(source);
   await mkdir(target,{recursive:true});
   for(const file of manifest.files){
     if(file.path==='index.html') continue;
