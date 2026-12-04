@@ -314,6 +314,15 @@ function ActivityCard({ t, data }: { t: T; data: QadaSnapshot }) {
   );
 }
 
+/** A gentle marker for two weeks after it is reached. No badge, no streak, nothing about what is owed. */
+function MilestoneLine({ t, milestone }: { t: T; milestone: NonNullable<QadaSnapshot["milestone"]> }) {
+  const text = milestone.years === 1 ? t("qadaMilestoneYear")
+    : milestone.years > 1 ? fill(t("qadaMilestoneYears"), { n: milestone.years })
+    : milestone.days === 1 ? t("qadaMilestoneFirstDay")
+    : fill(t("qadaMilestoneDays"), { n: milestone.days });
+  return <div className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary" data-selector-name="qada:milestone">{text}</div>;
+}
+
 function SummaryCard({ t, data }: { t: T; data: QadaSnapshot }) {
   const { totals, preferences } = data;
   const quiet = preferences.quietMode;
@@ -343,6 +352,7 @@ function SummaryCard({ t, data }: { t: T; data: QadaSnapshot }) {
         </>
       )}
       {!quiet && !finished && data.forecast ? <ForecastLine t={t} forecast={data.forecast} /> : null}
+      {data.milestone?.recent ? <MilestoneLine t={t} milestone={data.milestone} /> : null}
       {!quiet && !nothingOwed && (totals.extra ?? 0) > 0 ? (
         <div className="text-sm text-muted-foreground" data-selector-name="qada:extra">{fill(t("qadaExtra"), { n: totals.extra })}</div>
       ) : null}
@@ -1162,11 +1172,19 @@ const sameReminders = (a: QadaReminderItem[], b: QadaReminderItem[]) =>
 function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
   const saved = data.reminders ?? { enabled: false, items: [] };
   const [items, setItems] = useState<ReminderDraft[]>(() => saved.items.map(toDraft));
+  const [eachMinutes, setEachMinutes] = useState(() => String(saved.eachPrayerMinutes ?? 15));
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
   const once = useSingleFlight();
   const browser = !nativeBackendReady();
-  const changed = !sameReminders(items.map(fromDraft), saved.items);
+  const eachMinutesValue = Math.min(240, Math.max(0, Math.round(Number(eachMinutes) || 0)));
+  const changed = !sameReminders(items.map(fromDraft), saved.items) || (Boolean(saved.eachPrayer) && eachMinutesValue !== (saved.eachPrayerMinutes ?? 15));
+  const toggleEach = (eachPrayer: boolean) => once.run(async () => {
+    setDone(false);
+    if (eachPrayer) askPermission();
+    const result = await qada.setReminders({ eachPrayer, eachPrayerMinutes: eachMinutesValue });
+    setFailed(!result);
+  });
   const askPermission = () => {
     // Asked from the tap itself: browsers only show the prompt for a user gesture.
     if (browser && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission().catch(() => undefined);
@@ -1185,7 +1203,7 @@ function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada
   };
   const save = () => once.run(async () => {
     setDone(false);
-    const result = await qada.setReminders({ items: items.map(fromDraft) });
+    const result = await qada.setReminders(saved.eachPrayer ? { items: items.map(fromDraft), eachPrayerMinutes: eachMinutesValue } : { items: items.map(fromDraft) });
     setDone(!!result);
     setFailed(!result);
   });
@@ -1196,6 +1214,16 @@ function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada
       <Toggle checked={saved.enabled} onChange={(value) => void toggle(value)} label={t("qadaRemindersEnable")} selectorName="qada:reminders-enable" />
       {saved.enabled ? (
         <>
+          <div className="flex flex-col gap-2 rounded-xl border border-border p-3" data-selector-name="qada:reminders-each">
+            <Toggle checked={Boolean(saved.eachPrayer)} onChange={(value) => void toggleEach(value)} label={t("qadaRemindersEachPrayer")} selectorName="qada:reminders-each-enable" />
+            <p className="text-xs text-muted-foreground">{t("qadaRemindersEachPrayerHint")}</p>
+            {saved.eachPrayer ? (
+              <label className="flex max-w-[14rem] flex-col gap-1 text-xs text-muted-foreground">
+                {t("qadaRemindersEachPrayerMinutes")}
+                <NumberInput value={eachMinutes} onChange={(value) => { setDone(false); setEachMinutes(value); }} min={0} max={240} selectorName="qada:reminders-each-minutes" />
+              </label>
+            ) : null}
+          </div>
           {items.map((item, index) => (
             <div key={index} className="flex flex-wrap items-end gap-2" data-selector-name={`qada:reminder:${index}`}>
               <Picker

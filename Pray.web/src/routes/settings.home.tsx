@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Download, Upload, RotateCcw, Copy, Trash2, Plus } from "lucide-react";
 import { SettingsHeader } from "@/components/SettingsHeader";
-import { HomeGrid } from "@/components/home/HomeGrid";
+import { HomeGrid, HOME_ROW_HEIGHT } from "@/components/home/HomeGrid";
+import { HOME_WIDGETS } from "@/components/home/HomeWidgets";
+import { WidgetExampleContext } from "@/components/home/widgetExample";
 import { useDeviceClass, useHome, type HomeDeviceId, type HomeSize } from "@/domains/home/homeClient";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -27,6 +29,8 @@ function HomeSettingsPage() {
   const [extraRows, setExtraRows] = useState(1);
   const [addCell, setAddCell] = useState<{ column: number; row: number } | null>(null);
   const [notice, setNotice] = useState("");
+  // The size each library example shows: the one pointed at, else the widget's first size.
+  const [previewSizes, setPreviewSizes] = useState<Record<string, HomeSize>>({});
   const fileInput = useRef<HTMLInputElement>(null);
 
   const data = home.data;
@@ -223,12 +227,15 @@ function HomeSettingsPage() {
             {data.catalog.map((entry) => {
               const sizes = entry.sizesByDevice[device] ?? [];
               if (!sizes.length) return null;
+              const shown = sizes.find((size) => size.width === previewSizes[entry.id]?.width && size.height === previewSizes[entry.id]?.height) ?? sizes[0];
+              const point = (size: HomeSize) => setPreviewSizes((current) => ({ ...current, [entry.id]: size }));
               return (
                 <div key={entry.id} className="flex min-w-0 flex-col gap-1.5 border-b border-border py-2.5 last:border-0">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold">{entry.label}</div>
                     <div className="text-xs text-muted-foreground">{entry.description}</div>
                   </div>
+                  <WidgetExample widget={entry.id} size={shown} rowHeight={HOME_ROW_HEIGHT[device] ?? 170} />
                   <div className="flex flex-wrap gap-1.5">
                     {sizes.map((size) => (
                       <button
@@ -236,6 +243,8 @@ function HomeSettingsPage() {
                         type="button"
                         dir="ltr"
                         onClick={() => { void add(entry.id, size); }}
+                        onMouseEnter={() => point(size)}
+                        onFocus={() => point(size)}
                         className="flex items-center gap-0.5 rounded-full bg-primary/15 px-2 py-1 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
                         aria-label={`${L("homeAddWidget")}: ${entry.label} ${size.width}×${size.height}`}
                         data-selector-name={`home:add-widget:${entry.id}:${size.width}x${size.height}`}
@@ -253,6 +262,41 @@ function HomeSettingsPage() {
         </aside>
       </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * One cell of the example at a real Home cell's size (phone cells are about 180px wide, rows as on Home), so the
+ * widget lays out exactly as it will on Home and is then only scaled down as a picture.
+ */
+const EXAMPLE_CELL_WIDTH = 180;
+const EXAMPLE_GAP = 12;
+const EXAMPLE_MAX = { width: 280, height: 190 };
+
+/**
+ * A live, scaled-down example of a library widget with the person's real data, at the size pointed at.
+ * It is only a picture: `inert` keeps taps (e.g. qada +1) and focus out of it.
+ */
+function WidgetExample({ widget, size, rowHeight }: { widget: string; size: HomeSize; rowHeight: number }) {
+  const Widget = HOME_WIDGETS[widget];
+  if (!Widget) return null;
+  const width = size.width * EXAMPLE_CELL_WIDTH + (size.width - 1) * EXAMPLE_GAP;
+  const height = size.height * rowHeight + (size.height - 1) * EXAMPLE_GAP;
+  const scale = Math.min(1, EXAMPLE_MAX.width / width, EXAMPLE_MAX.height / height);
+  return (
+    <div
+      inert
+      aria-hidden
+      className="relative overflow-hidden rounded-3xl"
+      style={{ width: width * scale, height: height * scale }}
+      data-selector-name={`home:example:${widget}`}
+    >
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>
+        <WidgetExampleContext.Provider value>
+          <Widget width={size.width} height={size.height} />
+        </WidgetExampleContext.Provider>
+      </div>
     </div>
   );
 }

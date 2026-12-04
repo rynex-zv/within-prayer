@@ -95,15 +95,9 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
 #endif
     }
 
-    private static Task<bool> IsLocationGrantedAsync() {
-        return MainThread.InvokeOnMainThreadAsync( async () =>
-        {
-            var status =
-                await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-
-            return status == PermissionStatus.Granted;
-        } );
-    }
+    // Never asks: on Windows the MAUI check itself shows the location prompt (see LocationPermissionStatus).
+    private static async Task<bool> IsLocationGrantedAsync() =>
+        await LocationPermissionStatus.CheckAsync().ConfigureAwait(false) == PermissionStatus.Granted;
 
     private static bool IsLocationSupported() => true;
 

@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from
 import { useToday, type TodaySnapshot } from "@/domains/today/todayClient";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 import { useTasbih } from "@/domains/tasbih/tasbihClient";
-import { useQada } from "@/domains/qada/qadaClient";
 import { Link } from "@tanstack/react-router";
 import { useProjection } from "@/hooks/useProjection";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
-import { MoonMark } from "@/components/SkyGuideIcons";
+import { MoonMark, SunMark } from "@/components/SkyGuideIcons";
+import { useSkyGuides } from "@/domains/qibla/useSkyGuides";
 import { moonPhase, moonPhaseName, upcomingMoonPhases } from "@/domains/qibla/sky";
+import { useLookStyle, useShow } from "./widgetLook";
+import type { WidgetTemplate } from "@/domains/widgets/types";
+import { QadaActivityWidget, QadaByPrayerWidget, QadaPlanWidget, QadaRemainingWidget, QadaTapWidget, useQadaWidgetData } from "./QadaWidgets";
 
 export type WidgetProps = { width: number; height: number };
 
@@ -28,9 +31,11 @@ export function usePrayerLabel() {
 }
 
 export function WidgetFrame({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
+  const look = useLookStyle();
   return (
     <section
       aria-label={label}
+      style={look}
       className={cn("@container relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-4 text-card-foreground", className)}
     >
       {children}
@@ -50,6 +55,7 @@ function Clock({ children, className }: { children: ReactNode; className?: strin
 
 export function NextPrayerWidget(_: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const prayer = usePrayerLabel();
   const { data } = useToday();
   const now = useNow();
@@ -58,17 +64,21 @@ export function NextPrayerWidget(_: WidgetProps) {
   const { percent } = calculatePrayerProgress(now, data);
   return (
     <WidgetFrame label={L("homeWidget_nextPrayer")} className="justify-between">
-      <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-        <span>{L("nextPrayer")}</span>
-        <Clock className="font-semibold text-primary">{countdown}</Clock>
-      </div>
+      {show("label") || show("countdown") ? (
+        <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+          {show("label") ? <span>{L("nextPrayer")}</span> : <span />}
+          {show("countdown") ? <Clock className="font-semibold text-primary">{countdown}</Clock> : null}
+        </div>
+      ) : null}
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-2xl font-bold @[260px]:text-4xl">{prayer(data.nextPrayerId)}</span>
-        <Clock className="text-xl font-semibold text-primary @[260px]:text-3xl">{data.nextPrayerClock}</Clock>
+        {show("time") ? <Clock className="text-xl font-semibold text-primary @[260px]:text-3xl">{data.nextPrayerClock}</Clock> : null}
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
-      </div>
+      {show("progress") ? (
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+        </div>
+      ) : null}
     </WidgetFrame>
   );
 }
@@ -77,13 +87,14 @@ export function NextPrayerWidget(_: WidgetProps) {
 
 export function HijriDateWidget(_: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const { data } = useToday();
   if (!data) return <WidgetSkeleton label={L("homeWidget_hijriDate")} />;
   return (
     <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-between">
-      <span className="text-xs text-muted-foreground">{data.gregorianDate}</span>
+      {show("gregorian") ? <span className="text-xs text-muted-foreground">{data.gregorianDate}</span> : <span />}
       <span className="font-arabic text-xl font-bold leading-snug @[260px]:text-3xl">{data.hijriDate}</span>
-      <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span>
+      {show("location") ? <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span> : <span />}
     </WidgetFrame>
   );
 }
@@ -92,19 +103,22 @@ export function HijriDateWidget(_: WidgetProps) {
 
 export function FastingWidget(_: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const { data } = useToday();
   if (!data) return <WidgetSkeleton label={L("homeWidget_fasting")} />;
   return (
     <WidgetFrame label={L("homeWidget_fasting")} className="justify-center">
       <div className="flex flex-col gap-3 @[300px]:grid @[300px]:grid-cols-2">
-        <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", data.isImsakNext && "text-primary")}>
-          <span className="text-xs text-muted-foreground">{L("imsak")}</span>
-          <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.imsakTime}</Clock>
-        </div>
-        <div className={cn("flex items-baseline justify-between gap-2 border-t border-border pt-3 @[300px]:flex-col @[300px]:border-s @[300px]:border-t-0 @[300px]:ps-4 @[300px]:pt-0", data.isIftarNext && "text-primary")}>
+        {show("imsak") ? (
+          <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", data.isImsakNext && "text-primary")}>
+            <span className="text-xs text-muted-foreground">{L("imsak")}</span>
+            <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.imsakTime}</Clock>
+          </div>
+        ) : null}
+        {show("iftar") ? <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", show("imsak") && "border-t border-border pt-3 @[300px]:border-s @[300px]:border-t-0 @[300px]:ps-4 @[300px]:pt-0", data.isIftarNext && "text-primary")}>
           <span className="text-xs text-muted-foreground">{L("iftar")}</span>
           <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.iftarTime}</Clock>
-        </div>
+        </div> : null}
       </div>
     </WidgetFrame>
   );
@@ -114,21 +128,23 @@ export function FastingWidget(_: WidgetProps) {
 
 export function PrayerListWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const prayer = usePrayerLabel();
   const { data } = useToday();
   const now = useNow(30_000);
   if (!data) return <WidgetSkeleton label={L("homeWidget_prayerList")} />;
   const horizontal = width > height;
+  const timings = data.todayTimings.filter((timing) => show("sunrise") || timing.id.toLowerCase() !== "sunrise");
   return (
     <WidgetFrame label={L("homeWidget_prayerList")} className="p-2">
-      <ul className={cn("grid h-full gap-1", horizontal ? "grid-cols-6" : "grid-rows-6")}>
-        {data.todayTimings.map((timing) => (
+      <ul className="grid h-full gap-1" style={horizontal ? { gridTemplateColumns: `repeat(${timings.length}, minmax(0, 1fr))` } : { gridTemplateRows: `repeat(${timings.length}, minmax(0, 1fr))` }}>
+        {timings.map((timing) => (
           <li
             key={timing.id}
             className={cn(
               "flex rounded-2xl px-3",
               horizontal ? "flex-col justify-center gap-0.5" : "items-center justify-between",
-              timing.isNext ? "bg-primary/15 font-semibold text-primary" : "text-card-foreground",
+              timing.isNext && show("highlight") ? "bg-primary/15 font-semibold text-primary" : "text-card-foreground",
             )}
           >
             <span className="truncate text-sm">{prayer(timing.id)}</span>
@@ -284,6 +300,7 @@ function RulerSteps({ data, now, vertical }: { data: TodaySnapshot; now: Date; v
 
 export function RulerWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const prayer = usePrayerLabel();
   const { data } = useToday();
   const now = useNow();
@@ -294,12 +311,16 @@ export function RulerWidget({ width, height }: WidgetProps) {
   const proportional = !vertical && width >= 3;
   return (
     <WidgetFrame label={L("homeWidget_ruler")} className="gap-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-xs text-muted-foreground @[300px]:text-sm">
-          {prayer(data.nextPrayerId)} · <Clock>{data.nextPrayerClock}</Clock>
-        </span>
-        <Clock className="whitespace-nowrap font-mono text-[clamp(1.5rem,15cqw,4.5rem)] font-medium leading-none tracking-tight">{countdown}</Clock>
-      </div>
+      {show("prayer") || show("countdown") ? (
+        <div className="flex min-w-0 flex-col gap-1">
+          {show("prayer") ? (
+            <span className="truncate text-xs text-muted-foreground @[300px]:text-sm">
+              {prayer(data.nextPrayerId)} · <Clock>{data.nextPrayerClock}</Clock>
+            </span>
+          ) : null}
+          {show("countdown") ? <Clock className="whitespace-nowrap font-mono text-[clamp(1.5rem,15cqw,4.5rem)] font-medium leading-none tracking-tight">{countdown}</Clock> : null}
+        </div>
+      ) : null}
       {proportional ? <DayTimeline data={data} now={now} /> : <RulerSteps data={data} now={now} vertical={vertical} />}
     </WidgetFrame>
   );
@@ -309,6 +330,7 @@ export function RulerWidget({ width, height }: WidgetProps) {
 
 export function SunPathWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const prayer = usePrayerLabel();
   const { data } = useToday();
   const now = useNow(30_000);
@@ -344,15 +366,19 @@ export function SunPathWidget({ width, height }: WidgetProps) {
 
   return (
     <WidgetFrame label={L("homeWidget_sunPath")} className="gap-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xs text-muted-foreground @[300px]:text-sm">{L("homeWidget_sunPath")}</div>
-          <div className="truncate text-lg font-semibold @[420px]:text-2xl">
-            {prayer(data.nextPrayerId)} <Clock className="text-amber-400">{data.nextPrayerClock}</Clock>
-          </div>
+      {show("next") || show("countdown") ? (
+        <div className="flex items-start justify-between gap-2">
+          {show("next") ? (
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground @[300px]:text-sm">{L("homeWidget_sunPath")}</div>
+              <div className="truncate text-lg font-semibold @[420px]:text-2xl">
+                {prayer(data.nextPrayerId)} <Clock className="text-amber-400">{data.nextPrayerClock}</Clock>
+              </div>
+            </div>
+          ) : <span />}
+          {show("countdown") ? <Clock className="shrink-0 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 @[300px]:text-sm">{countdown}</Clock> : null}
         </div>
-        <Clock className="shrink-0 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 @[300px]:text-sm">{countdown}</Clock>
-      </div>
+      ) : null}
       <svg viewBox={`0 0 ${view.w} ${view.h}`} preserveAspectRatio="xMidYMax meet" className="min-h-0 w-full flex-1" role="img" aria-label={L("homeWidgetDescription_sunPath")}>
         <line x1="20" y1={view.horizon} x2={view.w - 20} y2={view.horizon} className="stroke-border" strokeWidth="2" />
         <line x1="20" y1={view.night} x2={view.w - 20} y2={view.night} className="stroke-border" strokeDasharray="4 7" />
@@ -404,6 +430,7 @@ export function SunPathWidget({ width, height }: WidgetProps) {
 
 export function TasbihCounterWidget(_: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const { data, increment } = useTasbih();
   if (!data) return <WidgetSkeleton label={L("homeWidget_tasbihCounter")} />;
   return (
@@ -414,9 +441,9 @@ export function TasbihCounterWidget(_: WidgetProps) {
         className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-3xl p-4 transition active:scale-[0.98]"
         data-selector-name="home:tasbih-increment"
       >
-        <span className="font-arabic text-lg text-primary">{data.currentPhrase}</span>
+        {show("phrase") ? <span className="font-arabic text-lg text-primary">{data.currentPhrase}</span> : null}
         <span className="text-5xl font-bold tabular-nums">{data.count}</span>
-        <span dir="ltr" className="text-xs text-muted-foreground">{data.progressText}</span>
+        {show("progress") ? <span dir="ltr" className="text-xs text-muted-foreground">{data.progressText}</span> : null}
       </button>
     </WidgetFrame>
   );
@@ -431,7 +458,8 @@ export function TasbihCounterWidget(_: WidgetProps) {
  */
 export function QadaWidget(_: WidgetProps) {
   const L = useAppLabels();
-  const { data } = useQada();
+  const show = useShow();
+  const { data } = useQadaWidgetData();
   if (!data) return <WidgetSkeleton label={L("homeWidget_qada")} />;
   const plan = data.todayPlan && !data.todayPlan.rest && data.todayPlan.total > 0 ? data.todayPlan : null;
   const value = plan ? (plan.complete ? `${plan.total} ✓` : `${plan.done} / ${plan.total}`) : String(data.totals.prayedToday);
@@ -439,17 +467,17 @@ export function QadaWidget(_: WidgetProps) {
     <WidgetFrame label={L("homeWidget_qada")} className="p-0">
       <div className="flex h-full w-full items-stretch">
         <Link to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-between gap-1 rounded-3xl p-4 transition active:scale-[0.98]">
-          <span className="truncate text-xs text-muted-foreground">{L("qadaTitle")}</span>
+          {show("label") ? <span className="truncate text-xs text-muted-foreground">{L("qadaTitle")}</span> : <span />}
           {data.hasData ? (
             <>
               <span dir="ltr" className={cn("self-start text-3xl font-bold tabular-nums rtl:self-end", plan?.complete && "text-primary")}>{value}</span>
-              <span className="truncate text-xs text-muted-foreground">{L(plan ? "qadaWidgetPlan" : "qadaWidgetToday")}</span>
+              {show("caption") ? <span className="truncate text-xs text-muted-foreground">{L(plan ? "qadaWidgetPlan" : "qadaWidgetToday")}</span> : <span />}
             </>
           ) : (
             <span className="text-sm text-muted-foreground">{L("qadaWidgetEmpty")}</span>
           )}
         </Link>
-        {data.hasData && !plan?.complete ? (
+        {data.hasData && !plan?.complete && show("button") ? (
           <Link
             to="/qada/session"
             data-selector-name="home:qada-session"
@@ -465,25 +493,51 @@ export function QadaWidget(_: WidgetProps) {
 
 // ---------- Qibla ----------
 
+const SKY_PIECES = ["sun", "moon", "shadow"] as const;
+
 export function QiblaWidget(_: WidgetProps) {
   const L = useAppLabels();
-  const { data } = useProjection<{ bearing: number; directionLabel: string; locationTitle: string }>("qibla.getSnapshot");
+  const show = useShow();
+  const { data } = useProjection<{ bearing: number; directionLabel: string; locationTitle: string; hasLocation?: boolean; latitude?: number; longitude?: number }>("qibla.getSnapshot");
+  // The Qibla page's sun, moon and shadow, on the dial at their directions from north (it is drawn north-up).
+  const skyPieces = useMemo(() => SKY_PIECES.filter((piece) => show(piece)), [show]);
+  const sky = useSkyGuides(Boolean(data?.hasLocation) && show("dial") && skyPieces.length > 0, data?.latitude ?? 0, data?.longitude ?? 0, data?.bearing ?? 0, skyPieces);
   if (!data || !Number.isFinite(data.bearing)) return <WidgetSkeleton label={L("homeWidget_qibla")} />;
   const angle = (data.bearing * Math.PI) / 180;
   const tip = { x: 60 + 44 * Math.sin(angle), y: 60 - 44 * Math.cos(angle) };
+  const at = (azimuth: number, radius: number) => {
+    const a = (azimuth * Math.PI) / 180;
+    return { x: 60 + radius * Math.sin(a), y: 60 - radius * Math.cos(a) };
+  };
   return (
     <WidgetFrame label={L("homeWidget_qibla")} className="items-center justify-center gap-2 @[260px]:flex-row @[260px]:gap-5">
-      <svg viewBox="0 0 120 120" className="h-full max-h-40 w-auto min-h-0 flex-1" role="img" aria-label={`${Math.round(data.bearing)}°`}>
+      {show("dial") ? <svg viewBox="0 0 120 120" className="h-full max-h-40 w-auto min-h-0 flex-1" role="img" aria-label={`${Math.round(data.bearing)}°`}>
         <circle cx="60" cy="60" r="54" fill="none" className="stroke-border" strokeWidth="2" />
         <text x="60" y="17" textAnchor="middle" fontSize="11" className="fill-muted-foreground">N</text>
+        {sky.guides.map((guide) => {
+          if (guide.id !== "shadow" || guide.state.kind !== "visible") return null;
+          const end = at(guide.state.azimuth, Math.max(0.25, Math.min(1, (guide.length ?? 1) / 3)) * 46);
+          return <line key="shadow" x1="60" y1="60" x2={end.x} y2={end.y} className="stroke-muted-foreground" strokeWidth="4" strokeLinecap="round" strokeDasharray="7 5" opacity="0.75" data-sky-guide="shadow" />;
+        })}
         <line x1="60" y1="60" x2={tip.x} y2={tip.y} className="stroke-primary" strokeWidth="3" strokeLinecap="round" />
         <rect x={tip.x - 6} y={tip.y - 6} width="12" height="12" rx="2" className="fill-primary" transform={`rotate(${data.bearing} ${tip.x} ${tip.y})`} />
         <circle cx="60" cy="60" r="4" className="fill-card-foreground" />
-      </svg>
-      <div className="text-center @[260px]:text-start">
-        <div dir="ltr" className="text-3xl font-bold tabular-nums">{Math.round(data.bearing)}°</div>
-        <div className="text-sm font-semibold text-primary">{data.directionLabel}</div>
-      </div>
+        {sky.guides.map((guide) => {
+          if (guide.id === "shadow" || guide.state.kind !== "visible") return null;
+          const p = at(guide.state.azimuth, 54);
+          return (
+            <g key={guide.id} transform={`translate(${p.x - 9} ${p.y - 9})`} data-sky-guide={guide.id}>
+              {guide.id === "sun" ? <SunMark size={18} /> : <MoonMark size={18} illumination={guide.illumination ?? 1} waxing={guide.waxing ?? true} southern={sky.southern} />}
+            </g>
+          );
+        })}
+      </svg> : null}
+      {show("degrees") || show("direction") ? (
+        <div className="text-center @[260px]:text-start">
+          {show("degrees") ? <div dir="ltr" className={cn("font-bold tabular-nums", show("dial") ? "text-3xl" : "text-5xl")}>{Math.round(data.bearing)}°</div> : null}
+          {show("direction") ? <div className="text-sm font-semibold text-primary">{data.directionLabel}</div> : null}
+        </div>
+      ) : null}
     </WidgetFrame>
   );
 }
@@ -494,6 +548,7 @@ type CalendarDay = { sourceDate: string; weekday: number; dayNumber: number; hij
 
 export function CalendarMonthWidget(_: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const { data } = useProjection<{ selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[] }>("calendar.getSnapshot");
   if (!data?.days?.length) return <WidgetSkeleton label={L("homeWidget_calendarMonth")} />;
   const cells: (CalendarDay | null)[] = [...Array(data.days[0].weekday).fill(null), ...data.days];
@@ -503,10 +558,10 @@ export function CalendarMonthWidget(_: WidgetProps) {
     <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{data.selectedMonth}</span>
-        <span className="truncate text-xs text-muted-foreground">{data.hijriMonthLabel}</span>
+        {show("hijri") ? <span className="truncate text-xs text-muted-foreground">{data.hijriMonthLabel}</span> : null}
       </div>
       <div className="grid flex-1 grid-cols-7 content-between text-center text-xs">
-        {weekdays.map((key, index) => (
+        {show("weekdays") && weekdays.map((key, index) => (
           <span key={key} className={cn("font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")}>{L(key).slice(0, 2)}</span>
         ))}
         {cells.map((day, index) => (
@@ -538,6 +593,7 @@ function moonPercent(illumination: number) {
 
 export function MoonPhaseWidget({ width, height }: WidgetProps) {
   const L = useAppLabels();
+  const show = useShow();
   const now = useNow(60_000);
   // Only which side is lit depends on the place (it flips south of the equator).
   const { data } = useProjection<{ latitude: number }>("qibla.getSnapshot");
@@ -558,14 +614,14 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
         </div>
         <div className="min-w-0">
           <div className={cn("font-semibold", big ? "text-xl" : "text-sm")}>{L(`moonPhase_${name}`)}</div>
-          <div className="text-xs text-muted-foreground">
+          {show("illumination") && <div className="text-xs text-muted-foreground">
             {L("moonIlluminated").split("{pct}").map((part, index) => (
               <span key={index}>{index > 0 && <bdi dir="ltr">{moonPercent(illumination)}</bdi>}{part}</span>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
-      {wide && !big && (
+      {wide && !big && show("upcoming") && (
         <div className="ms-auto flex min-w-0 flex-col gap-1 text-xs">
           {[nextFull, nextNew].map((event) => event && (
             <div key={event.name} className="flex items-center justify-end gap-2 whitespace-nowrap">
@@ -575,7 +631,7 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
           ))}
         </div>
       )}
-      {big && (
+      {big && show("upcoming") && (
         <div className="grid grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center text-[11px]">
           {upcoming.map((event) => (
             <div key={event.name} className="flex min-w-0 flex-col items-center gap-1">
@@ -592,6 +648,26 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
   );
 }
 
+/** The Home card each widget template is about (custom widgets are a Home card with pieces switched off). */
+export const HOME_WIDGET_FOR_TEMPLATE: Record<WidgetTemplate, string> = {
+  NextPrayer: "nextPrayer",
+  DailyPrayer: "prayerList",
+  DateAndPrayer: "hijriDate",
+  Fasting: "fasting",
+  Tasbih: "tasbihCounter",
+  Qada: "qada",
+  QiblaBearing: "qibla",
+  QadaTap: "qadaTap",
+  QadaRemaining: "qadaRemaining",
+  QadaByPrayer: "qadaByPrayer",
+  QadaPlan: "qadaPlan",
+  QadaActivity: "qadaActivity",
+  Ruler: "ruler",
+  SunPath: "sunPath",
+  CalendarMonth: "calendarMonth",
+  MoonPhase: "moonPhase",
+};
+
 export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   ruler: RulerWidget,
   sunPath: SunPathWidget,
@@ -601,6 +677,11 @@ export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   fasting: FastingWidget,
   tasbihCounter: TasbihCounterWidget,
   qada: QadaWidget,
+  qadaTap: QadaTapWidget,
+  qadaRemaining: QadaRemainingWidget,
+  qadaByPrayer: QadaByPrayerWidget,
+  qadaPlan: QadaPlanWidget,
+  qadaActivity: QadaActivityWidget,
   qibla: QiblaWidget,
   calendarMonth: CalendarMonthWidget,
   moonPhase: MoonPhaseWidget,

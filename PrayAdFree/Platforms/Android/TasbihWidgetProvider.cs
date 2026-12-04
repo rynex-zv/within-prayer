@@ -10,13 +10,14 @@ using Pray_Ad_Free.Services;
 namespace Pray_Ad_Free.Platforms.Android;
 
 #if PRAY_WIDGETS
-[BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/widget_tasbih_label")]
+[BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/hw_tasbih_label")]
 #else
-[BroadcastReceiver(Enabled = false, Exported = false, Label = "@string/widget_tasbih_label")]
+[BroadcastReceiver(Enabled = false, Exported = false, Label = "@string/hw_tasbih_label")]
 #endif
 [IntentFilterAttribute([AppWidgetManager.ActionAppwidgetUpdate, ActionIncrement, ActionReset, ActionPresetPrevious, ActionPresetNext])]
-[MetaData("android.appwidget.provider", Resource = "@xml/tasbih_widget_info")]
-public sealed class TasbihWidgetProvider : AppWidgetProvider {
+[MetaData("android.appwidget.provider", Resource = "@xml/hw_tasbih_info")]
+[MetaData("samsung.appwidget.monotone.info", Resource = "@xml/hw_tasbih_lock_info")]
+public class TasbihWidgetProvider : AppWidgetProvider {
     internal const string ActionIncrement = "com.rynex.prayer.widget.TASBIH_INCREMENT";
     internal const string ActionReset = "com.rynex.prayer.widget.TASBIH_RESET";
     internal const string ActionPresetPrevious = "com.rynex.prayer.widget.TASBIH_PRESET_PREVIOUS";
@@ -64,7 +65,7 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
             return;
         }
 
-        var ids = manager.GetAppWidgetIds(new ComponentName(context, Java.Lang.Class.FromType(typeof(TasbihWidgetProvider)))) ?? [];
+        var ids = WidgetUpdateCoordinator.Ids(context, manager, typeof(TasbihWidgetProvider), typeof(TasbihHomeWidgetProvider));
         RunInBackground(() => UpdateWidgetsAsync(context, manager, ids));
     }
 
@@ -115,7 +116,12 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         var store = AndroidWidgetEnvironment.CreateTasbihStateStore();
 
         foreach (var appWidgetId in appWidgetIds) {
-            var projectionStarted = System.Diagnostics.Stopwatch.StartNew();
+            AndroidHomeWidgetRenderer.Update(context, manager, appWidgetId, HomeWidgetKind.Tasbih, BuildProjection(store, settings, appWidgetId), settings);
+        }
+    }
+
+    /// <summary>The tasbih card's data for one placed widget (each widget keeps its own count).</summary>
+    internal static WidgetProjection BuildProjection(TasbihWidgetStateStore store, AppSettings settings, int appWidgetId) {
             var state = EnsureState(store, settings, appWidgetId);
             var preset = ResolvePreset(settings, state.PresetIndex);
             var snapshot = ProgressCalculator.BuildSnapshot(preset, state.Count);
@@ -131,8 +137,7 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
                 TasbihCount = state.Count,
                 TasbihTarget = snapshot.TotalTarget
             };
-            AndroidSharedWidgetRenderer.UpdateWidget(context, manager, appWidgetId, projection, WidgetTemplateKind.Tasbih, "tasbih", projectionStarted.ElapsedMilliseconds);
-        }
+            return projection;
     }
 
     private static async Task HandleActionAsync(Context context, int appWidgetId, string action) {
@@ -176,7 +181,8 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         };
 
         store.Save(state);
-        await UpdateWidgetsAsync(context, manager, [appWidgetId]).ConfigureAwait(false);
+        if (CustomWidgetProvider.Owns(manager, appWidgetId)) await CustomWidgetProvider.UpdateWidgetsAsync(context, manager, [appWidgetId], null).ConfigureAwait(false);
+        else await UpdateWidgetsAsync(context, manager, [appWidgetId]).ConfigureAwait(false);
     }
 
     private static TasbihWidgetState EnsureState(TasbihWidgetStateStore store, AppSettings settings, int appWidgetId) {
@@ -234,4 +240,14 @@ public sealed class TasbihWidgetProvider : AppWidgetProvider {
         return PendingIntent.GetBroadcast(context, requestCode, intent, flags)!;
     }
 }
+
+/// <summary>Home-screen twin of <see cref="TasbihWidgetProvider"/> (that one carries Samsung's lock-screen metadata).</summary>
+#if PRAY_WIDGETS
+[BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/hw_tasbih_label")]
+#else
+[BroadcastReceiver(Enabled = false, Exported = false, Label = "@string/hw_tasbih_label")]
+#endif
+[IntentFilterAttribute([AppWidgetManager.ActionAppwidgetUpdate])]
+[MetaData("android.appwidget.provider", Resource = "@xml/hw_tasbih_home_info")]
+public sealed class TasbihHomeWidgetProvider : TasbihWidgetProvider {}
 #endif

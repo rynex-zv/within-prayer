@@ -45,16 +45,29 @@
 	<PropertyGroup>
 		<EffectivePrayAutomation Condition="'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'">true</EffectivePrayAutomation>
 		<EffectivePrayAutomation Condition="'$(EffectivePrayAutomation)' == ''">false</EffectivePrayAutomation>
-		<!-- Visual Studio F5 should expose work-in-progress widgets automatically.
-		     Release remains isolated unless WidgetDevelopment is explicitly enabled. -->
-		<WidgetDevelopment Condition="'$(Configuration)' == 'Debug' and '$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
-		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">false</WidgetDevelopment>
+		<!-- Widgets (home screen, lock screen, Windows board, the widget editor) ship in every build since 2026-12-04.
+		     Pass -p:WidgetDevelopment=false to build without them. -->
+		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(EffectivePrayAutomation)' == 'true'">
 		<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>
 		<ApplicationTitle>Pray Ad Free Automation</ApplicationTitle>
 		<ApplicationId>com.rynex.prayer.automation</ApplicationId>
+	</PropertyGroup>
+
+	<!-- MSIX: `-p:WindowsPackaged=true` builds the Windows app as one MSIX that also carries the Windows 11
+	     Widgets Board provider. The plain build stays unpackaged (the ZIP download). The package writes to the same
+	     %LOCALAPPDATA%\PrayAdFree data as the unpackaged app (write virtualization is off), so switching keeps data. -->
+	<PropertyGroup Condition="'$(WindowsPackaged)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<WindowsPackageType>MSIX</WindowsPackageType>
+		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+		<AppxBundle>Never</AppxBundle>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' != ''">true</AppxPackageSigningEnabled>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' == ''">false</AppxPackageSigningEnabled>
+		<WidgetDevelopment>true</WidgetDevelopment>
+		<DefineConstants>$(DefineConstants);PRAY_MSIX</DefineConstants>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(WidgetDevelopment)' == 'true'">
@@ -122,17 +135,42 @@
 			<Link>tray.ico</Link>
 		</Content>
 		<FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+		<Content Include="Platforms\Windows\Public\widgets.txt" Link="Public\widgets.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(WindowsPackageType)' == 'MSIX'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
 		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.mp3">
 			<Link>Resources\raw\%(Filename)%(Extension)</Link>
 		</AndroidResource>
+		<!-- Notification sounds (qada reminder knock) must live in res/raw for Android notification channels. -->
+		<AndroidResource Include="Resources\Raw\NotifySounds\*.wav">
+			<Link>Resources\raw\%(Filename)%(Extension)</Link>
+		</AndroidResource>
+	</ItemGroup>
+
+	<!-- iOS plays a custom notification sound only from the main app bundle. -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+		<BundleResource Include="Resources\Raw\NotifySounds\*.wav" LogicalName="%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<ProjectReference Include="..\native-widgets\windows\PrayAdFree.WidgetProvider\PrayAdFree.WidgetProvider.csproj" />
 	</ItemGroup>
+
+	<!-- The Widgets Board starts the provider as its own process (COM server in the manifest), so the MSIX carries it
+	     self-contained in WidgetProvider\. -->
+	<PropertyGroup>
+		<WidgetProviderProject>$(MSBuildThisFileDirectory)..\native-widgets\windows\PrayAdFree.WidgetProvider\PrayAdFree.WidgetProvider.csproj</WidgetProviderProject>
+		<WidgetProviderPublishDir>$(MSBuildThisFileDirectory)obj\widget-provider\$(RuntimeIdentifier)\</WidgetProviderPublishDir>
+	</PropertyGroup>
+	<Target Name="PublishWidgetProviderForMsix" BeforeTargets="AssignTargetPaths" Condition="'$(WindowsPackageType)' == 'MSIX'">
+		<!-- A separate process: an in-build Restore of the provider would rewrite PrayAdFree.Core's assets mid-build. -->
+		<Exec Command="dotnet publish &quot;$(WidgetProviderProject)&quot; -c $(Configuration) -r $(RuntimeIdentifier) --self-contained true -p:WindowsAppSDKSelfContained=true -o &quot;$(WidgetProviderPublishDir.TrimEnd('\'))&quot; -nologo" />
+		<ItemGroup>
+			<WidgetProviderFiles Include="$(WidgetProviderPublishDir)**\*" />
+			<Content Include="@(WidgetProviderFiles)" Link="WidgetProvider\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		</ItemGroup>
+	</Target>
 	<ItemGroup>
 	  <ProjectReference Include="..\MauiWebber\MauiWebber.csproj" />
 	  <ProjectReference Include="..\PrayAdFree.Core\PrayAdFree.Core.csproj" />

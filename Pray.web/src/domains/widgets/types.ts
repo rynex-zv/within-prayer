@@ -1,4 +1,5 @@
-export type WidgetTemplate = "NextPrayer" | "DailyPrayer" | "Fasting" | "Tasbih" | "DateAndPrayer" | "QiblaBearing";
+export type WidgetTemplate = "NextPrayer" | "DailyPrayer" | "Fasting" | "Tasbih" | "DateAndPrayer" | "QiblaBearing" | "Qada"
+  | "QadaTap" | "QadaRemaining" | "QadaByPrayer" | "QadaPlan" | "QadaActivity" | "Ruler" | "SunPath" | "CalendarMonth" | "MoonPhase";
 export type WidgetDensity = "Auto" | "Compact" | "Standard" | "Detailed";
 export type WidgetTextScale = "Auto" | "Small" | "Normal" | "Large" | "ExtraLarge";
 export type WidgetPlatform = "Preview" | "Android" | "Ios" | "WindowsSystem" | "WindowsCompanion";
@@ -27,6 +28,8 @@ export type WidgetProfile = {
   revision: number;
   density: WidgetDensity;
   projection: string[];
+  /** Pieces of the Home card this widget leaves out. */
+  hidden?: string[];
   style: WidgetStyle;
   privacy: WidgetPrivacy;
   isBuiltIn: boolean;

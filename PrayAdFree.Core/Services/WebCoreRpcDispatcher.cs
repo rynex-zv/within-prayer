@@ -105,6 +105,7 @@ public sealed class WebCoreRpcDispatcher {
             "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, CurrentLanguage, new WebPrayerMonthFactory()),
             "alarm.test" => NativeAction("testAlarm", ok: false),
             "notification.test" => NativeAction("testNotification", ok: false),
+            "notification.testQada" => NativeAction("testQadaNotification", ok: false),
             "permissions.request" => NativeAction("requestPermission", ok: true),
             "permissions.requestAll" => NativeAction("requestAllPermissions", ok: true),
             "location.refresh" => NativeAction("refreshGps", ok: false),
@@ -124,6 +125,8 @@ public sealed class WebCoreRpcDispatcher {
             "widgets.getCatalog" or "widgets.getProfiles" or "widgets.createProfile" or "widgets.updateProfile" or
             "widgets.duplicateProfile" or "widgets.deleteProfile" or "widgets.getPreview" or "widgets.getInstalledInstances" or
             "widgets.assignProfile" => _widgetRpc.Execute(method, payload),
+            // Only Android can put a widget on the home screen for the user.
+            "widgets.pin" => new { requested = false },
             "widgets.companion.getState" => new { supported = false, isOpen = false, settings = _widgets.Snapshot().Companion, error = "Windows Companion is unavailable in the browser." },
             "widgets.companion.updateSettings" => UpdateWidgetCompanionSettings(payload),
             "widgets.companion.open" or "widgets.companion.close" or "widgets.companion.beginDrag" => throw new PlatformNotSupportedException("Windows Companion is unavailable in the browser."),

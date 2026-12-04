@@ -59,6 +59,11 @@ namespace Pray_Ad_Free {
                 _logger.LogEvent("CreateWindow", "beforeResolveRoot");
                 var rootPage = _startupNavigationService.CreateStartupPage();
                 _mainWindow = new Window(rootPage);
+#if WINDOWS
+                // WinUI's main window is not a Unicode window: an Arabic title came out as "????" (or cut short with a
+                // UTF-8 code page). The taskbar shows the brand name, the same name Windows shows in Start.
+                _mainWindow.Title = "Pray Ad Free";
+#endif
                 QueueStartupNotificationBootstrap("CreateWindow");
                 QueueWidgetCompanionStartup();
                 TryProcessPendingAlarmUi("CreateWindow");

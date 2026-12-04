@@ -17,7 +17,7 @@ using AndroidColor = Android.Graphics.Color;
 
 namespace Pray_Ad_Free;
 
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.Locale | ConfigChanges.LayoutDirection)]
 public class MainActivity : MauiAppCompatActivity {
     private const string BackLogTag = "PrayAdFree.Back";
     private const string WindowLogTag = "PrayAdFree.Window";
@@ -34,6 +34,30 @@ public class MainActivity : MauiAppCompatActivity {
         NotifyNotificationIntent(Intent);
         HandleAlarmPresentationIntent(Intent);
         HandleAdhanControlIntent(Intent);
+        HandleWidgetRouteIntent(Intent);
+        ApplyAppLocale();
+        LocalizationManager.LanguageChanged -= OnAppLanguageChanged;
+        LocalizationManager.LanguageChanged += OnAppLanguageChanged;
+    }
+
+    private void OnAppLanguageChanged(object? sender, EventArgs e) => RunOnUiThread(ApplyAppLocale);
+
+    /// <summary>
+    /// Tells Android the app's own language (Android 13+ per-app language), so what the system draws from the app's
+    /// resources — widget names and previews in the widget pickers, the lock-screen editor — uses the language chosen
+    /// in the app rather than the phone's. "Automatic" clears it and follows the phone.
+    /// </summary>
+    private void ApplyAppLocale() {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33) || GetSystemService(LocaleService) is not global::Android.App.LocaleManager locales) return;
+        try {
+            var language = AndroidWidgetEnvironment.LoadSettings().Language;
+            var wanted = string.IsNullOrWhiteSpace(language) || string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase)
+                ? global::Android.OS.LocaleList.EmptyLocaleList
+                : global::Android.OS.LocaleList.ForLanguageTags(language);
+            if (!Equals(locales.ApplicationLocales, wanted)) locales.ApplicationLocales = wanted;
+        } catch (Exception exception) {
+            global::Android.Util.Log.Warn("PrayAdFree.Locale", exception.ToString());
+        }
     }
 
     protected override void OnResume() {
@@ -56,6 +80,22 @@ public class MainActivity : MauiAppCompatActivity {
         NotifyNotificationIntent(intent);
         HandleAlarmPresentationIntent(intent);
         HandleAdhanControlIntent(intent);
+        HandleWidgetRouteIntent(intent);
+    }
+
+    /// <summary>A home-screen widget tap: open the app on that widget's page (Home, Qibla, Qada, a qada session).</summary>
+    private static void HandleWidgetRouteIntent(Intent? intent) {
+        var route = intent?.GetStringExtra(AndroidHomeWidgetRenderer.RouteExtra);
+        if (string.IsNullOrEmpty(route) || !route.StartsWith('/')) return;
+        intent!.RemoveExtra(AndroidHomeWidgetRenderer.RouteExtra);
+        _ = Task.Run(async () => {
+            try {
+                var page = await Pray_Ad_Free.Services.AdhanPlaybackService.WaitForMauiWebberPageAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+                if (page != null) await page.NavigateToRouteAsync(route, TimeSpan.FromSeconds(12)).ConfigureAwait(false);
+            } catch (Exception exception) {
+                global::Android.Util.Log.Warn("PrayAdFree.Widget", $"Open {route}: {exception.Message}");
+            }
+        });
     }
 
     private void ScheduleOpaqueWindowCheck(string reason) {

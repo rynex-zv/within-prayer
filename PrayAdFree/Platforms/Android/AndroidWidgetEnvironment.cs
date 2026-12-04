@@ -9,13 +9,13 @@ namespace Pray_Ad_Free.Platforms.Android;
 internal static class AndroidWidgetEnvironment {
     private static readonly Lazy<WidgetProfileService> WidgetProfiles = new(() => new WidgetProfileService(
         new JsonFileWidgetProfileRepository(WidgetStoragePaths.ProfilePath)), LazyThreadSafetyMode.ExecutionAndPublication);
-    public static AppSettings LoadSettings() {
-        var store = new FileSettingsStore(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PrayAdFree",
-            "app_settings.json"));
-        return new SettingsService(store).Load();
-    }
+    public static AppSettings LoadSettings() => CreateSettingsService().Load();
+
+    /// <summary>The app's settings file, for widget work in a process where the app's own services are not running.</summary>
+    public static SettingsService CreateSettingsService() => new(new FileSettingsStore(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "PrayAdFree",
+        "app_settings.json")));
 
     public static TasbihWidgetStateStore CreateTasbihStateStore() {
         return new TasbihWidgetStateStore(Path.Combine(

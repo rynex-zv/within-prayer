@@ -21,12 +21,12 @@ public static class PrayerAlertPlan {
         foreach (var date in new[] { today, today.AddDays(1) }) {
             var day = factory.TryBuildDay(settings, date); // polar days have no times: nothing to alert
             if (day is null) continue;
-            // Qada reminders are quiet (no adhan) and independent of the adhan switch.
+            // Qada reminders use a soft knock (never the adhan) and work even with the adhan switched off.
             foreach (var reminder in QadaService.ReminderAlerts(settings.Qada, day, today, language)) {
                 var at = LocationClock.ToUtc(reminder.Time, settings.Location.TimeZoneId);
                 if (at <= utc) continue;
                 var ms = new DateTimeOffset(at).ToUnixTimeMilliseconds();
-                items.Add((ms, new { prayer = $"qada{reminder.Index}", atUnixMilliseconds = ms, title = reminder.Title, body = reminder.Body, soundId = "adhan_silent" }));
+                items.Add((ms, new { prayer = $"qada{reminder.Index}", atUnixMilliseconds = ms, title = reminder.Title, body = reminder.Body, soundId = QadaService.ReminderSoundId, qadaPrayer = reminder.Prayer }));
             }
             if (!notifications.EnableAdhan) continue;
             foreach (var alert in planner.BuildSchedule(day, notifications)) {

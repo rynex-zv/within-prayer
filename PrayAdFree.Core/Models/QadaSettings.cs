@@ -91,6 +91,10 @@ public sealed record QadaReminders {
     public bool Enabled { get; init; }
     /// <summary>Up to three reminders a day.</summary>
     public List<QadaReminderItem> Items { get; init; } = new();
+    /// <summary>After each prayer, a reminder for the same prayer's qada ("pray Fajr, then a Fajr qada").</summary>
+    public bool EachPrayer { get; init; }
+    /// <summary>Minutes after each prayer time for <see cref="EachPrayer"/> (0–240).</summary>
+    public int EachPrayerMinutes { get; init; } = 15;
 }
 
 public sealed record QadaReminderItem {

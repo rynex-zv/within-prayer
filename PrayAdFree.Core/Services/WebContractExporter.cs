@@ -93,6 +93,7 @@ public static class WebContractExporter {
         "alarm.stop",
         "alarm.test",
         "notification.test",
+        "notification.testQada",
         "permissions.request",
         "permissions.requestAll",
         "location.refresh",
@@ -122,6 +123,7 @@ public static class WebContractExporter {
         "widgets.getPreview",
         "widgets.getInstalledInstances",
         "widgets.assignProfile",
+        "widgets.pin",
         "widgets.companion.getState",
         "widgets.companion.updateSettings",
         "widgets.companion.open",
@@ -152,7 +154,7 @@ public static class WebContractExporter {
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
         "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
-        "alarm.test" or "notification.test" or
+        "alarm.test" or "notification.test" or "notification.testQada" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or
         "adhan.sound.addCustom" or "adhan.sound.preview" or "adhan.sound.stopPreview" or "adhan.sound.removeCustom" or

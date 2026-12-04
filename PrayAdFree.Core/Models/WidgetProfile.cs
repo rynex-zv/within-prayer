@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace PrayAdFree.Core.Models;
 
 [JsonConverter(typeof(JsonStringEnumConverter<WidgetTemplateKind>))]
-public enum WidgetTemplateKind { NextPrayer, DailyPrayer, Fasting, Tasbih, DateAndPrayer, QiblaBearing }
+public enum WidgetTemplateKind { NextPrayer, DailyPrayer, Fasting, Tasbih, DateAndPrayer, QiblaBearing, Qada, QadaTap, QadaRemaining, QadaByPrayer, QadaPlan, QadaActivity, Ruler, SunPath, CalendarMonth, MoonPhase }
 
 [JsonConverter(typeof(JsonStringEnumConverter<WidgetDensity>))]
 public enum WidgetDensity { Auto, Compact, Standard, Detailed }
@@ -26,7 +26,7 @@ public sealed record WidgetStyle {
     public string SecondaryTextColor { get; init; } = "#B8FFFFFF";
     public string BackgroundColor { get; init; } = "#FF06252B";
     public string AccentColor { get; init; } = "#FF2EC4A6";
-    public int BackgroundOpacity { get; init; } = 92;
+    public int BackgroundOpacity { get; init; } = 100;
     public bool FollowAppTheme { get; init; } = true;
 }
 
@@ -42,6 +42,8 @@ public sealed record WidgetProfile {
     public long Revision { get; init; } = 1;
     public WidgetDensity Density { get; init; } = WidgetDensity.Auto;
     public IReadOnlyList<string> Projection { get; init; } = [];
+    /// <summary>Pieces of the Home card this widget leaves out (see <see cref="PrayAdFree.Core.Services.WidgetPieces"/>); empty = the card as on Home.</summary>
+    public IReadOnlyList<string> Hidden { get; init; } = [];
     public WidgetStyle Style { get; init; } = new();
     public WidgetPrivacy Privacy { get; init; } = new();
     public bool IsBuiltIn { get; init; }
@@ -51,6 +53,7 @@ public sealed record WidgetProfilePatch {
     public string? Name { get; init; }
     public WidgetDensity? Density { get; init; }
     public IReadOnlyList<string>? Projection { get; init; }
+    public IReadOnlyList<string>? Hidden { get; init; }
     public WidgetStyle? Style { get; init; }
     public WidgetPrivacy? Privacy { get; init; }
     public long? ExpectedRevision { get; init; }

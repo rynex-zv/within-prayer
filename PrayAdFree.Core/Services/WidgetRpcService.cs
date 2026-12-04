@@ -40,6 +40,8 @@ public sealed class WidgetRpcService {
     public static bool Handles(string method) => Array.IndexOf(Methods, method) >= 0;
 
     public object Execute(string method, JsonElement payload) {
+        // Android widgets (placing, choosing a widget) write the same file from outside this service.
+        _widgets.RefreshFromStorage();
         switch (method) {
             case "widgets.getCatalog":
                 return WidgetProfileService.Catalog;
@@ -132,12 +134,13 @@ public sealed class WidgetRpcService {
             var day = months.BuildDay(settings, DateOnly.FromDateTime(locationNow));
             var tomorrow = months.TryBuildDay(settings, DateOnly.FromDateTime(locationNow.AddDays(1)));
             var tasbih = TasbihService.WidgetInput(settings.Tasbih);
-            return projections.Build(day, tomorrow, settings, locationNow, language, LocationService.SourceOf(settings.Location),
-                tasbih.PresetName, tasbih.ItemText, tasbih.Count, tasbih.Target);
+            return WidgetCardData.Apply(projections.Build(day, tomorrow, settings, locationNow, language, LocationService.SourceOf(settings.Location),
+                tasbih.PresetName, tasbih.ItemText, tasbih.Count, tasbih.Target), settings, locationNow, language);
         } catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) {
-            return projections.Error(exception is PrayerTimesUnavailableException
+            // Cards that need no prayer times (qada, calendar, moon) still work without a location.
+            return WidgetCardData.Apply(projections.Error(exception is PrayerTimesUnavailableException
                 ? WebCatalog.Translate(language, PrayerTimesUnavailableException.MessageKey)
-                : exception.Message, language);
+                : exception.Message, language), settings, locationNow, language);
         }
     }
 
