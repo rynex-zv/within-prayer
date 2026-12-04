@@ -22,6 +22,7 @@ namespace Pray_Ad_Free {
     public static MauiApp CreateMauiApp() {
             LocalizationBootstrapper.EnsureInitialized();
 
+            WindowsPackagedDataMigration.Run();
             var builder = MauiApp.CreateBuilder();
             // Label tables (~33 KB) inside bridge answers are serialized once per language (same bytes as before).
             MauiWebberPage.AddJsonConverter(new PrayAdFree.Core.Services.CachedLabelsJsonConverter());
@@ -127,6 +128,17 @@ namespace Pray_Ad_Free {
                     });
                     options.AddCategory(new NotificationCategory(NotificationCategoryType.Recommendation) {
                         ActionList = new HashSet<NotificationAction> { snooze10Action, customSnoozeAction, stopAction }
+                    });
+                    // "After each prayer" qada reminders: "Prayed it" records one qada of that prayer without opening the app.
+                    options.AddCategory(new NotificationCategory(NotificationCategoryType.Reminder) {
+                        ActionList = new HashSet<NotificationAction> {
+                            new(QadaReminderActions.PrayedActionId) {
+                                Title = LocalizationManager.Translate("qadaReminderPrayedAction"),
+                                Android = new AndroidAction { LaunchAppWhenTapped = false },
+                                IOS = new iOSAction { Action = iOSActionType.None },
+                                Windows = new WindowsAction { LaunchAppWhenTapped = false, DismissWhenTapped = true }
+                            }
+                        }
                     });
                 })
                 .ConfigureFonts(fonts => {
@@ -239,7 +251,10 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<IAppPermissionCenterService>(sp => sp.GetRequiredService<AppPermissionCenterService>());
             builder.Services.AddSingleton<IStartupNavigationService, StartupNavigationService>();
 
-            return builder.Build();
+            var mauiApp = builder.Build();
+            // Here rather than in App: Android may start the process only for a notification button.
+            LocalNotificationCenter.Current.NotificationActionTapped += QadaReminderActions.OnActionTapped;
+            return mauiApp;
         }
 
         private static HttpClient CreateMauiWebberHttpClient() {

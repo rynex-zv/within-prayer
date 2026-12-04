@@ -182,7 +182,7 @@ public static class WebCatalog {
         "requestPermission" => "webPermissionRequestHandled",
         "requestAllPermissions" => "webPermissionsRequestHandled",
         "refreshGps" => "webGpsHandledByAdapter",
-        "addCustomAdhanSound" or "testNotification" or "previewSound" or "removeCustomAdhanSound" => "webNativeAdhanUnavailable",
+        "addCustomAdhanSound" or "testNotification" or "testQadaNotification" or "previewSound" or "removeCustomAdhanSound" => "webNativeAdhanUnavailable",
         _ => "webNativeActionUnavailable"
     };
 

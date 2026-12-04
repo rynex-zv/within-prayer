@@ -122,6 +122,14 @@ public sealed class WindowsNotificationQueueService : IWindowsNotificationQueueS
             .AddText(notification.Title)
             .AddText(notification.Description);
 
+        var qadaReminder = QadaService.IsReminderData(notification.ReturningData);
+        if (QadaService.ReminderPrayer(notification.ReturningData) is { } qadaPrayer) {
+            // "Prayed it" records one qada of that prayer (handled in Platforms/Windows/App.xaml.cs).
+            builder.AddButton(new AppNotificationButton(LocalizationManager.Translate("qadaReminderPrayedAction"))
+                .AddArgument("source", "prayer_schedule")
+                .AddArgument("action", "qadaPrayed")
+                .AddArgument("prayer", qadaPrayer));
+        }
         if (playFallbackAudio) {
             builder.SetAudioEvent(AppNotificationSoundEvent.Alarm);
         } else {
@@ -132,9 +140,29 @@ public sealed class WindowsNotificationQueueService : IWindowsNotificationQueueS
 
         appNotification.Tag = $"prayer_{notification.NotificationId}_{notification.NotifyTime:yyyyMMddHHmmss}";
         AppNotificationManager.Default.Show(appNotification);
+        if (qadaReminder) {
+            PlayQadaKnock(_logger);
+        }
 #else
         _ = notification;
         _ = playFallbackAudio;
 #endif
     }
+
+#if WINDOWS
+    /// <summary>Toasts of an unpackaged app can't use a custom sound file, so the toast stays muted and the app plays the knock.</summary>
+    public static void PlayQadaKnock(IAppLogger logger) {
+        try {
+            var path = Path.Combine(AppContext.BaseDirectory, "NotifySounds", QadaService.ReminderSoundFile);
+            if (!File.Exists(path)) {
+                logger.LogEvent("QadaKnockMissing", path);
+                return;
+            }
+            using var player = new System.Media.SoundPlayer(path);
+            player.Play();
+        } catch (Exception ex) {
+            logger.LogException(ex, "WindowsNotificationQueueService.PlayQadaKnock");
+        }
+    }
+#endif
 }

@@ -292,6 +292,7 @@ export const automationScenarios: ScenarioDefinition[] = [
         { name: "adhan.sound.addCustom", domain: "adhan", completion: browserOnlyFailure },
         { name: "alarm.test", domain: "alarm", completion: browserOnlyFailure },
         { name: "notification.test", domain: "notification", completion: browserOnlyFailure },
+        { name: "notification.testQada", domain: "notification", completion: browserOnlyFailure },
         { name: "permissions.request", domain: "permissions", payload: { id: "not-a-permission" }, completion: "failed" },
       ];
       for (const operation of operations) {

@@ -163,6 +163,8 @@ public sealed class PrayerAlertSettingsService {
             enableAdhan = notifications.EnableAdhan,
             mobilePrimaryAdhanType = notifications.MobilePrimaryAdhanType.ToString(),
             hideOnCloseWindows = notifications.HideOnCloseOnWindows,
+            showLockScreenStatus = _platform.Platform == "android",
+            lockScreenStatus = notifications.NextPrayerOnLockScreen,
             runBackgroundServiceWindows = notifications.RunBackgroundServiceOnWindows,
             vibration = notifications.EnableVibration,
             vibrationStrength = notifications.VibrationStrength switch { VibrationStrength.Low => "Light", VibrationStrength.High => "Strong", _ => "Medium" },
@@ -291,6 +293,7 @@ public sealed class PrayerAlertSettingsService {
             },
             EnableVibration = Bool(payload, "vibration", current.EnableVibration),
             HideOnCloseOnWindows = Bool(payload, "hideOnCloseWindows", current.HideOnCloseOnWindows),
+            NextPrayerOnLockScreen = Bool(payload, "lockScreenStatus", current.NextPrayerOnLockScreen),
             RunBackgroundServiceOnWindows = Bool(payload, "runBackgroundServiceWindows", current.RunBackgroundServiceOnWindows),
             MinutesBefore = Int(payload, "minutesBefore", current.MinutesBefore),
             VibrationStrength = String(payload, "vibrationStrength") switch {

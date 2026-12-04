@@ -12,5 +12,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260508005" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Widgets" Version="1.8.251231004" />
     <ProjectReference Include="..\..\..\PrayAdFree.Core\PrayAdFree.Core.csproj" />
+    <!-- The app's settings file, read and written the same way as the app. -->
+    <Compile Include="..\..\..\PrayAdFree\Services\FileSettingsStore.cs" Link="FileSettingsStore.cs" />
   </ItemGroup>
 </Project>

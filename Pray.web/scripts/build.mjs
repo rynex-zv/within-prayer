@@ -368,6 +368,10 @@ if (!phone) {
   const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
   await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
   await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
+  // Notification sounds (the qada reminder knock), shared with the native apps.
+  const soundsSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'NotifySounds');
+  await rm(resolve(process.cwd(), distDir, 'sounds'), { recursive: true, force: true });
+  await cp(soundsSource, resolve(process.cwd(), distDir, 'sounds'), { recursive: true });
 }
 await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : [])]);
 if (!love) {

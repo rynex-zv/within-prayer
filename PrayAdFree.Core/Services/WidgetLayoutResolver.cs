@@ -93,13 +93,27 @@ public sealed class WidgetLayoutResolver {
                 case "tasbihReset": AddAction(actions, host, "tasbih.reset", WidgetProjectionFactory.Text("reset", projection.Language), "prayadfree://tasbih/reset", WidgetProjectionFactory.Text("reset", projection.Language)); break;
                 case "qiblaBearing": AddText(texts, field, $"{projection.QiblaBearingDegrees}°", "bearing", true); break;
                 case "openQibla": AddAction(actions, host, "qibla.open", WidgetProjectionFactory.Text("qibla", projection.Language), "prayadfree://qibla", WidgetProjectionFactory.Text("qibla", projection.Language)); break;
+                case "qadaToday":
+                    AddText(texts, field, projection.QadaTodayLabel, "caption", false);
+                    AddText(texts, field, projection.QadaToday, "count", true);
+                    break;
+                case "qadaRemaining": AddText(texts, field, projection.QadaRemaining, "caption", false); break;
+                case "qadaPlanRows":
+                    foreach (var row in projection.QadaRows.Take(Math.Max(0, capacity - texts.Count - rows.Count))) AddRow(rows, $"qada-{row.Id}", row.Name, row.Time, row.IsNext);
+                    break;
+                case "qadaPrayNext":
+                    if (!string.IsNullOrEmpty(projection.QadaNextPrayerId)) {
+                        AddAction(actions, host, "qada.prayNext", $"+1 {projection.QadaNextPrayerName}", "prayadfree://qada", $"+1 {projection.QadaNextPrayerName}");
+                    }
+                    break;
+                case "openQada": AddAction(actions, host, "qada.open", projection.QadaTodayLabel, "prayadfree://qada", projection.QadaTodayLabel); break;
             }
             if (texts.Count + rows.Count > capacity) {
                 while (texts.Count + rows.Count > capacity) {
                     if (rows.Count > 0) rows.RemoveAt(rows.Count - 1); else texts.RemoveAt(texts.Count - 1);
                 }
                 omitted.Add(field);
-            } else if (!intentionallySuppressed && usedBefore == texts.Count + rows.Count && field is not "tasbihIncrement" and not "tasbihReset" and not "openQibla") {
+            } else if (!intentionallySuppressed && usedBefore == texts.Count + rows.Count && field is not "tasbihIncrement" and not "tasbihReset" and not "openQibla" and not "qadaPrayNext" and not "openQada" and not "qadaPlanRows" and not "qadaRemaining") {
                 omitted.Add(field);
             }
         }

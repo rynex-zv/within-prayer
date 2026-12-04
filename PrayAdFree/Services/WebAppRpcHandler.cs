@@ -224,6 +224,7 @@ public sealed class NativeAppBackend {
             "alarm.stop" => await StopAlarmAsync().ConfigureAwait(false),
             "alarm.test" => QueuePlatformOperation(method, "alarm", payload, () => TestAdhanAlarmAsync(payload)),
             "notification.test" => QueuePlatformOperation(method, "notification", payload, () => TestAdhanNotificationAsync(payload)),
+            "notification.testQada" => QueuePlatformOperation(method, "notification", payload, TestQadaNotificationAsync),
             "permissions.request" => QueuePlatformOperation(method, "permissions", payload, () => RequestPermissionAsync(payload)),
             "permissions.requestAll" => QueuePlatformOperation(method, "permissions", payload, RequestAllPermissionsAsync),
             "location.refresh" => QueuePlatformOperation(method, "location", payload, () => RefreshLocationAsync(payload)),
@@ -242,6 +243,11 @@ public sealed class NativeAppBackend {
             "widgets.getCatalog" or "widgets.getProfiles" or "widgets.createProfile" or "widgets.updateProfile" or
             "widgets.duplicateProfile" or "widgets.deleteProfile" or "widgets.getPreview" or "widgets.getInstalledInstances" or
             "widgets.assignProfile" => _widgetRpc.Execute(method, payload),
+#if ANDROID
+            "widgets.pin" => new { requested = await CustomWidgetPinning.RequestAsync(CorePayload.String(payload, "profileId") ?? "").ConfigureAwait(false) },
+#else
+            "widgets.pin" => new { requested = false },
+#endif
             "widgets.companion.getState" => _windowsWidgetCompanion.GetState(),
             "widgets.companion.updateSettings" => await UpdateWidgetCompanionSettingsAsync(payload, cancellationToken).ConfigureAwait(false),
             "widgets.companion.open" => await _windowsWidgetCompanion.OpenAsync(cancellationToken).ConfigureAwait(false),
@@ -620,9 +626,18 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<PlatformOperationCompletion> TestAdhanNotificationAsync(JsonElement payload) {
-        var id = ReadString(payload, "id") ?? _settingsService.Load().Notifications.SoundKey;
-        var started = AutomationRuntimeEnabled() || await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false);
+        var settings = _settingsService.Load();
+        var id = ReadString(payload, "id") ?? settings.Notifications.SoundKey;
+        // Windows posts prayer toasts through its own queue, so there the test stays a direct play.
+        var started = AutomationRuntimeEnabled() || (OperatingSystem.IsWindows()
+            ? await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false)
+            : await LocalNotificationScheduler.ShowAdhanNotificationTestAsync(settings, id, _logger).ConfigureAwait(false));
         return new PlatformOperationCompletion(new { ok = started, simulated = AutomationRuntimeEnabled(), action = "testNotification", id }, null);
+    }
+
+    private async Task<PlatformOperationCompletion> TestQadaNotificationAsync() {
+        var shown = AutomationRuntimeEnabled() || await LocalNotificationScheduler.ShowQadaReminderTestAsync(_logger).ConfigureAwait(false);
+        return new PlatformOperationCompletion(new { ok = shown, simulated = AutomationRuntimeEnabled(), action = "testQadaNotification" }, null);
     }
 
     private object QueuePlatformOperation(
@@ -819,6 +834,7 @@ public sealed class NativeAppBackend {
         MobilePrimaryAdhanType = current.MobilePrimaryAdhanType,
         EnableVibration = current.EnableVibration,
         HideOnCloseOnWindows = current.HideOnCloseOnWindows,
+        NextPrayerOnLockScreen = current.NextPrayerOnLockScreen,
         RunBackgroundServiceOnWindows = current.RunBackgroundServiceOnWindows,
         MinutesBefore = current.MinutesBefore,
         AdhanVolume = current.AdhanVolume,

@@ -979,7 +979,9 @@ public class MauiWebberPage : ContentPage {
               function runNavigation(direction) {
                 var nav = window.mauiWebber && window.mauiWebber.navigation;
                 var handler = nav && nav[direction];
-                if (typeof handler === 'function' && handler() === true) return true;
+                // The page keeps its own history: when it says there is nothing to go back to, the app closes (never
+                // history.back(), which would land on the WebView's first entry, about:blank, a white screen).
+                if (typeof handler === 'function') return handler() === true;
                 if (dispatchNavigation(direction)) return true;
                 return browserGo(direction);
               }
