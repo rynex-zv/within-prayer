@@ -101,6 +101,7 @@ export const platformIntents = {
   removeCustomAdhanSound: (id: string) => executeInteractiveCommand("adhan.sound.removeCustom", { id }),
   testAlarm: () => executeInteractiveCommand("alarm.test"),
   testNotification: () => executeInteractiveCommand("notification.test"),
+  testQadaNotification: () => executeInteractiveCommand("notification.testQada"),
   openEmail: (to: string) => executeInteractiveCommand("external.openEmail", { to }),
   call: (number: string) => executeInteractiveCommand("external.call", { number }),
   openUrl: (url: string) => executeInteractiveCommand("external.openUrl", { url }),

@@ -30,6 +30,8 @@ namespace Pray_Ad_Free.WinUI {
         private bool _safeStartupMode;
         private bool _startupStabilityMarked;
         private bool _windowsNavigationAcceleratorsInstalled;
+        private FileSystemWatcher? _openRequestWatcher;
+        private static readonly string DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrayAdFree");
 
         public App() {
             Trace("WinUI.App.ctor:start");
@@ -56,6 +58,13 @@ namespace Pray_Ad_Free.WinUI {
 
         private static void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args) {
             try {
+                if (args.Arguments is System.Collections.IDictionary arguments &&
+                    arguments["action"]?.ToString() == "qadaPrayed" &&
+                    arguments["prayer"]?.ToString() is { } prayer) {
+                    _ = global::Pray_Ad_Free.Services.QadaReminderActions.RecordPrayedAsync(prayer, null);
+                    return;
+                }
+
                 if (!IsControlNotificationInvocation(args)) {
                     return;
                 }
@@ -114,7 +123,50 @@ namespace Pray_Ad_Free.WinUI {
                 Trace($"WinUI.OnLaunched:HookBackgroundBehavior:exception {ex}");
             }
 
+            try {
+                WatchOpenRequests();
+            } catch (Exception ex) {
+                Trace($"WinUI.OnLaunched:WatchOpenRequests:exception {ex}");
+            }
+
             _ = MarkStartupStableAfterDelayAsync();
+        }
+
+        /// <summary>
+        /// The Widgets Board's "Customize" asks the app to open its widget settings (<see cref="WindowsOpenRequest"/>):
+        /// once at start, and whenever the request file appears while the app runs.
+        /// </summary>
+        private void WatchOpenRequests() {
+            Directory.CreateDirectory(DataRoot);
+            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            void Take() => dispatcher.TryEnqueue(() => _ = OpenRequestedRouteAsync());
+            _openRequestWatcher = new FileSystemWatcher(DataRoot, WindowsOpenRequest.FileName) {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite
+            };
+            _openRequestWatcher.Created += (_, _) => Take();
+            _openRequestWatcher.Renamed += (_, _) => Take();
+            _openRequestWatcher.Changed += (_, _) => Take();
+            _openRequestWatcher.EnableRaisingEvents = true;
+            Take();
+        }
+
+        private async Task OpenRequestedRouteAsync() {
+            var route = WindowsOpenRequest.TryTake(DataRoot);
+            if (route == null) return;
+            Trace($"WinUI.OpenRequest:{route}");
+            RestoreWindow();
+            for (var attempt = 0; attempt < 40; attempt++) {
+                var shell = Microsoft.Maui.Controls.Shell.Current;
+                var page = shell?.CurrentPage as MauiWebberPage
+                    ?? shell?.CurrentItem?.CurrentItem?.Navigation?.NavigationStack.LastOrDefault() as MauiWebberPage
+                    ?? Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page as MauiWebberPage;
+                if (page != null) {
+                    await page.NavigateToRouteAsync(route, TimeSpan.FromSeconds(12)).ConfigureAwait(true);
+                    return;
+                }
+                await Task.Delay(250).ConfigureAwait(true);
+            }
+            Trace("WinUI.OpenRequest:noWebPage");
         }
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -197,7 +249,7 @@ namespace Pray_Ad_Free.WinUI {
         }
 
         private static MauiWebberPage? TryGetCurrentMauiWebberPage() {
-            var shell = Shell.Current;
+            var shell = Microsoft.Maui.Controls.Shell.Current;
             if (shell == null) {
                 return null;
             }

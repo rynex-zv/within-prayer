@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { EditableSetting, OptionButtons, SectionBlock, StatusLine } from "@/components/SettingsFormControls";
 import { Picker } from "@/components/Picker";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { patchSettingsSection, platformIntents } from "@/client/applicationClient";
+import { nativeBackendReady, patchSettingsSection, platformIntents } from "@/client/applicationClient";
+import { BUILTIN_ADHAN_BYTES, BUNDLED_WEB_ADHAN, browserAdhanNeedsDownload, downloadBrowserAdhan, downloadedBrowserAdhans, removeBrowserAdhanDownload } from "@/native/browserAdhanSounds";
 
 export const Route = createFileRoute("/settings/adhan")({
   component: AdhanPage,
@@ -48,6 +49,13 @@ function AdhanPage() {
   const [status, setStatus] = useState("ready");
   const [errorMessage, setErrorMessage] = useState("");
   const [playingSoundId, setPlayingSoundId] = useState<string | null>(null);
+  // Web only: the app ships one adhan; the others are downloads kept in Cache Storage.
+  const webDownloads = !nativeBackendReady();
+  const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
+  const [downloading, setDownloading] = useState<string | null>(null);
+  useEffect(() => {
+    if (webDownloads) void downloadedBrowserAdhans().then(setDownloaded).catch(() => undefined);
+  }, [webDownloads]);
 
   if (!data) return null;
 
@@ -138,6 +146,27 @@ function AdhanPage() {
     else setPlayingSoundId(stopping ? null : id);
   };
 
+  const needsDownload = (id: string) => webDownloads && browserAdhanNeedsDownload(id) && !downloaded.has(id);
+
+  const downloadSound = async (id: string) => {
+    setDownloading(id);
+    setErrorMessage("");
+    try {
+      await downloadBrowserAdhan(id);
+      setDownloaded(await downloadedBrowserAdhans());
+    } catch {
+      setErrorMessage(t("adhanDownloadFailed"));
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const removeDownload = async (id: string) => {
+    if (playingSoundId === id) await previewSound(id);
+    await removeBrowserAdhanDownload(id);
+    setDownloaded(await downloadedBrowserAdhans());
+  };
+
   const calculationMethods = data.calculationMethods!;
   const madhhabs = data.madhhabs!;
   const highLatitudeRules = data.highLatitudeRules!;
@@ -163,17 +192,34 @@ function AdhanPage() {
           {t("addCustomSound")}
 			  </button>
         <div className="space-y-2">
+          {webDownloads ? (
+            <p className="text-xs text-muted-foreground" data-selector-name="adhan:web-downloads-hint">
+              {t("adhanWebDownloadsHint").replaceAll("{0}", data.sounds.find((sound) => sound.id === BUNDLED_WEB_ADHAN)?.label ?? BUNDLED_WEB_ADHAN)}
+            </p>
+          ) : null}
           {data.sounds.map((sound) => (
             <div key={sound.id} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 rounded-md border border-border bg-background p-2 text-sm">
               <span>{sound.label}</span>
-              <button type="button" onClick={() => patch({ ...data, sounds: data.sounds.map((item) => ({ ...item, selected: item.id === sound.id })) })} className="rounded-md border border-border px-2 py-1 text-xs" data-selector-name={`adhan:sound-select:${sound.id}`}>
-                {sound.selected ? t("selected") : t("select")}
-              </button>
-              <button type="button" disabled={sound.canPreview === false} onClick={() => void previewSound(sound.id)} className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-40" data-selector-name={`adhan:sound-play:${sound.id}`}>
-                {playingSoundId === sound.id ? t("Stop") : t("play")}
-              </button>
+              {needsDownload(sound.id) ? (
+                <button type="button" disabled={downloading !== null} onClick={() => void downloadSound(sound.id)} className="col-span-2 rounded-md border border-border px-2 py-1 text-xs disabled:opacity-40" data-selector-name={`adhan:sound-download:${sound.id}`}>
+                  {downloading === sound.id ? t("adhanDownloading") : t("adhanDownload").replace("{0}", formatMegabytes(BUILTIN_ADHAN_BYTES[sound.id]))}
+                </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => patch({ ...data, sounds: data.sounds.map((item) => ({ ...item, selected: item.id === sound.id })) })} className="rounded-md border border-border px-2 py-1 text-xs" data-selector-name={`adhan:sound-select:${sound.id}`}>
+                    {sound.selected ? t("selected") : t("select")}
+                  </button>
+                  <button type="button" disabled={sound.canPreview === false} onClick={() => void previewSound(sound.id)} className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-40" data-selector-name={`adhan:sound-play:${sound.id}`}>
+                    {playingSoundId === sound.id ? t("Stop") : t("play")}
+                  </button>
+                </>
+              )}
               {sound.isCustom ? (
                 <button type="button" onClick={() => void removeCustomSound(sound.id)} className="rounded-md border border-border px-2 py-1 text-xs" data-selector-name={`adhan:sound-remove:${sound.id}`}>
+                  {t("remove")}
+                </button>
+              ) : webDownloads && downloaded.has(sound.id) ? (
+                <button type="button" onClick={() => void removeDownload(sound.id)} className="rounded-md border border-border px-2 py-1 text-xs" data-selector-name={`adhan:sound-remove-download:${sound.id}`}>
                   {t("remove")}
                 </button>
               ) : <span />}
@@ -385,4 +431,11 @@ function ReminderEditor({
       </div>
     </div>
   );
+}
+
+/** "7.2 MB", with the browser's number formatting for the current locale. */
+function formatMegabytes(bytes: number | undefined): string {
+  if (!bytes) return "";
+  // First-strong isolates keep "7.2 MB" in order inside right-to-left labels.
+  return `⁨${(bytes / 1_000_000).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 1 })} MB⁩`;
 }

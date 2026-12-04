@@ -90,11 +90,5 @@ public sealed class LocationProvider : ILocationProvider {
         }
     }
 
-    private static Task<PermissionStatus> CheckLocationPermissionAsync() {
-        if (MainThread.IsMainThread) {
-            return Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-        }
-
-        return MainThread.InvokeOnMainThreadAsync(() => Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>());
-    }
+    private static Task<PermissionStatus> CheckLocationPermissionAsync() => LocationPermissionStatus.CheckAsync();
 }

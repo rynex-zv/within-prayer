@@ -309,14 +309,14 @@ public sealed class PrayerScheduleService {
         return new DateTimeOffset(LocationClock.ToUtc(locationTime, timeZoneId)).ToUnixTimeMilliseconds();
     }
 
-    private static int HijriMonthNumber(string name) {
+    internal static int HijriMonthNumber(string name) {
         for (var index = 0; index < HijriMonthNames.Length; index++) {
             if (string.Equals(HijriMonthNames[index], name, StringComparison.OrdinalIgnoreCase)) return index + 1;
         }
         return 0;
     }
 
-    private static string HijriMonthLabel(int number, string fallback, string language) =>
+    internal static string HijriMonthLabel(int number, string fallback, string language) =>
         number is >= 1 and <= 12 ? WebCatalog.Translate(language, $"hijriMonth_{number}") : fallback;
 
     public static string LocalizedHijri(HijriDate hijri, string language) =>

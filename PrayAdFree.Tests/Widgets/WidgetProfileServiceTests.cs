@@ -6,6 +6,33 @@ namespace PrayAdFree.Tests.Widgets;
 
 public sealed class WidgetProfileServiceTests {
     [Fact]
+    public void CustomWidgetKeepsHiddenPiecesAndColorsAcrossReload() {
+        var repository = new InMemoryWidgetProfileRepository();
+        var service = new WidgetProfileService(repository);
+        var created = service.Create(WidgetTemplateKind.DailyPrayer, "Mine");
+        var updated = service.Update(created.Id, new WidgetProfilePatch {
+            Hidden = ["sunrise"],
+            Style = new WidgetStyle { FollowAppTheme = false, BackgroundColor = "#FF3A1D5C", AccentColor = "#FFEFA831", BackgroundOpacity = 60 },
+            ExpectedRevision = created.Revision
+        });
+
+        Assert.Equal(["sunrise"], updated.Hidden);
+        var reloaded = new WidgetProfileService(repository).Find(created.Id);
+        Assert.Equal(["sunrise"], reloaded.Hidden);
+        Assert.False(reloaded.Style.FollowAppTheme);
+        Assert.Equal(60, reloaded.Style.BackgroundOpacity);
+    }
+
+    [Fact]
+    public void CustomWidgetRejectsUnknownPiecesAndEmptyCards() {
+        var service = new WidgetProfileService(new InMemoryWidgetProfileRepository());
+        var fasting = service.Create(WidgetTemplateKind.Fasting, "Fast");
+        Assert.Throws<ArgumentException>(() => service.Update(fasting.Id, new WidgetProfilePatch { Hidden = ["imsak", "iftar"] }));
+        Assert.Throws<ArgumentException>(() => service.Update(fasting.Id, new WidgetProfilePatch { Hidden = ["countdown"] }));
+        Assert.Equal(["iftar"], service.Update(fasting.Id, new WidgetProfilePatch { Hidden = ["iftar"] }).Hidden);
+    }
+
+    [Fact]
     public void LegacyDocumentWithMissingCompanionAndNullEntriesMigratesWithoutCrashing() {
         var legacy = new WidgetProfileDocument {
             Profiles = [null!],
@@ -16,7 +43,7 @@ public sealed class WidgetProfileServiceTests {
         var service = new WidgetProfileService(new InMemoryWidgetProfileRepository(legacy));
         var migrated = service.Snapshot();
 
-        Assert.Equal(6, migrated.Profiles.Count);
+        Assert.Equal(WidgetProfileService.Catalog.Count, migrated.Profiles.Count);
         Assert.Empty(migrated.Assignments);
         Assert.Equal("default-next-prayer", migrated.Companion.ProfileId);
         Assert.False(migrated.Companion.StartWithWindows);
@@ -109,13 +136,21 @@ public sealed class WidgetProfileServiceTests {
     }
 
     [Fact]
-    public void CreatesSixStrictBuiltInProfiles() {
+    public void StoredProfilesFromBeforeQadaGainTheQadaBuiltIn() {
+        var older = new WidgetProfileService(new InMemoryWidgetProfileRepository()).Snapshot();
+        var withoutQada = older with { Profiles = older.Profiles.Where(item => item.Template != WidgetTemplateKind.Qada).ToArray() };
+        var service = new WidgetProfileService(new InMemoryWidgetProfileRepository(withoutQada));
+        Assert.Single(service.Snapshot().Profiles, item => item.IsBuiltIn && item.Template == WidgetTemplateKind.Qada);
+    }
+
+    [Fact]
+    public void CreatesSevenStrictBuiltInProfiles() {
         var service = Create();
 
-        Assert.Equal(6, WidgetProfileService.Catalog.Count);
-        Assert.Equal(6, service.Snapshot().Profiles.Count);
+        Assert.Equal(16, WidgetProfileService.Catalog.Count);
+        Assert.Equal(16, service.Snapshot().Profiles.Count);
         Assert.All(service.Snapshot().Profiles, profile => Assert.True(profile.IsBuiltIn));
-        Assert.Equal(6, service.Snapshot().Profiles.Select(item => item.Template).Distinct().Count());
+        Assert.Equal(16, service.Snapshot().Profiles.Select(item => item.Template).Distinct().Count());
     }
 
     [Fact]

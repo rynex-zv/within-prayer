@@ -118,6 +118,8 @@ public sealed class QadaService {
         var plan = qada.Plan ?? new QadaPlan();
         var reminders = qada.Reminders ?? new QadaReminders();
         if (reminders.Items is null) reminders = reminders with { Items = new() };
+        // Saved before "after each prayer" existed: the reader leaves the minutes at 0, not the default.
+        if (!reminders.EachPrayer && reminders.EachPrayerMinutes == 0) reminders = reminders with { EachPrayerMinutes = 15 };
         if (plan.RestDays is null || plan.Mode is null || plan.FinishBy is null || plan.Distribution is null) {
             plan = plan with {
                 RestDays = plan.RestDays ?? new(), Mode = plan.Mode ?? "none", FinishBy = plan.FinishBy ?? "", Distribution = plan.Distribution ?? "balanced"
@@ -215,10 +217,13 @@ public sealed class QadaService {
             todayPlan = TodayPlanView(TodayPlan(qada, today, shown, prayedToday)),
             reminders = new {
                 enabled = qada.Reminders.Enabled,
-                items = qada.Reminders.Items.Select(item => new { anchor = item.Anchor, time = item.Time, minutes = item.Minutes }).ToArray()
+                items = qada.Reminders.Items.Select(item => new { anchor = item.Anchor, time = item.Time, minutes = item.Minutes }).ToArray(),
+                eachPrayer = qada.Reminders.EachPrayer,
+                eachPrayerMinutes = qada.Reminders.EachPrayerMinutes
             },
             forecast = Forecast(qada, today, shown.Sum(bucket => (long)bucket.Remaining), quiet),
             activity = Activity(qada, today),
+            milestone = Milestone(qada, today),
             lastAction
         };
     }
@@ -272,7 +277,9 @@ public sealed class QadaService {
                 ["enabled"] = qada.Reminders.Enabled,
                 ["items"] = new JsonArray(qada.Reminders.Items.Select(item => (JsonNode)new JsonObject {
                     ["anchor"] = item.Anchor, ["time"] = item.Time, ["minutes"] = item.Minutes
-                }).ToArray())
+                }).ToArray()),
+                ["eachPrayer"] = qada.Reminders.EachPrayer,
+                ["eachPrayerMinutes"] = qada.Reminders.EachPrayerMinutes
             },
             ["segments"] = segments,
             ["entries"] = entries,
@@ -360,7 +367,12 @@ public sealed class QadaService {
         if (root.TryGetProperty("reminders", out var remindersNode)) {
             reminders = new QadaReminders {
                 Enabled = Flag(remindersNode, "enabled"),
-                Items = ReadReminderItems(Get(remindersNode, "items", JsonValueKind.Array)) ?? throw Bad()
+                Items = ReadReminderItems(Get(remindersNode, "items", JsonValueKind.Array)) ?? throw Bad(),
+                // Added later again: older backups have neither field.
+                EachPrayer = remindersNode.TryGetProperty("eachPrayer", out _) && Flag(remindersNode, "eachPrayer"),
+                EachPrayerMinutes = remindersNode.TryGetProperty("eachPrayerMinutes", out var eachMinutes)
+                    ? (eachMinutes.TryGetInt32(out var value) && value is >= 0 and <= 240 ? value : throw Bad())
+                    : 15
             };
         }
 
@@ -497,18 +509,170 @@ public sealed class QadaService {
         return new { from = Date(spans.Min()), to = Date(spans.Max()), pacePerDay = Math.Round(paces.Max(), 1) };
     }
 
+    // ---------- OS home-screen widget ----------
+
+    /// <summary>What the native qada widget shows, in the person's language. Never what is owed in quiet mode.</summary>
+    public sealed record WidgetView(string Today, string TodayLabel, string Remaining, IReadOnlyList<WidgetPrayerRow> Rows, string NextPrayerId, string NextPrayerName);
+
+    public static WidgetView Widget(QadaSettings? stored, DateTime today, string language) {
+        var qada = Normalize(stored);
+        var enabled = Enabled(qada).ToHashSet(StringComparer.Ordinal);
+        var shown = Buckets(qada).Where(bucket => enabled.Contains(bucket.Id)).ToArray();
+        var prayedToday = PrayedOn(qada, DateOnly.FromDateTime(today));
+        var plan = TodayPlan(qada, today.Date, shown, prayedToday);
+        var active = plan is { Rest: false, Finished: false, Expired: false } && plan.Counts.Count > 0 ? plan : null;
+        string Name(string id) => WebCatalog.Translate(language, id);
+        string N(long value) => value.ToString(CultureInfo.InvariantCulture);
+        if (shown.All(bucket => bucket.Owed == 0 && bucket.Prayed == 0)) {
+            return new WidgetView("0", WebCatalog.Translate(language, "qadaWidgetEmpty"), "", [], "", "");
+        }
+        var rows = active is null ? [] : Prayers.Where(id => active.Counts.GetValueOrDefault(id) > 0).Select(id => {
+            var count = active.Counts[id];
+            var done = prayedToday.GetValueOrDefault(id) >= count;
+            return new WidgetPrayerRow { Id = id, Name = Name(id), Time = done ? $"{N(count)} ✓" : $"{N(Math.Max(0, prayedToday.GetValueOrDefault(id)))} / {N(count)}", IsNext = done };
+        }).ToArray();
+        var total = active?.Counts.Values.Sum() ?? 0;
+        var todayText = active is null ? N(Math.Max(0, prayedToday.Values.Sum())) : active.Complete ? $"{N(total)} ✓" : $"{N(active.Done)} / {N(total)}";
+        var next = active is not null
+            ? rows.FirstOrDefault(row => !row.IsNext)?.Id ?? ""
+            : shown.FirstOrDefault(bucket => bucket.Id != "witr" && bucket.Remaining > 0)?.Id ?? "";
+        var remaining = shown.Sum(bucket => (long)bucket.Remaining);
+        var remainingText = qada.Preferences.QuietMode || remaining == 0 ? "" : WebCatalog.Translate(language, "qadaRemainingPrayers").Replace("{n}", N(remaining));
+        return new WidgetView(todayText, WebCatalog.Translate(language, active is null ? "qadaWidgetToday" : "qadaWidgetPlan"), remainingText, rows,
+            next, next == "" ? "" : Name(next));
+    }
+
+    /// <summary>
+    /// What the tracker's Home cards show (QadaWidgets.tsx), for home-screen and board widgets: the same numbers as
+    /// the tracker, and in quiet mode nothing that is owed.
+    /// </summary>
+    public static WidgetQadaData WidgetCards(QadaSettings? stored, DateTime today, string language) {
+        var qada = Normalize(stored);
+        string T(string key) => WebCatalog.Translate(language, key);
+        string Fill(string key, long n) => T(key).Replace("{n}", n.ToString(CultureInfo.InvariantCulture));
+        var enabled = Enabled(qada).ToHashSet(StringComparer.Ordinal);
+        var shown = Buckets(qada).Where(bucket => enabled.Contains(bucket.Id)).ToArray();
+        var prayedToday = PrayedOn(qada, DateOnly.FromDateTime(today));
+        var plan = TodayPlan(qada, today.Date, shown, prayedToday);
+        var quiet = qada.Preferences.QuietMode;
+        var owed = shown.Sum(bucket => (long)bucket.Owed);
+        var remaining = shown.Sum(bucket => (long)bucket.Remaining);
+        var prayed = shown.Sum(bucket => (long)bucket.Prayed);
+        var finished = !quiet && owed > 0 && remaining == 0;
+        var showPrayed = quiet || owed == 0;
+        var headline = finished ? T("qadaWidgetFinished")
+            : showPrayed ? Fill("qadaPrayedTotal", prayed)
+            : qada.Preferences.ShowAsDays ? Fill("qadaRemainingDays", shown.Select(bucket => bucket.Remaining).DefaultIfEmpty(0).Max())
+            : Fill("qadaRemainingPrayers", remaining);
+        var week = Math.Max(0, qada.Entries.Where(entry => entry.Kind == "prayed" && InLastDays(entry.Day, today, 7)).Sum(entry => (long)entry.Counts.Values.Sum()));
+        var state = plan is null || plan.Mode == "none" ? "none" : plan.Finished ? "finished" : plan.Rest ? "rest" : plan.Expired ? "expired" : "active";
+        var active = state == "active" && plan!.Counts.Count > 0 ? plan : null;
+        var total = active?.Counts.Values.Sum() ?? 0;
+        var from = today.Date.AddDays(1 - ActivityDays);
+        var activity = new long[ActivityDays];
+        foreach (var entry in qada.Entries) {
+            if (entry.Kind != "prayed" || !DateTime.TryParseExact(entry.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
+            var index = (int)(day - from).TotalDays;
+            if (index is >= 0 and < ActivityDays) activity[index] += entry.Counts.Values.Sum(value => (long)value);
+        }
+        return new WidgetQadaData {
+            HasData = qada.Entries.Count > 0 || qada.Segments.Count > 0,
+            Quiet = quiet,
+            Prayers = shown.Select(bucket => new WidgetQadaPrayer {
+                Id = bucket.Id,
+                Name = T(bucket.Id),
+                Owed = quiet ? null : bucket.Owed,
+                Prayed = bucket.Prayed,
+                PrayedToday = prayedToday.GetValueOrDefault(bucket.Id),
+                Planned = active?.Counts.GetValueOrDefault(bucket.Id) ?? 0
+            }).ToArray(),
+            Headline = headline,
+            Finished = finished,
+            PrayedTotal = showPrayed ? "" : Fill("qadaPrayedTotal", prayed),
+            PrayedThisWeek = Fill("qadaPrayedThisWeek", week),
+            PrayedToday = Fill("qadaPrayedTodayCount", prayedToday.Values.Sum()),
+            FullDayLabel = T("qadaFullDay"),
+            EmptyText = T("qadaWidgetEmpty"),
+            PlanState = state,
+            PlanProgress = active is null || total <= 0 ? "" : active.Complete ? $"{total} ✓" : $"{active.Done} / {total}",
+            PlanComplete = active?.Complete == true,
+            PlanMessage = state switch {
+                "none" => T("qadaWidgetNoPlan"),
+                "finished" => T("qadaWidgetFinished"),
+                "rest" => T("qadaRestDay"),
+                "expired" => T("qadaPlanExpired"),
+                _ => ""
+            },
+            ActivityFrom = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Activity = activity.Select(count => (int)Math.Clamp(count, 0, int.MaxValue)).ToArray()
+        };
+    }
+
+    // ---------- Milestones ----------
+
+    /// <summary>Days made up are counted in whole days of the five prayers; a year is 365 of them.</summary>
+    public const int MilestoneEvery = 30;
+    public const int MilestoneYear = 365;
+    private const int MilestoneRecentDays = 14;
+
+    /// <summary>
+    /// The latest gentle marker: the first full day made up, then every 30 days, and every year. A day counts once
+    /// each of the five prayers has one more made up (Witr is not needed). Undo and revert count back, and the date
+    /// is when the marker was last reached. Never a streak and never anything about what is owed.
+    /// </summary>
+    private static object? Milestone(QadaSettings qada, DateTime today) {
+        var fard = Prayers.Where(id => id != "witr").ToArray();
+        var running = fard.ToDictionary(id => id, _ => 0L);
+        var marker = 0L;
+        string? reachedOn = null;
+        foreach (var entry in qada.Entries.Where(entry => entry.Kind == "prayed").OrderBy(entry => entry.At)) {
+            foreach (var id in fard) running[id] += entry.Counts.GetValueOrDefault(id);
+            var days = Math.Max(0, running.Values.Min());
+            var reached = MilestoneFor(days);
+            if (reached > marker) reachedOn = entry.Day;
+            marker = reached;
+        }
+        if (marker == 0 || reachedOn is null) return null;
+        var on = DateTime.ParseExact(reachedOn, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return new {
+            days = marker,
+            years = marker % MilestoneYear == 0 ? marker / MilestoneYear : 0,
+            reachedOn,
+            recent = (today.Date - on.Date).TotalDays is >= 0 and <= MilestoneRecentDays
+        };
+    }
+
+    private static long MilestoneFor(long days) {
+        if (days <= 0) return 0;
+        var best = days >= MilestoneEvery ? days / MilestoneEvery * MilestoneEvery : 1;
+        var years = days / MilestoneYear * MilestoneYear;
+        return Math.Max(best, years);
+    }
+
     // ---------- Reminders ----------
 
     public static readonly string[] ReminderAnchors = ["time", "fajr", "dhuhr", "asr", "maghrib", "isha"];
     public const int MaxReminders = 3;
+    /// <summary>The reminder sound: a soft double knock. Native hosts ship <see cref="ReminderSoundFile"/>; the browser plays it by id.</summary>
+    public const string ReminderSoundId = "qada_soft_knock";
+    public const string ReminderSoundFile = "qada_soft_knock.wav";
+    /// <summary>Marks a qada reminder notification, so hosts can play the knock and open the tracker when tapped.</summary>
+    public const string ReminderReturningData = "qada.reminder";
 
     private static QadaSettings SetReminders(QadaSettings qada, JsonElement payload) {
         var reminders = qada.Reminders;
         if (Bool(payload, "enabled") is { } enabled) reminders = reminders with { Enabled = enabled };
+        if (Bool(payload, "eachPrayer") is { } eachPrayer) reminders = reminders with { EachPrayer = eachPrayer };
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("eachPrayerMinutes", out var eachMinutes) && eachMinutes.ValueKind != JsonValueKind.Null) {
+            if (!eachMinutes.TryGetInt32(out var minutes) || minutes is < 0 or > 240) throw Invalid("qadaErrorReminder");
+            reminders = reminders with { EachPrayerMinutes = minutes };
+        }
         if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("items", out var items) && items.ValueKind != JsonValueKind.Null) {
             reminders = reminders with { Items = ReadReminderItems(items) ?? throw Invalid("qadaErrorReminder") };
         }
-        return reminders.Enabled == qada.Reminders.Enabled && reminders.Items.SequenceEqual(qada.Reminders.Items) ? qada : qada with { Reminders = reminders };
+        return reminders.Enabled == qada.Reminders.Enabled && reminders.Items.SequenceEqual(qada.Reminders.Items) &&
+            reminders.EachPrayer == qada.Reminders.EachPrayer && reminders.EachPrayerMinutes == qada.Reminders.EachPrayerMinutes
+            ? qada : qada with { Reminders = reminders };
     }
 
     /// <summary>Null when anything is out of range (also used for backups).</summary>
@@ -534,7 +698,51 @@ public sealed class QadaService {
     }
 
     /// <summary>One reminder to show: when (in the clock of the <see cref="PrayerDay"/> it was made from) and what it says.</summary>
-    public sealed record ReminderAlert(int Index, DateTime Time, string Title, string Body);
+    /// <remarks><see cref="Prayer"/> is set for an "after each prayer" reminder: the prayer whose qada it suggests.</remarks>
+    public sealed record ReminderAlert(int Index, DateTime Time, string Title, string Body, string? Prayer = null);
+
+    /// <summary>Prayers an "after each prayer" reminder can follow (Witr has no time of its own).</summary>
+    public static readonly string[] ReminderPrayers = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+    /// <summary>Index of the first "after each prayer" reminder; the fixed ones use 0 … <see cref="MaxReminders"/> − 1.</summary>
+    public const int EachPrayerIndexBase = 10;
+
+    private static bool HasReminders(QadaReminders reminders) => reminders.Enabled && (reminders.Items.Count > 0 || reminders.EachPrayer);
+
+    /// <summary>The reminder notification's returning data; an "after each prayer" one names its prayer ("qada.reminder:fajr").</summary>
+    public static string ReminderData(string? prayer) => prayer is null ? ReminderReturningData : $"{ReminderReturningData}:{prayer}";
+
+    public static bool IsReminderData(string? data) =>
+        data is not null && (data == ReminderReturningData || data.StartsWith(ReminderReturningData + ":", StringComparison.Ordinal));
+
+    /// <summary>The prayer an "after each prayer" reminder is for, or null.</summary>
+    public static string? ReminderPrayer(string? data) {
+        if (!IsReminderData(data) || data!.Length <= ReminderReturningData.Length + 1) return null;
+        var prayer = data[(ReminderReturningData.Length + 1)..];
+        return Array.IndexOf(ReminderPrayers, prayer) >= 0 ? prayer : null;
+    }
+
+    private static Dictionary<string, int> PrayedOn(QadaSettings qada, DateOnly date) {
+        var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return Prayers.ToDictionary(id => id, id => qada.Entries
+            .Where(entry => entry.Kind == "prayed" && entry.Day == day)
+            .Sum(entry => entry.Counts.TryGetValue(id, out var count) ? count : 0));
+    }
+
+    /// <summary>
+    /// Prayers that get an "after each prayer" reminder on <paramref name="date"/>: those still with something to
+    /// make up. With a plan, today only those today's suggestion includes and that are not done yet.
+    /// </summary>
+    private static string[] EachPrayerDue(QadaSettings qada, DateOnly date, DateOnly today) {
+        if (!qada.Reminders.EachPrayer) return [];
+        var enabled = Enabled(qada).ToHashSet(StringComparer.Ordinal);
+        var shown = Buckets(qada).Where(bucket => enabled.Contains(bucket.Id)).ToArray();
+        var remaining = shown.ToDictionary(bucket => bucket.Id, bucket => bucket.Remaining);
+        var due = ReminderPrayers.Where(id => remaining.GetValueOrDefault(id) > 0).ToArray();
+        if (date != today || qada.Plan.Mode == "none") return due;
+        var prayedToday = PrayedOn(qada, today);
+        if (TodayPlan(qada, today.ToDateTime(TimeOnly.MinValue), shown, prayedToday) is not { Counts.Count: > 0 } plan) return due;
+        return due.Where(id => plan.Counts.GetValueOrDefault(id) > prayedToday.GetValueOrDefault(id)).ToArray();
+    }
 
     /// <summary>
     /// Today's (or a later day's) qada reminders. None when reminders are off, when everything estimated is made up,
@@ -543,25 +751,30 @@ public sealed class QadaService {
     /// </summary>
     public static IReadOnlyList<ReminderAlert> ReminderAlerts(QadaSettings? stored, PrayerDay day, DateOnly today, string language) {
         var qada = Normalize(stored);
-        if (!qada.Reminders.Enabled || qada.Reminders.Items.Count == 0 || day.Date < today) return [];
+        if (!HasReminders(qada.Reminders) || day.Date < today) return [];
         if (ReminderState(qada, day.Date, today) != "on") return [];
         var title = WebCatalog.Translate(language, "qadaTitle");
         var body = WebCatalog.Translate(language, qada.Plan.Mode == "none" ? "qadaReminderBody" : "qadaReminderBodyPlan");
         var alerts = new List<ReminderAlert>();
         for (var index = 0; index < qada.Reminders.Items.Count; index++) {
             var item = qada.Reminders.Items[index];
-            DateTime? at = item.Anchor switch {
-                "time" when TimeOnly.TryParseExact(item.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) => day.Date.ToDateTime(time),
-                "fajr" => day.Timings.Fajr.AddMinutes(item.Minutes),
-                "dhuhr" => day.Timings.Dhuhr.AddMinutes(item.Minutes),
-                "asr" => day.Timings.Asr.AddMinutes(item.Minutes),
-                "maghrib" => day.Timings.Maghrib.AddMinutes(item.Minutes),
-                "isha" => day.Timings.Isha.AddMinutes(item.Minutes),
-                _ => null
-            };
+            DateTime? at = item.Anchor == "time"
+                ? TimeOnly.TryParseExact(item.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? day.Date.ToDateTime(time) : null
+                : PrayerTime(day, item.Anchor) is { } prayerAt && prayerAt != default ? prayerAt.AddMinutes(item.Minutes) : null;
             if (at is { } value && value != default) alerts.Add(new ReminderAlert(index, value, title, body));
         }
-        return alerts;
+        foreach (var prayer in EachPrayerDue(qada, day.Date, today)) {
+            var prayerTime = PrayerTime(day, prayer);
+            if (prayerTime == default) continue;
+            var name = WebCatalog.Translate(language, $"prayer_{char.ToUpperInvariant(prayer[0])}{prayer[1..]}");
+            alerts.Add(new ReminderAlert(
+                EachPrayerIndexBase + Array.IndexOf(ReminderPrayers, prayer),
+                prayerTime.AddMinutes(qada.Reminders.EachPrayerMinutes),
+                string.Format(CultureInfo.InvariantCulture, WebCatalog.Translate(language, "qadaReminderPrayerTitle"), name),
+                string.Format(CultureInfo.InvariantCulture, WebCatalog.Translate(language, "qadaReminderPrayerBody"), name),
+                prayer));
+        }
+        return alerts.OrderBy(alert => alert.Time).ToArray();
     }
 
     /// <summary>
@@ -570,11 +783,23 @@ public sealed class QadaService {
     /// </summary>
     public static string ReminderScheduleKey(AppSettings settings, DateTime utcNow) {
         var qada = Normalize(settings.Qada);
-        if (!qada.Reminders.Enabled || qada.Reminders.Items.Count == 0) return "off";
+        if (!HasReminders(qada.Reminders)) return "off";
         var today = DateOnly.FromDateTime(LocationClock.Now(settings, DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)));
         var items = string.Join(',', qada.Reminders.Items.Select(item => $"{item.Anchor}:{item.Time}:{item.Minutes}"));
-        return $"{items}|{qada.Plan.Mode}|{today:yyyyMMdd}:{ReminderState(qada, today, today)}|{ReminderState(qada, today.AddDays(1), today)}";
+        var each = qada.Reminders.EachPrayer
+            ? $"each:{qada.Reminders.EachPrayerMinutes}:{string.Join('+', EachPrayerDue(qada, today, today))}/{string.Join('+', EachPrayerDue(qada, today.AddDays(1), today))}"
+            : "each:off";
+        return $"{items}|{each}|{qada.Plan.Mode}|{today:yyyyMMdd}:{ReminderState(qada, today, today)}|{ReminderState(qada, today.AddDays(1), today)}";
     }
+
+    private static DateTime PrayerTime(PrayerDay day, string prayer) => prayer switch {
+        "fajr" => day.Timings.Fajr,
+        "dhuhr" => day.Timings.Dhuhr,
+        "asr" => day.Timings.Asr,
+        "maghrib" => day.Timings.Maghrib,
+        "isha" => day.Timings.Isha,
+        _ => default
+    };
 
     private static string ReminderState(QadaSettings qada, DateOnly date, DateOnly today) {
         var buckets = Buckets(qada);
@@ -583,11 +808,7 @@ public sealed class QadaService {
         if (shown.All(bucket => bucket.Remaining == 0)) return "finished";
         if (qada.Plan.Mode != "none" && qada.Plan.RestDays.Contains((int)date.DayOfWeek)) return "rest";
         if (date == today && qada.Plan.Mode != "none") {
-            var day = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var prayedToday = Prayers.ToDictionary(id => id, id => qada.Entries
-                .Where(entry => entry.Kind == "prayed" && entry.Day == day)
-                .Sum(entry => entry.Counts.TryGetValue(id, out var count) ? count : 0));
-            if (TodayPlan(qada, today.ToDateTime(TimeOnly.MinValue), shown, prayedToday) is { Complete: true }) return "done";
+            if (TodayPlan(qada, today.ToDateTime(TimeOnly.MinValue), shown, PrayedOn(qada, today)) is { Complete: true }) return "done";
         }
         return "on";
     }

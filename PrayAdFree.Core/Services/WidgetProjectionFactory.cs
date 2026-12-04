@@ -32,7 +32,7 @@ public sealed class WidgetProjectionFactory {
             IsRtl = normalizedLanguage == "ar",
             LocationTitle = location,
             LocationSource = locationSource ?? settings.Location.Source,
-            HijriDate = today.Hijri.Date,
+            HijriDate = PrayerScheduleService.LocalizedHijri(today.Hijri, normalizedLanguage),
             GregorianDate = now.ToString("dddd, dd MMMM yyyy", culture),
             NextPrayerId = daily.NextPrayerId.ToString(),
             NextPrayerName = PrayerName(daily.NextPrayerId, normalizedLanguage),
@@ -107,10 +107,10 @@ public sealed class WidgetProjectionFactory {
         _ => prayer.ToString()
     } : prayer.ToString();
 
+    /// <summary>The same clock text as the in-app Home (PrayerScheduleService): "06:27", or "6:27 AM" in 12-hour mode.</summary>
     private static string FormatClock(DateTime value, ClockFormat format, CultureInfo culture) => format switch {
-        ClockFormat.TwelveHour => value.ToString("h:mm tt", culture),
-        ClockFormat.TwentyFourHour => value.ToString("HH:mm", culture),
-        _ => value.ToString(culture.DateTimeFormat.ShortTimePattern, culture)
+        ClockFormat.TwelveHour => value.ToString("h:mm tt", CultureInfo.InvariantCulture),
+        _ => value.ToString("HH:mm", CultureInfo.InvariantCulture)
     };
 
     private static long ToUnixMilliseconds(DateTime local, string timeZoneId) {

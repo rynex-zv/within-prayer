@@ -71,7 +71,13 @@ export type QadaTodayPlan = {
 export type QadaReminderAnchor = "time" | "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 /** A fixed time ("HH:mm") or some minutes after a prayer. */
 export type QadaReminderItem = { anchor: QadaReminderAnchor; time: string; minutes: number };
-export type QadaReminders = { enabled: boolean; items: QadaReminderItem[] };
+export type QadaReminders = {
+  enabled: boolean;
+  items: QadaReminderItem[];
+  /** After each prayer, a reminder for that prayer's qada (with a "Prayed it" button). */
+  eachPrayer?: boolean;
+  eachPrayerMinutes?: number;
+};
 
 /** What a backup holds (or what is here now), for the restore preview. */
 export type QadaBackupSummary = { exportedAt: string | null; entries: number; segments: number; owed: number; prayed: number; remaining: number };
@@ -103,6 +109,8 @@ export type QadaSnapshot = {
   forecast: { from: string; to: string; pacePerDay: number } | null;
   /** Prayers made up per day for the last 26 weeks, oldest first, starting at `from`. */
   activity?: { from: string; counts: number[] };
+  /** The latest gentle marker (first full day, every 30 days, each year); `recent` within the last two weeks. */
+  milestone?: { days: number; years: number; reachedOn: string; recent: boolean } | null;
   lastAction: QadaLastAction | null;
 };
 

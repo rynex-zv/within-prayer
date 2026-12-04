@@ -575,7 +575,7 @@ public sealed class QadaTests {
         Assert.Empty(QadaService.ReminderAlerts(repository.Load().Qada, Day(Today), Today, "en")); // off by default
         Run(service, "qada.setReminders", new { enabled = true, items = new object[] { new { anchor = "time", time = "20:00" }, new { anchor = "maghrib", minutes = 15 } } });
         var alerts = QadaService.ReminderAlerts(repository.Load().Qada, Day(Today), Today, "en");
-        Assert.Equal([Today.ToDateTime(new TimeOnly(20, 0)), Today.ToDateTime(new TimeOnly(17, 45))], alerts.Select(alert => alert.Time));
+        Assert.Equal([Today.ToDateTime(new TimeOnly(17, 45)), Today.ToDateTime(new TimeOnly(20, 0))], alerts.Select(alert => alert.Time)); // in time order
         Assert.All(alerts, alert => {
             Assert.Equal(WebCatalog.Translate("en", "qadaReminderBody"), alert.Body);
             Assert.DoesNotMatch("[0-9]", alert.Title + alert.Body);
@@ -610,6 +610,94 @@ public sealed class QadaTests {
     }
 
     [Fact]
+    public void Each_prayer_reminders_follow_each_prayer_with_its_own_qada() {
+        var service = NewService(out var repository);
+        Run(service, "qada.addManual", new { counts = new { fajr = 10, dhuhr = 10, asr = 10, maghrib = 10, isha = 10 } });
+        Run(service, "qada.setReminders", new { enabled = true, items = Array.Empty<object>(), eachPrayer = true, eachPrayerMinutes = 20 });
+        var alerts = QadaService.ReminderAlerts(repository.Load().Qada, Day(Today), Today, "ar");
+        Assert.Equal(QadaService.ReminderPrayers, alerts.Select(alert => alert.Prayer));
+        Assert.Equal(Today.ToDateTime(new TimeOnly(5, 20)), alerts[0].Time);
+        Assert.Equal(Today.ToDateTime(new TimeOnly(19, 20)), alerts[^1].Time);
+        Assert.Equal("قضاء الفجر", alerts[0].Title);
+        Assert.Contains("الفجر", alerts[0].Body);
+        Assert.All(alerts, alert => Assert.DoesNotMatch("[0-9]", alert.Title + alert.Body));
+        Assert.Equal("qada.reminder:fajr", QadaService.ReminderData(alerts[0].Prayer));
+        Assert.Equal("fajr", QadaService.ReminderPrayer("qada.reminder:fajr"));
+        Assert.Null(QadaService.ReminderPrayer("qada.reminder"));
+        Assert.Null(QadaService.ReminderPrayer("qada.reminder:witr"));
+        Assert.True(QadaService.IsReminderData("qada.reminder"));
+
+        // A prayer with nothing left to make up gets no reminder.
+        Run(service, "qada.pray", new { counts = new { asr = 10 } });
+        Assert.DoesNotContain("asr", QadaService.ReminderAlerts(repository.Load().Qada, Day(Today.AddDays(1)), Today, "en").Select(alert => alert.Prayer));
+
+        // With "one with each fard", today's reminder for a prayer goes once that prayer's qada is done, and the schedule key moves.
+        Run(service, "qada.setPlan", new { mode = "eachFard" });
+        var key = QadaService.ReminderScheduleKey(repository.Load(), Now);
+        Run(service, "qada.pray", new { counts = new { fajr = 1 } });
+        Assert.NotEqual(key, QadaService.ReminderScheduleKey(repository.Load(), Now));
+        var today = QadaService.ReminderAlerts(repository.Load().Qada, Day(Today), Today, "en").Select(alert => alert.Prayer!).ToArray();
+        Assert.Equal(["dhuhr", "maghrib", "isha"], today);
+        Assert.Contains("fajr", QadaService.ReminderAlerts(repository.Load().Qada, Day(Today.AddDays(1)), Today, "en").Select(alert => alert.Prayer));
+
+        // Bad minutes keep the old value.
+        Assert.Throws<InvalidOperationException>(() => service.Execute("qada.setReminders", Json(new { eachPrayerMinutes = 241 }), "en"));
+        Assert.Equal(20, repository.Load().Qada.Reminders.EachPrayerMinutes);
+        Run(service, "qada.setReminders", new { eachPrayer = false });
+        Assert.Equal("off", QadaService.ReminderScheduleKey(repository.Load(), Now));
+    }
+
+    [Fact]
+    public void Milestones_mark_the_first_day_every_thirty_days_and_each_year() {
+        var service = NewService(out _);
+        Run(service, "qada.addManual", new { counts = new { fajr = 900, dhuhr = 900, asr = 900, maghrib = 900, isha = 900 } });
+        Assert.Equal(JsonValueKind.Null, Run(service, "qada.getSnapshot", new { }).GetProperty("milestone").ValueKind);
+        // Four of five prayers is not yet a day.
+        Run(service, "qada.pray", new { counts = new { fajr = 1, dhuhr = 1, asr = 1, maghrib = 1 } });
+        Assert.Equal(JsonValueKind.Null, Run(service, "qada.getSnapshot", new { }).GetProperty("milestone").ValueKind);
+        var first = Run(service, "qada.pray", new { counts = new { isha = 1 } }).GetProperty("milestone");
+        Assert.Equal(1, first.GetProperty("days").GetInt32());
+        Assert.True(first.GetProperty("recent").GetBoolean());
+        Run(service, "qada.prayFullDay", new { times = 30 });
+        Assert.Equal(30, Run(service, "qada.getSnapshot", new { }).GetProperty("milestone").GetProperty("days").GetInt32());
+        var year = Run(service, "qada.prayFullDay", new { times = 340 }).GetProperty("milestone");
+        Assert.Equal(365, year.GetProperty("days").GetInt32());
+        Assert.Equal(1, year.GetProperty("years").GetInt32());
+    }
+
+    [Fact]
+    public void Os_widget_shows_todays_plan_and_offers_the_next_prayer_but_never_owed_in_quiet_mode() {
+        var service = NewService(out var repository);
+        var today = Today.ToDateTime(TimeOnly.MinValue);
+        Assert.Equal("", QadaService.Widget(repository.Load().Qada, today, "en").NextPrayerId);
+        Run(service, "qada.addManual", new { counts = new { fajr = 10, dhuhr = 10, asr = 10, maghrib = 10, isha = 10 } });
+        var plain = QadaService.Widget(repository.Load().Qada, today, "en");
+        Assert.Equal("0", plain.Today);
+        Assert.Equal("fajr", plain.NextPrayerId);
+        Assert.Contains("50", plain.Remaining);
+        Run(service, "qada.setPlan", new { mode = "eachFard" });
+        Run(service, "qada.pray", new { counts = new { fajr = 1 } });
+        var planned = QadaService.Widget(repository.Load().Qada, today, "en");
+        Assert.Equal("1 / 5", planned.Today);
+        Assert.Equal("dhuhr", planned.NextPrayerId);
+        Assert.Equal("1 ✓", planned.Rows[0].Time);
+        Run(service, "qada.setPreferences", new { quietMode = true });
+        Assert.Equal("", QadaService.Widget(repository.Load().Qada, today, "en").Remaining);
+    }
+
+    [Fact]
+    public void Each_prayer_reminders_survive_a_backup() {
+        var service = NewService(out var repository);
+        Run(service, "qada.addManual", new { counts = new { fajr = 3 } });
+        Run(service, "qada.setReminders", new { enabled = true, eachPrayer = true, eachPrayerMinutes = 5 });
+        var json = ExportJson(service);
+        var target = NewService(out var restored);
+        Run(target, "qada.importBackup", new { json });
+        Assert.True(restored.Load().Qada.Reminders.EachPrayer);
+        Assert.Equal(5, restored.Load().Qada.Reminders.EachPrayerMinutes);
+    }
+
+    [Fact]
     public void Browser_alert_plan_includes_quiet_qada_reminders_even_with_adhan_off() {
         var service = NewService(out var repository);
         Run(service, "qada.addManual", new { counts = new { isha = 5 } });
@@ -623,7 +711,7 @@ public sealed class QadaTests {
         Assert.True(plan.GetProperty("enabled").GetBoolean());
         var items = plan.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(2, items.Count); // today and tomorrow, 23:30 Makkah
-        Assert.All(items, item => Assert.Equal("adhan_silent", item.GetProperty("soundId").GetString()));
+        Assert.All(items, item => Assert.Equal("qada_soft_knock", item.GetProperty("soundId").GetString()));
         Assert.Equal(new DateTimeOffset(2026, 12, 2, 20, 30, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(), items[0].GetProperty("atUnixMilliseconds").GetInt64());
 
         // With adhan on, prayers and reminders come in time order.

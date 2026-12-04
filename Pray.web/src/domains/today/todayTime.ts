@@ -28,7 +28,10 @@ export function calculatePrayerProgress(now: Date, data?: { nextPrayerAt?: numbe
       ? data.todayTimings[nextIndex - 1]?.timestamp
       : data.nextPrayerDayId === "tomorrow"
         ? data.todayTimings[data.todayTimings.length - 1]?.timestamp
-        : data.todayTimings
+        : nextIndex === 0 && typeof data.todayTimings[data.todayTimings.length - 1]?.timestamp === "number"
+          // After midnight, before Fajr: the period started at last night's Isha.
+          ? data.todayTimings[data.todayTimings.length - 1].timestamp! - 86_400_000
+          : data.todayTimings
           .map((timing) => timing.timestamp)
           .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value <= current)
           .sort((a, b) => b - a)[0],

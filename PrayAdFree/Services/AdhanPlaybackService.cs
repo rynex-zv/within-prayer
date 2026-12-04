@@ -135,7 +135,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
 
     public async Task<bool> PlayScheduledAsync(AdhanNotificationPayload payload) {
         var settings = _settingsService.Load();
-        if (!settings.Notifications.EnableAdhan) {
+        if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
             return false;
         }
 
@@ -167,7 +167,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             var effectiveSoundKey = AdhanSoundLibrary.ResolveEffectiveSoundKey(soundKey ?? settings.Notifications.SoundKey);
 
             var triggerTime = DateTime.Now.Add(delay <= TimeSpan.Zero ? TimeSpan.FromSeconds(12) : delay);
-            var payload = AdhanAlarmPayload.Build(PrayerId.Fajr, effectiveSoundKey, triggerTime, triggerTime);
+            var payload = AdhanAlarmPayload.Build(PrayerId.Fajr, effectiveSoundKey, triggerTime, triggerTime, isTest: true);
 
 #if ANDROID
             AndroidAdhanAlarmScheduler.UpsertAlarm(new AndroidAdhanAlarmScheduler.ScheduledAlarm(
@@ -261,7 +261,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             }
 
             var settings = _settingsService.Load();
-            if (!settings.Notifications.EnableAdhan) {
+            if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
                 return;
             }
 
@@ -303,7 +303,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         }
 
         var settings = _settingsService.Load();
-        if (!settings.Notifications.EnableAdhan) {
+        if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
             return;
         }
 
@@ -328,7 +328,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         var activationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         try {
             var settings = _settingsService.Load();
-            if (!settings.Notifications.EnableAdhan) {
+            if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
                 return;
             }
 
@@ -434,7 +434,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         var payload = _activeScheduledPayload.Value;
         await StopAsync().ConfigureAwait(false);
         var settings = _settingsService.Load();
-        var alarmPayload = new AdhanAlarmPayload(payload.Prayer, payload.SoundKey, DateTime.Now, DateTime.Now);
+        var alarmPayload = new AdhanAlarmPayload(payload.Prayer, payload.SoundKey, DateTime.Now, DateTime.Now, payload.IsTest);
         await ShowAlarmPageAsync(alarmPayload, settings).ConfigureAwait(false);
     }
 
@@ -477,7 +477,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     public async Task<bool> SnoozeAlarmAsync(AdhanAlarmPayload payload, int delayMinutes) {
         await StopAsync().ConfigureAwait(false);
         return await ScheduleDeferredReminderAsync(
-            new AdhanNotificationPayload(payload.Prayer, payload.SoundKey),
+            new AdhanNotificationPayload(payload.Prayer, payload.SoundKey, payload.IsTest),
             delayMinutes,
             payload.BasePrayerTime,
             openAlarmScreen: true).ConfigureAwait(false);
@@ -494,7 +494,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         }
 
         var settings = _settingsService.Load();
-        if (!settings.Notifications.EnableAdhan) {
+        if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
             ClearPendingAlarmScreen(payload);
             return;
         }
@@ -566,7 +566,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                 _activeAlarmPresentation = presentation;
             } else {
                 StopCore();
-                _activeScheduledPayload = new AdhanNotificationPayload(payload.Prayer, payload.SoundKey);
+                _activeScheduledPayload = new AdhanNotificationPayload(payload.Prayer, payload.SoundKey, payload.IsTest);
                 _activeAlarmPayload = payload;
                 _activeAlarmPresentation = presentation;
                 if (source != null) {
@@ -605,7 +605,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             Math.Abs((pending.NotifyTime - payload.NotifyTime).TotalSeconds) <= 2;
     }
 
-    private static async Task<MauiWebber.MauiWebberPage?> WaitForMauiWebberPageAsync(TimeSpan timeout) {
+    internal static async Task<MauiWebber.MauiWebberPage?> WaitForMauiWebberPageAsync(TimeSpan timeout) {
         var deadlineUtc = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadlineUtc) {
             var shell = Shell.Current;
@@ -642,7 +642,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     }
 
     private static string BuildAlarmPayloadKey(AdhanAlarmPayload payload) {
-        return AdhanAlarmPayload.Build(payload.Prayer, payload.SoundKey, payload.BasePrayerTime, payload.NotifyTime);
+        return AdhanAlarmPayload.Build(payload);
     }
 
     private string ResolveRandomAlarmReminderText(AppSettings settings) {
@@ -1156,7 +1156,8 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                 BasePrayerTime = basePrayerTime ?? now,
                 Prayer = payload.Prayer,
                 SoundKey = effectiveSoundKey,
-                OpenAlarmScreen = openAlarmScreen
+                OpenAlarmScreen = openAlarmScreen,
+                IsTest = payload.IsTest
             };
 
             var updated = CloneSettingsWithPendingReminder(settings, pendingReminder);
@@ -1179,7 +1180,8 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                     pendingReminder.Prayer,
                     pendingReminder.SoundKey,
                     pendingReminder.BasePrayerTime == default ? pendingReminder.NotifyTime : pendingReminder.BasePrayerTime,
-                    pendingReminder.NotifyTime)));
+                    pendingReminder.NotifyTime,
+                    pendingReminder.IsTest)));
             await Task.CompletedTask;
             return;
         }
@@ -1196,8 +1198,9 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                     pendingReminder.Prayer,
                     pendingReminder.SoundKey,
                     pendingReminder.BasePrayerTime == default ? pendingReminder.NotifyTime : pendingReminder.BasePrayerTime,
-                    pendingReminder.NotifyTime)
-                : AdhanNotificationPayload.BuildPlay(pendingReminder.Prayer, pendingReminder.SoundKey),
+                    pendingReminder.NotifyTime,
+                    pendingReminder.IsTest)
+                : AdhanNotificationPayload.BuildPlay(pendingReminder.Prayer, pendingReminder.SoundKey, pendingReminder.IsTest),
             Schedule = new NotificationRequestSchedule {
                 NotifyTime = pendingReminder.NotifyTime,
                 NotifyRepeatInterval = null
@@ -1308,6 +1311,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                 MobilePrimaryAdhanType = settings.Notifications.MobilePrimaryAdhanType,
                 EnableVibration = settings.Notifications.EnableVibration,
                 HideOnCloseOnWindows = settings.Notifications.HideOnCloseOnWindows,
+                NextPrayerOnLockScreen = settings.Notifications.NextPrayerOnLockScreen,
                 RunBackgroundServiceOnWindows = settings.Notifications.RunBackgroundServiceOnWindows,
                 MinutesBefore = settings.Notifications.MinutesBefore,
                 AdhanVolume = settings.Notifications.AdhanVolume,

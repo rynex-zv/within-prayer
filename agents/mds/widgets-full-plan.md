@@ -64,3 +64,5 @@
 - Windows: Adaptive Card tests، MSIX install/upgrade/migration، Windows 11 UI Automation، وCompanion على Windows 10/11 وDPI وmulti-monitor.
 - لكل منصة وقالب تقرير تحت `agents/mds/widget-acceptance/` بعناوين `##input`, `##Actions`, `##Tested`, `##Faild+why`, `##things to fix`, `##remarks`.
 - أي فشل أو BLOCKED يمنع حالة **تمت الإضافة**؛ يبقى المكوّن الذي بدأ تنفيذه **قيد التنفيذ**. لا Release قبل صفر أخطاء وoverflow وmixed language وفقد بيانات، وكل العمليات المحلية دون 300ms.
+
+- 2026-12-04: بقرار المستخدم صار `WidgetDevelopment=true` افتراضياً في كل بناء (Release أيضاً)، ومحرر الويدجت ظاهر في التطبيقات المثبتة ومخفي في موقع الويب فقط. للبناء بدون ويدجت: `-p:WidgetDevelopment=false`. تحذير: تثبيت APK بلا ويدجت يعطّل الـreceivers فيحذف Android الويدجتات الموضوعة.

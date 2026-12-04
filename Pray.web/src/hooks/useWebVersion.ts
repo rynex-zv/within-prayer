@@ -1,3 +1,4 @@
+import { resolveAppAssetUrl } from "@/lib/appAssetUrl";
 import { useEffect, useState } from "react";
 import { useWebUpdate } from "./useWebUpdate";
 
@@ -69,9 +70,4 @@ function readWebVersion(): Promise<string> {
   return pendingVersion;
 }
 
-export function resolveAppAssetUrl(relativePath: string): URL {
-  const normalized = relativePath.replace(/^\/+/, "");
-  const base = import.meta.env.BASE_URL;
-  if (base === "./" || base.startsWith("../")) return new URL(normalized, document.baseURI);
-  return new URL(`${base}${normalized}`, window.location.origin);
-}
+export { resolveAppAssetUrl };

@@ -79,6 +79,7 @@ export const coreContract = {
     "alarm.stop",
     "alarm.test",
     "notification.test",
+    "notification.testQada",
     "permissions.request",
     "permissions.requestAll",
     "location.refresh",
@@ -108,6 +109,7 @@ export const coreContract = {
     "widgets.getPreview",
     "widgets.getInstalledInstances",
     "widgets.assignProfile",
+    "widgets.pin",
     "widgets.companion.getState",
     "widgets.companion.updateSettings",
     "widgets.companion.open",
@@ -480,6 +482,11 @@ export const coreContract = {
       "domain": "notification"
     },
     {
+      "name": "notification.testQada",
+      "kind": "platformOperation",
+      "domain": "notification"
+    },
+    {
       "name": "permissions.request",
       "kind": "platformOperation",
       "domain": "permissions"
@@ -621,6 +628,11 @@ export const coreContract = {
     },
     {
       "name": "widgets.assignProfile",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.pin",
       "kind": "command",
       "domain": "widgets"
     },
