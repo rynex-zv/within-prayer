@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { runPageBack } from "@/lib/pageBack";
 import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs, SideNav } from "./BottomTabs";
@@ -143,7 +144,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [navigate, pathname, shell.bootstrapStatus, shell.onboardingCompleted]);
 
   useEffect(() => {
-    if (routeStack.current.length === 0) {
+    // Onboarding is where a fresh install starts: nothing before it to go back to, so back closes the app there.
+    if (routeStack.current.length === 0 || pathname === "/onboarding") {
       routeStack.current = [pathname];
       routeIndex.current = 0;
       return;
@@ -166,6 +168,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const navigateDirection = (direction: "back" | "forward") => {
       if (direction === "back") {
+        if (runPageBack()) {
+          return true;
+        }
         if (routeIndex.current <= 0) {
           return false;
         }
