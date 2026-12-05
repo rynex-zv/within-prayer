@@ -12,7 +12,7 @@ public sealed class WidgetRefreshReceiver : BroadcastReceiver {
             return;
         }
 
-        WidgetUpdateCoordinator.RequestImmediateRefresh(context, "Alarm");
+        WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, "Alarm");
     }
 }
 #endif

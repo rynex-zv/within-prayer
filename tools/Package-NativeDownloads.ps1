@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "ApplicationDisplayVersio
 $downloads = Join-Path $root "Pray.web\src\public\downloads"
 $androidName = "PrayAdFree-Android-$appVersion-web$WebVersion.apk"
 $windowsName = "PrayAdFree-Windows-x64-$appVersion-web$WebVersion.zip"
-$androidSource = Join-Path $root "PrayAdFree\bin\Release\net10.0-android\publish\com.rynex.prayer-Signed.apk"
+$androidSource = Join-Path $root "PrayAdFree\bin\Release\net10.0-android\publish\com.rynex.prayercompanion-Signed.apk"
 $windowsSource = Join-Path $root $WindowsSource
 $androidTarget = Join-Path $downloads "android\$androidName"
 $windowsTarget = Join-Path $downloads "windows\$windowsName"

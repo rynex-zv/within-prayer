@@ -143,7 +143,7 @@ public sealed class BackendArchitectureTests {
 
         Assert.Contains("<EffectivePrayAutomation Condition=\"'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'\">true</EffectivePrayAutomation>", project, StringComparison.Ordinal);
         Assert.Contains("<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>", project, StringComparison.Ordinal);
-        Assert.Contains("<ApplicationId>com.rynex.prayer.automation</ApplicationId>", project, StringComparison.Ordinal);
+        Assert.Contains("<ApplicationId>com.rynex.prayercompanion.automation</ApplicationId>", project, StringComparison.Ordinal);
         Assert.Contains("EnvironmentVariables=\"PRAY_AUTOMATION=$(EffectivePrayAutomation)\"", project, StringComparison.Ordinal);
         Assert.Contains("public static bool TestsEnabled { get; set; } =", runtime, StringComparison.Ordinal);
         Assert.Contains("Environment.GetEnvironmentVariable(\"PRAY_AUTOMATION\")", runtime, StringComparison.Ordinal);
