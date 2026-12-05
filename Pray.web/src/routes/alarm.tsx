@@ -6,19 +6,12 @@ import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useProjection } from "@/hooks/useProjection";
 import { executeCommand } from "@/client/applicationClient";
+import { useAppStore } from "@/state/appStore";
 
 export const Route = createFileRoute("/alarm")({
   head: () => ({ meta: [] }),
   component: AlarmPage,
 });
-
-type AlarmLabels = {
-  title: string;
-  snooze: string;
-  stop: string;
-  noActiveAlarm: string;
-  delayTemplate: string;
-};
 
 type AlarmSnapshot = {
   isActive: boolean;
@@ -30,12 +23,14 @@ type AlarmSnapshot = {
   minDelayMinutes: number;
   maxDelayMinutes: number;
   selectedDelayMinutes: number;
-  labels: AlarmLabels;
 };
 
 function AlarmPage() {
   usePageLog("alarm");
   const { data, refresh, setData } = useProjection<AlarmSnapshot>("alarm.getSnapshot");
+  // Texts come from the interface's own language file, never from the program.
+  const L = useAppStore((state) => state.languageObject.labels);
+  const labels = { title: L.AlarmScreenTitle, snooze: L.AlarmSnoozeButton, stop: L.AlarmStopButton, noActiveAlarm: L.AlarmNoActive, delayTemplate: L.SnoozeDelayLabel ?? "{0}" };
   const [delayMinutes, setDelayMinutes] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [entryRefreshComplete, setEntryRefreshComplete] = useState(false);
@@ -96,14 +91,14 @@ function AlarmPage() {
         <div className="flex w-full items-center justify-end"><PageLog page="alarm" /></div>
         <AlarmClock className="h-20 w-20 text-primary" aria-hidden="true" />
         <div>
-          <p className="text-sm font-medium text-muted-foreground">{data.labels.title}</p>
-          <h1 className="mt-2 text-2xl font-bold">{data.labels.noActiveAlarm}</h1>
+          <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
+          <h1 className="mt-2 text-2xl font-bold">{labels.noActiveAlarm}</h1>
         </div>
       </div>
     );
   }
 
-  const delayLabel = data.labels.delayTemplate.replace("{0}", String(delayMinutes));
+  const delayLabel = labels.delayTemplate.replace("{0}", String(delayMinutes));
   const canDecrease = data.canSnooze && delayMinutes > data.minDelayMinutes && !submitting;
   const canIncrease = data.canSnooze && delayMinutes < data.maxDelayMinutes && !submitting;
 
@@ -112,7 +107,7 @@ function AlarmPage() {
       <div className="flex w-full items-center justify-end"><PageLog page="alarm" /></div>
       <AlarmClock className="h-20 w-20 text-primary" aria-hidden="true" />
       <div>
-        <p className="text-sm font-medium text-muted-foreground">{data.labels.title}</p>
+        <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
         <h1 className="mt-2 text-3xl font-bold">{data.prayerName}</h1>
       </div>
       <div className="text-6xl font-bold tabular-nums text-primary" dir="ltr">{data.prayerClock}</div>
@@ -124,7 +119,7 @@ function AlarmPage() {
           <button
             type="button"
             data-selector-name="alarm.delay.decrease"
-            aria-label={data.labels.snooze}
+            aria-label={labels.snooze}
             disabled={!canDecrease}
             onClick={() => setDelayMinutes((value) => Math.max(data.minDelayMinutes, value - 1))}
             className="grid h-12 w-12 place-items-center rounded-full bg-secondary text-secondary-foreground disabled:opacity-40"
@@ -135,7 +130,7 @@ function AlarmPage() {
           <button
             type="button"
             data-selector-name="alarm.delay.increase"
-            aria-label={data.labels.snooze}
+            aria-label={labels.snooze}
             disabled={!canIncrease}
             onClick={() => setDelayMinutes((value) => Math.min(data.maxDelayMinutes, value + 1))}
             className="grid h-12 w-12 place-items-center rounded-full bg-secondary text-secondary-foreground disabled:opacity-40"
@@ -154,7 +149,7 @@ function AlarmPage() {
             onClick={() => void run("alarm.snooze", { minutes: delayMinutes })}
             className="rounded-full bg-secondary px-6 py-4 text-lg font-semibold text-secondary-foreground shadow-md disabled:opacity-50"
           >
-            {data.labels.snooze}
+            {labels.snooze}
           </button>
         ) : null}
         <button
@@ -164,7 +159,7 @@ function AlarmPage() {
           onClick={() => void run("alarm.stop")}
           className="rounded-full bg-destructive px-6 py-4 text-lg font-semibold text-destructive-foreground shadow-md disabled:opacity-50"
         >
-          {data.labels.stop}
+          {labels.stop}
         </button>
       </div>
     </div>

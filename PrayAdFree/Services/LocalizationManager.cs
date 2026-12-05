@@ -27,9 +27,8 @@ public static class LocalizationManager {
         LanguageChanged?.Invoke(null, EventArgs.Empty);
     }
 
-    public static IReadOnlyList<LanguageOption> GetAvailableLanguages() => WebCatalog.Languages
-        .Select(item => new LanguageOption { Code = item.Code, Name = item.Name })
-        .ToArray();
+    /// <summary>The interface sent new labels for the current language: native surfaces redraw their texts.</summary>
+    public static void NotifyLabelsChanged() => LanguageChanged?.Invoke(null, EventArgs.Empty);
 
     public static string Translate(string key) => WebCatalog.Translate(CurrentLanguage, key);
 
@@ -38,24 +37,18 @@ public static class LocalizationManager {
     private static string ResolveLanguage(string? language) {
         if (string.IsNullOrWhiteSpace(language) || string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase)) {
             var device = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-            return WebCatalog.Languages.Any(item => string.Equals(item.Code, device, StringComparison.Ordinal))
-                ? device
-                : "en";
+            return WebCatalog.IsSupportedLanguage(device) ? device : "en";
         }
 
         return WebCatalog.NormalizeLanguage(language.Trim().ToLowerInvariant());
     }
 
     private static void ApplyCulture(string language) {
-        var culture = CultureInfo.GetCultureInfo(language);
+        CultureInfo culture;
+        try { culture = CultureInfo.GetCultureInfo(language); } catch (CultureNotFoundException) { return; }
         CultureInfo.CurrentCulture = culture;
         CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
     }
-}
-
-public sealed class LanguageOption {
-    public string Code { get; set; } = "";
-    public string Name { get; set; } = "";
 }

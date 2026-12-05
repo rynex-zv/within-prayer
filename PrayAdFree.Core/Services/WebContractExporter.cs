@@ -27,6 +27,7 @@ public static class WebContractExporter {
         "app.getLocalization",
         "app.getLanguageObject",
         "app.setLanguage",
+        "app.setLabels",
         "app.setTheme",
         "today.getSnapshot",
         "today.refresh",

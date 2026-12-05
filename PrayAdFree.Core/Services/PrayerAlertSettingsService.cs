@@ -204,7 +204,7 @@ public sealed class PrayerAlertSettingsService {
     private static object AlarmReminders(AppSettings settings, string language) {
         var reminders = settings.AlarmReminders;
         return new {
-            builtIn = WebCatalog.BuiltInAlarmReminderIds
+            builtIn = WebCatalog.BuiltInAlarmReminderIds(language)
                 .Select(id => new { id, text = WebCatalog.AlarmReminderText(language, id), enabled = !reminders.DisabledBuiltInIds.Contains(id) })
                 .ToArray(),
             userRemindersEnabled = reminders.UserItems.Any(item => item.IsEnabled),

@@ -73,7 +73,6 @@ public sealed class AppShellService {
         return new {
             code,
             direction = WebCatalog.IsRtl(code) ? "rtl" : "ltr",
-            labels = WebCatalog.Labels(code),
             updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
         };
     }
@@ -86,12 +85,10 @@ public sealed class AppShellService {
             language,
             isRtl = WebCatalog.IsRtl(language),
             languageObject = LanguageObject(language),
-            languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name, direction = item.Direction }).ToArray(),
             themeMode = ThemeName(settings.ThemeMode),
             accentColor = AccentName(settings.AccentIndex),
             textSize = TextSize(settings),
             tabs = WebCatalog.LocalizedShellTabs(language),
-            labels = WebCatalog.Labels(language),
             onboardingCompleted = settings.OnboardingCompleted
         };
     }
@@ -108,7 +105,6 @@ public sealed class AppShellService {
                 bridgeReady = true,
                 lastSync = DateTime.Now.ToString("t", CultureInfo.GetCultureInfo(language))
             },
-            languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name }).ToArray(),
             accentColors = WebCatalog.AccentColors
         };
     }
@@ -121,16 +117,45 @@ public sealed class AppShellService {
         return new {
             language,
             isRtl = WebCatalog.IsRtl(language),
-            languages = WebCatalog.Languages.Select(item => new { code = item.Code, name = item.Name }).ToArray(),
             steps = new[] { T("language"), T("PermissionsTitle"), T("Location") },
             step = "location",
             title = T("OnboardingLocationTitle"),
             subtitle = T("OnboardingManualLocationHint"),
-            labels = WebCatalog.Labels(language),
             permissions,
             location,
             completed = settings.OnboardingCompleted
         };
+    }
+
+    /// <summary>
+    /// app.setLabels: the interface sends its own language file and language list (one language system; the program
+    /// keeps none of its own). Returns whether anything changed, so the host refreshes notifications and widgets only then.
+    /// </summary>
+    public object SetLabels(JsonElement payload) => new { ok = true, changed = ApplyLabels(payload) };
+
+    public bool ApplyLabels(JsonElement payload) {
+        var code = payload.TryGetProperty("language", out var languageValue) && languageValue.ValueKind == JsonValueKind.String
+            ? languageValue.GetString()!.Trim().ToLowerInvariant()
+            : throw new ArgumentException("app.setLabels requires a language.", nameof(payload));
+        var direction = payload.TryGetProperty("direction", out var directionValue) && directionValue.ValueKind == JsonValueKind.String ? directionValue.GetString() : null;
+        if (!payload.TryGetProperty("labels", out var labelsValue) || labelsValue.ValueKind != JsonValueKind.Object) {
+            throw new ArgumentException("app.setLabels requires labels.", nameof(payload));
+        }
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var property in labelsValue.EnumerateObject()) {
+            if (property.Value.ValueKind == JsonValueKind.String) labels[property.Name] = property.Value.GetString()!;
+        }
+        var languages = new List<WebLanguageOption>();
+        if (payload.TryGetProperty("languages", out var languagesValue) && languagesValue.ValueKind == JsonValueKind.Array) {
+            foreach (var item in languagesValue.EnumerateArray()) {
+                var itemCode = item.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                if (string.IsNullOrWhiteSpace(itemCode)) continue;
+                var name = item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : itemCode;
+                var dir = item.TryGetProperty("direction", out var d) && d.ValueKind == JsonValueKind.String && d.GetString() == "rtl" ? "rtl" : "ltr";
+                languages.Add(new WebLanguageOption(itemCode, name, dir));
+            }
+        }
+        return InterfaceLabelStore.Apply(code, direction, labels, languages);
     }
 
     public object SetLanguage(string? language) {

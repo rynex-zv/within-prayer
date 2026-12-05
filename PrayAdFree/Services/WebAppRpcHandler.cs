@@ -192,6 +192,7 @@ public sealed class NativeAppBackend {
             "app.getLocalization" => WebCatalog.Labels(_shell.Language()),
             "app.getLanguageObject" => _shell.LanguageObject(ReadString(payload, "language")),
             "app.setLanguage" => ApplyShellSideEffects(_shell.SetLanguage(ReadString(payload, "language"))),
+            "app.setLabels" => ApplyInterfaceLabels(payload),
             "app.setTheme" => ApplyShellSideEffects(_shell.SetTheme(ReadString(payload, "theme") ?? ReadString(payload, "themeMode"))),
             "calendar.getSnapshot" or "calendar.setMonth" or "calendar.today" or "calendar.nextMonth" or "calendar.previousMonth" =>
                 _schedule.Execute(method, ReadString(payload, "month")),
@@ -552,6 +553,16 @@ public sealed class NativeAppBackend {
 
         // Same contract as the browser backend: an unknown section is an error, not a silent ok=false.
         throw new ArgumentException($"Unsupported settings patch '{section}.{field}' or invalid value shape.");
+    }
+
+    /// <summary>The interface sent its language file; when it changed, native texts (notifications, widgets) follow it.</summary>
+    private object ApplyInterfaceLabels(JsonElement payload) {
+        var changed = _shell.ApplyLabels(payload);
+        if (changed) {
+            LocalizationManager.NotifyLabelsChanged();
+            ReconcileNotificationsInBackground("language");
+        }
+        return new { ok = true, changed };
     }
 
     /// <summary>Platform side effects after a shell/theme change: MAUI localization and native window theme.</summary>
