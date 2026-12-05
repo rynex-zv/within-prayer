@@ -2,12 +2,22 @@ import { useSyncExternalStore } from "react";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { appClient, type BootstrapResult } from "@/client/appClient";
 import { readBrowserPermissionStates, watchBrowserPermissionChanges, type BrowserPermissionStates } from "@/native/webPlatformAdapter";
-import bundledEnglishLabels from "../../../PrayAdFree/Resources/Raw/i18n/en.json";
-import bundledArabicLabels from "../../../PrayAdFree/Resources/Raw/i18n/ar.json";
-import bundledFrenchLabels from "../../../PrayAdFree/Resources/Raw/i18n/fr.json";
-import bundledSpanishLabels from "../../../PrayAdFree/Resources/Raw/i18n/es.json";
-import bundledTurkishLabels from "../../../PrayAdFree/Resources/Raw/i18n/tr.json";
+import bundledEnglishLabels from "../i18n/en.json";
+import bundledArabicLabels from "../i18n/ar.json";
+import bundledFrenchLabels from "../i18n/fr.json";
+import bundledSpanishLabels from "../i18n/es.json";
+import bundledTurkishLabels from "../i18n/tr.json";
 import { resolveInterfaceLabels } from "@/lib/interfaceLabels";
+
+// One language system: the interface owns every language and every text, and ships them with each web update.
+// The program keeps none of its own; it gets them from here (app.setLabels) and only remembers the chosen code.
+export const interfaceLanguages: { code: string; name: string; direction: Direction }[] = [
+  { code: "en", name: "English", direction: "ltr" },
+  { code: "ar", name: "العربية", direction: "rtl" },
+  { code: "fr", name: "Français", direction: "ltr" },
+  { code: "tr", name: "Türkçe", direction: "ltr" },
+  { code: "es", name: "Español", direction: "ltr" },
+];
 
 export type Direction = "rtl" | "ltr";
 export type SyncStatus = "clean" | "dirty" | "syncing" | "saved" | "error";
@@ -55,9 +65,6 @@ type ShellSnapshot = {
   themeMode: "system" | "light" | "dark";
   accentColor?: string;
   textSize?: number;
-  labels?: Record<string, string>;
-  languageObject?: LanguageObject;
-  languages?: { code: string; name: string; direction?: Direction }[];
   onboardingCompleted: boolean;
 };
 
@@ -99,7 +106,7 @@ const defaultState: AppState = {
   onboardingCompleted: false,
   startupRoute: "/",
   startupIntent: undefined,
-  languages: [],
+  languages: interfaceLanguages,
   settings: {},
   fieldSync: {},
   locationRuntime: { status: "idle" },
@@ -180,13 +187,9 @@ async function performBootstrap() {
   }
 
   const backend = response.data.projections.shell as ShellSnapshot;
-  const bundledLabels = bundledLabelsByLanguage[backend.language] ?? bundledEnglishLabels;
-  const backendLanguage = normalizeLanguageObject(backend.languageObject ?? {
-    code: backend.language,
-    direction: backend.isRtl ? "rtl" : "ltr",
-    labels: backend.labels ?? bundledLabels,
-    updatedAt: Date.now(),
-  });
+  const backendLanguage = interfaceLanguageObject(backend.language);
+  // The program learns this update's texts before any page asks it for data.
+  await sendInterfaceLabels(backendLanguage.code);
 
   updateState({
     source: "storage",
@@ -198,7 +201,6 @@ async function performBootstrap() {
     onboardingCompleted: backend.onboardingCompleted,
     startupRoute: response.data.startup?.route ?? "/",
     startupIntent: response.data.startup?.intent,
-    languages: backend.languages ?? state.languages,
     fieldSync: {
       ...state.fieldSync,
       "shell.bootstrap": { status: "saved", updatedAt: Date.now() },
@@ -357,14 +359,34 @@ const bundledLabelsByLanguage: Record<string, Record<string, string>> = {
 
 export async function setLanguage(code: string): Promise<boolean> {
   markField("theme.language", "dirty");
-  const response = await executeCommand<LanguageObject>("app.getLanguageObject", { language: code });
-  if (!response.ok) {
-    markField("theme.language", "error", response.error);
-    return false;
-  }
+  const previous = state.languageObject;
+  await sendInterfaceLabels(code);
+  setLanguageObject(interfaceLanguageObject(code));
+  const saved = await syncField("theme", "language", code);
+  if (!saved) setLanguageObject(previous);
+  return saved;
+}
 
-  setLanguageObject(response.data);
-  return syncField("theme", "language", code);
+function interfaceLanguageObject(code: string | undefined): LanguageObject {
+  const base = (code || "en").toLowerCase().split(/[-_]/)[0];
+  const language = interfaceLanguages.find((item) => item.code === base) ?? interfaceLanguages[0];
+  return {
+    code: language.code,
+    direction: language.direction,
+    labels: resolveInterfaceLabels(language.code, bundledLabelsByLanguage),
+    updatedAt: Date.now(),
+  };
+}
+
+/** Sends this update's language file to the program. A program built before app.setLabels ignores it. */
+async function sendInterfaceLabels(code: string) {
+  const language = interfaceLanguageObject(code);
+  await executeCommand("app.setLabels", {
+    language: language.code,
+    direction: language.direction,
+    labels: language.labels,
+    languages: interfaceLanguages,
+  });
 }
 
 export async function setThemeField<T>(field: "themeMode" | "accentColor" | "textSize", value: T) {
@@ -454,12 +476,7 @@ function updateState(patch: Partial<AppState>) {
 }
 
 function normalizeLanguageObject(value: LanguageObject): LanguageObject {
-  return {
-    code: value.code || "en",
-    direction: value.direction === "rtl" ? "rtl" : "ltr",
-    labels: resolveInterfaceLabels(value.code, bundledLabelsByLanguage),
-    updatedAt: value.updatedAt || Date.now(),
-  };
+  return { ...interfaceLanguageObject(value.code), updatedAt: value.updatedAt || Date.now() };
 }
 
 function applyDocumentState(value: AppState) {

@@ -87,7 +87,8 @@ public sealed class AppShellParityTests {
     [InlineData("ar-SA", "ar")]
     [InlineData("ar", "ar")]
     [InlineData("en-GB", "en")]
-    [InlineData("fr-FR", "en")]
+    [InlineData("fr-FR", "fr")]
+    [InlineData("nl-NL", "en")]
     [InlineData(null, "en")]
     public void Auto_language_follows_the_device_with_one_rule(string? device, string expected) {
         Assert.Equal(expected, new AppShellService(new SettingsService(new InMemorySettingsStore()), () => device).Language());

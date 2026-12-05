@@ -1,37 +1,40 @@
-using System.Text.Json;
 using PrayAdFree.Core.Services;
 
 namespace PrayAdFree.Tests.Localization;
 
-// The alarm screen's built-in texts are adhkar and duas, and each one must exist in every language file:
-// a missing key would fall back to another language on the alarm screen.
+// The alarm screen's built-in texts are adhkar and duas. The interface's language files are the only list:
+// every "AlarmReminder_<Id>" key is one entry, and every language must have the same entries.
 public sealed class AlarmAdhkarCatalogTests {
-    private static readonly string[] Languages = ["en", "ar", "fr", "tr", "es"];
+    private static IReadOnlyList<string> Ids(string language) =>
+        InterfaceLabelsForTests.Load(language).Keys
+            .Where(key => key.StartsWith(WebCatalog.AlarmReminderPrefix, StringComparison.Ordinal))
+            .Select(key => key[WebCatalog.AlarmReminderPrefix.Length..])
+            .ToArray();
 
     [Fact]
-    public void EveryBuiltInAlarmReminder_HasOwnTextInEveryLanguage() {
-        Assert.NotEmpty(WebCatalog.BuiltInAlarmReminderIds);
-        foreach (var language in Languages) {
-            var labels = Load(language);
-            foreach (var id in WebCatalog.BuiltInAlarmReminderIds) {
-                var key = $"AlarmReminder_{id}";
-                Assert.True(labels.TryGetValue(key, out var text) && !string.IsNullOrWhiteSpace(text), $"{language}.json is missing {key}");
-            }
+    public void EveryLanguage_HasTheSameTwentyAdhkar() {
+        var english = Ids("en");
+        Assert.Equal(20, english.Count);
+        Assert.Equal(20, english.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (var (language, _, _) in InterfaceLabelsForTests.Languages) {
+            var labels = InterfaceLabelsForTests.Load(language);
+            Assert.Equal(english, Ids(language));
+            Assert.All(english, id => Assert.False(string.IsNullOrWhiteSpace(labels[WebCatalog.AlarmReminderPrefix + id]), $"{language}: {id} is empty"));
         }
     }
 
     [Fact]
-    public void BuiltInAlarmReminders_AreTwentyDistinctIds() {
-        Assert.Equal(20, WebCatalog.BuiltInAlarmReminderIds.Count);
-        Assert.Equal(20, WebCatalog.BuiltInAlarmReminderIds.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    public void Program_ReadsTheAdhkarListFromTheInterfaceLabels() {
+        Assert.Equal(Ids("ar"), WebCatalog.BuiltInAlarmReminderIds("ar"));
+        Assert.Equal("اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.", WebCatalog.AlarmReminderText("ar", "HelpDhikr"));
     }
 
     // The user wants plain Arabic text: no tanween marks and no source references such as "(البخاري)".
     [Fact]
-    public void ArabicAlarmReminders_AreArabicText_WithoutTanweenOrSources() {
-        var labels = Load("ar");
-        foreach (var id in WebCatalog.BuiltInAlarmReminderIds) {
-            var text = labels[$"AlarmReminder_{id}"];
+    public void ArabicAdhkar_AreArabicText_WithoutTanweenOrSources() {
+        var labels = InterfaceLabelsForTests.Load("ar");
+        foreach (var id in Ids("ar")) {
+            var text = labels[WebCatalog.AlarmReminderPrefix + id];
             Assert.Contains(text, ch => ch >= '؀' && ch <= 'ۿ');
             Assert.DoesNotContain("Ø", text, StringComparison.Ordinal);
             Assert.DoesNotContain(text, ch => ch is >= 'ً' and <= 'ٍ');
@@ -39,9 +42,8 @@ public sealed class AlarmAdhkarCatalogTests {
         }
     }
 
-    private static Dictionary<string, string> Load(string language) {
-        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-        var path = Path.Combine(repoRoot, "PrayAdFree", "Resources", "Raw", "i18n", $"{language}.json");
-        return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))!;
+    [Fact]
+    public void MissingKey_ShowsTheKey_AndNeverThrows() {
+        Assert.Equal("NoSuchKey_ForTest", WebCatalog.Translate("ar", "NoSuchKey_ForTest"));
     }
 }

@@ -85,6 +85,6 @@ public sealed class LocalizationIntegrityTests {
 
     private static string GetI18nDirectory() {
         var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-        return Path.Combine(repoRoot, "PrayAdFree", "Resources", "Raw", "i18n");
+        return Path.Combine(repoRoot, "Pray.web", "src", "i18n");
     }
 }
