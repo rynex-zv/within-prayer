@@ -95,6 +95,8 @@ export const coreContract = {
     "adhan.sound.preview",
     "adhan.sound.stopPreview",
     "adhan.sound.removeCustom",
+    "adhan.sound.download",
+    "adhan.sound.removeDownload",
     "external.openEmail",
     "external.call",
     "external.openUrl",
@@ -559,6 +561,16 @@ export const coreContract = {
     },
     {
       "name": "adhan.sound.removeCustom",
+      "kind": "platformOperation",
+      "domain": "adhan"
+    },
+    {
+      "name": "adhan.sound.download",
+      "kind": "platformOperation",
+      "domain": "adhan"
+    },
+    {
+      "name": "adhan.sound.removeDownload",
       "kind": "platformOperation",
       "domain": "adhan"
     },

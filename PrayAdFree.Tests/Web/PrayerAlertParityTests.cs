@@ -96,7 +96,7 @@ public sealed class PrayerAlertParityTests {
 
     [Fact]
     public void Native_bundled_sounds_are_a_platform_capability() {
-        var native = new PrayerAlertPlatform("android", [new BuiltinAdhanSound("adhan_builtin_01", "Sound_Builtin_1")], _ => true);
+        var native = new PrayerAlertPlatform("android", [new BuiltinAdhanSound("adhan_builtin_01", "Sound_Builtin_1", "adhan_builtin_01.m4a", 1)], _ => true);
         var snapshot = JsonSerializer.SerializeToElement(new PrayerAlertSettingsService(new SettingsService(new InMemorySettingsStore()), native).Snapshot("adhan", "en"));
         var ids = snapshot.GetProperty("sounds").EnumerateArray().Select(item => item.GetProperty("id").GetString()).ToArray();
         Assert.Equal(new[] { "adhan_default", "adhan_silent", "adhan_builtin_01" }, ids);

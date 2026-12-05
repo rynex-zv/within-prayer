@@ -152,7 +152,9 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
-		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.mp3">
+		<!-- The shipped adhan goes in res/raw only (channel sounds and the player both read it there), not twice. -->
+		<MauiAsset Remove="Resources\Raw\AdhanBuiltIn\**" />
+		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.*">
 			<Link>Resources\raw\%(Filename)%(Extension)</Link>
 		</AndroidResource>
 		<!-- Notification sounds (qada reminder knock) must live in res/raw for Android notification channels. -->

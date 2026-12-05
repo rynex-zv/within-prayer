@@ -4,19 +4,36 @@ using PrayAdFree.Core.Models;
 
 namespace PrayAdFree.Core.Services;
 
-public sealed record BuiltinAdhanSound(string Key, string LabelKey);
+/// <summary>A built-in adhan recording: its file on the website (<c>adhan/&lt;FileName&gt;</c>) and its size in bytes.</summary>
+public sealed record BuiltinAdhanSound(string Key, string LabelKey, string FileName, long Bytes);
 
 /// <summary>What a host can offer for prayer alerts. Everything else about these settings is shared.</summary>
 /// <param name="Platform">"web", "android", "windows" or "ios".</param>
-/// <param name="BuiltinSounds">Adhan recordings offered by the host. Native apps ship one light recording; the browser
-/// offers all nine and fetches each from <c>adhan/&lt;key&gt;.mp3</c> only when one plays.</param>
+/// <param name="BuiltinSounds">Adhan recordings offered by the host: all nine everywhere. Apps ship one light recording
+/// (<see cref="BundledBuiltinKey"/>) and download the others from the website when the user asks.</param>
 /// <param name="IsCustomSoundAvailable">Whether an imported sound can still be played (native checks the file exists).</param>
+/// <param name="IsBuiltinOnDevice">Native apps: whether a built-in recording is on the device. Null in the browser, whose
+/// interface keeps its own downloads (Cache Storage).</param>
 public sealed record PrayerAlertPlatform(
     string Platform,
     IReadOnlyList<BuiltinAdhanSound> BuiltinSounds,
-    Func<CustomAdhanSound, bool> IsCustomSoundAvailable) {
-    public static IReadOnlyList<BuiltinAdhanSound> SharedBuiltinCatalog { get; } =
-        Enumerable.Range(1, 9).Select(index => new BuiltinAdhanSound($"adhan_builtin_{index:00}", $"Sound_Builtin_{index}")).ToArray();
+    Func<CustomAdhanSound, bool> IsCustomSoundAvailable,
+    Func<string, bool>? IsBuiltinOnDevice = null) {
+    /// <summary>The one recording every app and the web app carry; Default and every fallback play it.</summary>
+    public const string BundledBuiltinKey = "adhan_builtin_01";
+
+    // Sizes are checked against the files by AdhanDownloadCatalogTests. Big recordings are AAC (.m4a), same length.
+    public static IReadOnlyList<BuiltinAdhanSound> SharedBuiltinCatalog { get; } = [
+        new("adhan_builtin_01", "Sound_Builtin_1", "adhan_builtin_01.m4a", 2921874),
+        new("adhan_builtin_02", "Sound_Builtin_2", "adhan_builtin_02.mp3", 369560),
+        new("adhan_builtin_03", "Sound_Builtin_3", "adhan_builtin_03.mp3", 489872),
+        new("adhan_builtin_04", "Sound_Builtin_4", "adhan_builtin_04.m4a", 2278219),
+        new("adhan_builtin_05", "Sound_Builtin_5", "adhan_builtin_05.mp3", 2117341),
+        new("adhan_builtin_06", "Sound_Builtin_6", "adhan_builtin_06.mp3", 2378528),
+        new("adhan_builtin_07", "Sound_Builtin_7", "adhan_builtin_07.m4a", 2653773),
+        new("adhan_builtin_08", "Sound_Builtin_8", "adhan_builtin_08.mp3", 2348776),
+        new("adhan_builtin_09", "Sound_Builtin_9", "adhan_builtin_09.m4a", 2104451),
+    ];
 
     public static PrayerAlertPlatform Browser { get; } = new("web", SharedBuiltinCatalog, _ => true);
 }
@@ -97,7 +114,10 @@ public sealed class PrayerAlertSettingsService {
                 label = option.Label,
                 selected = Same(option.Id, selected),
                 isCustom = option.IsCustom,
-                canPreview = !Same(option.Id, SilentSoundKey)
+                canPreview = !Same(option.Id, SilentSoundKey) && option.DownloadBytes == 0,
+                needsDownload = option.DownloadBytes > 0,
+                downloadBytes = option.DownloadBytes,
+                isDownloaded = option.IsDownloaded
             }).ToArray(),
             volume = (int)Math.Round(notifications.AdhanVolume * 100),
             calculationEngine = WebPrayerMonthFactory.EngineId,
@@ -212,14 +232,16 @@ public sealed class PrayerAlertSettingsService {
         };
     }
 
-    private sealed record SoundOption(string Id, string Label, bool IsCustom);
+    private sealed record SoundOption(string Id, string Label, bool IsCustom, long DownloadBytes = 0, bool IsDownloaded = false);
 
     private IReadOnlyList<SoundOption> SoundOptions(NotificationSettings notifications, string language) {
         var options = new List<SoundOption> {
             new(DefaultSoundKey, WebCatalog.Translate(language, "Sound_Default"), false),
             new(SilentSoundKey, WebCatalog.Translate(language, "Sound_Silent"), false)
         };
-        options.AddRange(_platform.BuiltinSounds.Select(sound => new SoundOption(sound.Key, WebCatalog.Translate(language, sound.LabelKey), false)));
+        options.AddRange(_platform.BuiltinSounds.Select(sound => new SoundOption(sound.Key, WebCatalog.Translate(language, sound.LabelKey), false,
+            _platform.IsBuiltinOnDevice is { } onDevice && !onDevice(sound.Key) ? sound.Bytes : 0,
+            _platform.IsBuiltinOnDevice is { } present && present(sound.Key) && sound.Key != PrayerAlertPlatform.BundledBuiltinKey)));
         options.AddRange(notifications.CustomSounds
             .Where(sound => !string.IsNullOrWhiteSpace(sound.Key) && _platform.IsCustomSoundAvailable(sound))
             .Select(sound => new SoundOption(sound.Key, sound.Name, true)));

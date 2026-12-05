@@ -114,6 +114,8 @@ public sealed class WebCoreRpcDispatcher {
             "adhan.sound.addCustom" => NativeAction("addCustomAdhanSound", ok: false),
             "adhan.sound.preview" => NativeAction("previewSound", ok: false),
             "adhan.sound.removeCustom" => NativeAction("removeCustomAdhanSound", ok: false),
+            // The browser keeps its downloads in Cache Storage (browserAdhanSounds.ts); these are for the apps.
+            "adhan.sound.download" or "adhan.sound.removeDownload" => NativeAction("removeCustomAdhanSound", ok: false),
             "external.openUrl" => new { ok = true, action = "openUrl", platform = "web", intent = CloneJsonValue(payload) },
             "external.openEmail" => new { ok = true, action = "openEmail", platform = "web", intent = CloneJsonValue(payload) },
             "external.call" => new { ok = true, action = "call", platform = "web", intent = CloneJsonValue(payload) },

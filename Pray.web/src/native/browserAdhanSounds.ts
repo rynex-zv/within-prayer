@@ -41,24 +41,27 @@ export async function pickAndStoreBrowserAdhanSound(labels: Record<string, strin
 }
 
 /** The one adhan the web app ships (precached by the service worker). Default and every fallback play it. */
-export const BUNDLED_WEB_ADHAN = "adhan_builtin_03";
+export const BUNDLED_WEB_ADHAN = "adhan_builtin_01";
 /** Downloaded adhans live here, outside the versioned app caches, so app updates keep them. */
 const DOWNLOAD_CACHE = "pray-adhan-downloads";
-/** File sizes of the built-in recordings, shown on the download buttons. */
-export const BUILTIN_ADHAN_BYTES: Record<string, number> = {
-  adhan_builtin_01: 7230102,
-  adhan_builtin_02: 369560,
-  adhan_builtin_03: 489872,
-  adhan_builtin_04: 4495998,
-  adhan_builtin_05: 2117341,
-  adhan_builtin_06: 2378528,
-  adhan_builtin_07: 6566058,
-  adhan_builtin_08: 2348776,
-  adhan_builtin_09: 3121511,
+/** File and size of each built-in recording (the same as Core's SharedBuiltinCatalog; checked by a test). */
+export const BUILTIN_ADHAN_FILES: Record<string, { file: string; bytes: number }> = {
+  adhan_builtin_01: { file: "adhan_builtin_01.m4a", bytes: 2921874 },
+  adhan_builtin_02: { file: "adhan_builtin_02.mp3", bytes: 369560 },
+  adhan_builtin_03: { file: "adhan_builtin_03.mp3", bytes: 489872 },
+  adhan_builtin_04: { file: "adhan_builtin_04.m4a", bytes: 2278219 },
+  adhan_builtin_05: { file: "adhan_builtin_05.mp3", bytes: 2117341 },
+  adhan_builtin_06: { file: "adhan_builtin_06.mp3", bytes: 2378528 },
+  adhan_builtin_07: { file: "adhan_builtin_07.m4a", bytes: 2653773 },
+  adhan_builtin_08: { file: "adhan_builtin_08.mp3", bytes: 2348776 },
+  adhan_builtin_09: { file: "adhan_builtin_09.m4a", bytes: 2104451 },
 };
+export const builtinAdhanBytes = (id: string) => BUILTIN_ADHAN_FILES[id]?.bytes ?? 0;
 
-const isBuiltinAdhan = (id: string) => /^adhan_builtin_\d{2}$/.test(id);
-const builtinAdhanUrl = (id: string) => resolveAppAssetUrl(`adhan/${id}.mp3`).href;
+const isBuiltinAdhan = (id: string) => id in BUILTIN_ADHAN_FILES;
+const builtinAdhanUrl = (id: string) => resolveAppAssetUrl(`adhan/${BUILTIN_ADHAN_FILES[id]?.file ?? `${id}.mp3`}`).href;
+// Earlier versions stored every recording as adhan/<id>.mp3; those copies are replaced by the files above.
+const legacyAdhanUrl = (id: string) => resolveAppAssetUrl(`adhan/${id}.mp3`).href;
 
 /** True for the bundled adhan and for built-in adhans the user downloaded; custom and other ids are not downloads. */
 export function browserAdhanNeedsDownload(id: string): boolean {
@@ -69,7 +72,8 @@ export async function downloadedBrowserAdhans(): Promise<Set<string>> {
   const result = new Set<string>();
   if (typeof caches === "undefined") return result;
   const cache = await caches.open(DOWNLOAD_CACHE);
-  for (const id of Object.keys(BUILTIN_ADHAN_BYTES)) {
+  for (const id of Object.keys(BUILTIN_ADHAN_FILES)) {
+    if (legacyAdhanUrl(id) !== builtinAdhanUrl(id)) await cache.delete(legacyAdhanUrl(id));
     if (browserAdhanNeedsDownload(id) && await cache.match(builtinAdhanUrl(id))) result.add(id);
   }
   return result;
@@ -145,7 +149,8 @@ function pickAudioFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.amr,.3gp,.mp4,.aiff,.aif,.caf";
+    // Every audio type; the extensions (Core's AudioFileTypeDetector.PickerExtensions) cover browsers that ignore audio/*.
+    input.accept = "audio/*,.mp3,.m4a,.aac,.wav,.wave,.ogg,.oga,.opus,.flac,.wma,.amr,.awb,.3gp,.3g2,.mp4,.m4b,.m4r,.aiff,.aif,.aifc,.caf,.alac,.webm,.weba,.mka,.mp2,.mpga,.ac3,.ec3,.mid,.midi,.au,.snd";
     input.style.position = "fixed";
     input.style.left = "-10000px";
     input.style.top = "-10000px";
