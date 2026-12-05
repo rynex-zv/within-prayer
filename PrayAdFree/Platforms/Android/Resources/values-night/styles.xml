@@ -8,7 +8,7 @@
     </style>
 
     <style name="Maui.MainTheme" parent="Maui.MainTheme.Base">
-        <item name="android:windowBackground">#06191D</item>
+        <item name="android:windowBackground">@color/pray_start_background</item>
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:backgroundDimEnabled">false</item>

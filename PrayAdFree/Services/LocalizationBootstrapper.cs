@@ -4,7 +4,11 @@ namespace Pray_Ad_Free.Services;
 
 public static class LocalizationBootstrapper {
     public static void EnsureInitialized(string? preferredLanguage = null) {
-        LocalizationManager.EnsureInitialized(ResolvePreferredLanguage(preferredLanguage));
+        var language = ResolvePreferredLanguage(preferredLanguage);
+        StartupTiming.Mark("Settings read");
+        _ = PrayAdFree.Core.Services.WebCatalog.Languages;
+        StartupTiming.Mark("Interface languages read");
+        LocalizationManager.EnsureInitialized(language);
     }
 
     private static string? ResolvePreferredLanguage(string? preferredLanguage) {

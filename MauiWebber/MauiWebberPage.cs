@@ -178,6 +178,9 @@ public class MauiWebberPage : ContentPage {
     private void OnWebViewHandlerChanged(object? sender, EventArgs e) {
 #if ANDROID
         if (_webView.Handler?.PlatformView is AndroidWebView androidWebView) {
+            // Chromium paints white until the page draws. Transparent lets the window background (the app's light or
+            // dark) show through, so there is no white flash at start.
+            androidWebView.SetBackgroundColor(global::Android.Graphics.Color.Transparent);
             AndroidWebView.SetWebContentsDebuggingEnabled(true);
             androidWebView.Settings.JavaScriptEnabled = true;
             androidWebView.Settings.AllowFileAccess = true;

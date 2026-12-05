@@ -20,7 +20,9 @@ namespace Pray_Ad_Free {
     }
 
     public static MauiApp CreateMauiApp() {
+            StartupTiming.Mark("CreateMauiApp start");
             LocalizationBootstrapper.EnsureInitialized();
+            StartupTiming.Mark("Localization ready");
 
             WindowsPackagedDataMigration.Run();
             var builder = MauiApp.CreateBuilder();
@@ -147,9 +149,6 @@ namespace Pray_Ad_Free {
                     fonts.AddFont("Cairo-Variable.ttf", "Cairo");
                     fonts.AddFont("NotoNaskhArabic-Variable.ttf", "NotoNaskhArabic");
                 });
-#if !WINDOWS
-            builder.UseMauiMaps();
-#endif
 #if DEBUG
             builder.Logging.AddDebug();
 #endif
@@ -250,7 +249,9 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<IAppPermissionCenterService>(sp => sp.GetRequiredService<AppPermissionCenterService>());
             builder.Services.AddSingleton<IStartupNavigationService, StartupNavigationService>();
 
+            StartupTiming.Mark("Services registered");
             var mauiApp = builder.Build();
+            StartupTiming.Mark("MauiApp built");
             // Here rather than in App: Android may start the process only for a notification button.
             LocalNotificationCenter.Current.NotificationActionTapped += QadaReminderActions.OnActionTapped;
             return mauiApp;

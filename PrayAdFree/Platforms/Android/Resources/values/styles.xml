@@ -8,13 +8,24 @@
     </style>
 
     <style name="Maui.MainTheme" parent="Maui.MainTheme.Base">
-        <item name="android:windowBackground">#EAF7F8</item>
+        <item name="android:windowBackground">@color/pray_start_background</item>
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:alertDialogTheme">@style/PrayAdFree.DialogOverlay</item>
         <item name="android:datePickerDialogTheme">@style/PrayAdFree.DialogOverlay</item>
         <item name="android:timePickerDialogTheme">@style/PrayAdFree.DialogOverlay</item>
+    </style>
+
+    <!-- Launch theme: only the app background, in the light or dark the user chose (MainActivity tells Android the
+         choice, so even the system start screen of the next launch matches). maui_splash makes MAUI switch to
+         Maui.MainTheme.NoActionBar once the activity starts, which has the same background. -->
+    <style name="PrayAdFree.StartTheme" parent="Maui.MainTheme.NoActionBar">
+        <item name="maui_splash">true</item>
+        <item name="android:windowBackground">@color/pray_start_background</item>
+        <item name="android:windowSplashScreenBackground">@color/pray_start_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pray_start_blank</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 
     <style name="PrayAdFree.AlarmFullscreen" parent="@style/Theme.AppCompat.DayNight.NoActionBar">

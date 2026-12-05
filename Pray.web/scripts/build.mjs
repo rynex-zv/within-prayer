@@ -365,10 +365,12 @@ if (phone) {
   await rm(resolve(process.cwd(), distDir, 'downloads'), { recursive: true, force: true });
 }
 if (!phone) {
-  // Built-in adhan recordings for the browser (same files as the native apps). Fetched only when one plays.
+  // Built-in adhan recordings, fetched only when one plays. The apps ship just the light one (AdhanBuiltIn);
+  // the other eight live only on the website (adhan-downloads), so app builds stay small and fast.
   const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
   await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
   await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
+  await cp(resolve(process.cwd(), 'adhan-downloads'), resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
   // Notification sounds (the qada reminder knock), shared with the native apps.
   const soundsSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'NotifySounds');
   await rm(resolve(process.cwd(), distDir, 'sounds'), { recursive: true, force: true });

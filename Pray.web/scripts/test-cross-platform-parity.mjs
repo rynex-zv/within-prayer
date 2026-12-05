@@ -50,7 +50,7 @@ const VOLATILE = new Set(["currentTime", "countdown", "nextFastingCountdown", "u
   "requestId", "commandId", "generatedAtUnixMilliseconds", "remainingSeconds", "progress", "progressPercent", "elapsedPercent",
   "_rpc", "_query", "events"]);
 const PLATFORM = new Set(["platform", "capabilities", "permissions", "supportsExactAlarms", "platformNotes", "showWindowsControls"]);
-// Native hosts bundle 28 MB of adhan recordings; the browser offers default/silent/custom only (PrayerAlertPlatform.Browser).
+// Native apps ship one adhan recording, the browser offers all nine: the recording lists differ by design.
 const isBundledRecording = (item) => typeof item?.id === "string" && item.id.startsWith("adhan_builtin_");
 
 function normalize(value, path = "") {

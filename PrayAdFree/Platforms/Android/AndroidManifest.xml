@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rynex.withinprayer" android:versionCode="11" android:versionName="0.0.507">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.rynex.withinprayer" android:versionCode="11" android:versionName="0.0.507">
 	<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/appicon" android:supportsRtl="true" android:usesCleartextTraffic="true" android:label="Within Prayer">
-		<meta-data android:name="com.google.android.geo.API_KEY" android:value="YOUR_GOOGLE_MAPS_API_KEY" />
+		<!-- Startup work AndroidX runs before the app: the emoji font (the web page draws its own emoji) and Java
+		     baseline profiles (the app is .NET, compiled ahead of time). Neither helps; both cost time at launch. -->
+		<provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+			<meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+			<meta-data android:name="androidx.profileinstaller.ProfileInstallerInitializer" tools:node="remove" />
+		</provider>
 	</application>
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />

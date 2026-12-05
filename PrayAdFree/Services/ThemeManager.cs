@@ -72,6 +72,33 @@ public static class ThemeManager {
         return ThemeBAccents;
     }
 
+#if ANDROID
+    private static int? _appliedNightMode;
+
+    /// <summary>
+    /// Tells Android the light/dark the user chose (Android 12+). Android remembers it, so the start screen of the
+    /// next launch, drawn before the app runs, already has the right background, and the app resources
+    /// (values-night) and the web page (prefers-color-scheme) follow the app instead of the phone.
+    /// </summary>
+    private static void ApplyAndroidNightMode(ThemeMode mode) {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(31)) return;
+        var wanted = mode switch {
+            ThemeMode.Light => (int)Android.App.UiNightMode.No,
+            ThemeMode.Dark => (int)Android.App.UiNightMode.Yes,
+            _ => (int)Android.App.UiNightMode.Auto
+        };
+        if (_appliedNightMode == wanted) return;
+        try {
+            if (Android.App.Application.Context.GetSystemService(Android.Content.Context.UiModeService) is Android.App.UiModeManager manager) {
+                manager.SetApplicationNightMode(wanted);
+                _appliedNightMode = wanted;
+            }
+        } catch (Exception exception) {
+            Android.Util.Log.Warn("PrayAdFree.Theme", $"Night mode: {exception.Message}");
+        }
+    }
+#endif
+
     public static void ApplyTheme(AppSettings settings) {
         var resources = Application.Current?.Resources;
         if (resources == null) {
@@ -85,6 +112,9 @@ public static class ThemeManager {
             ThemeMode.Dark => AppTheme.Dark,
             _ => AppTheme.Unspecified
         };
+#if ANDROID
+        ApplyAndroidNightMode(settings.ThemeMode);
+#endif
 
         var accentOptions = GetAccentOptions();
         var accent = accentOptions[Math.Clamp(settings.AccentIndex, 0, AccentCount - 1)].Hex;
