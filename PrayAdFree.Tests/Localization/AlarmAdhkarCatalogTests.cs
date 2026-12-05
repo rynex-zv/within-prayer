@@ -21,12 +21,21 @@ public sealed class AlarmAdhkarCatalogTests {
     }
 
     [Fact]
-    public void ArabicAlarmReminders_AreArabicText() {
+    public void BuiltInAlarmReminders_AreTwentyDistinctIds() {
+        Assert.Equal(20, WebCatalog.BuiltInAlarmReminderIds.Count);
+        Assert.Equal(20, WebCatalog.BuiltInAlarmReminderIds.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    // The user wants plain Arabic text: no tanween marks and no source references such as "(البخاري)".
+    [Fact]
+    public void ArabicAlarmReminders_AreArabicText_WithoutTanweenOrSources() {
         var labels = Load("ar");
         foreach (var id in WebCatalog.BuiltInAlarmReminderIds) {
             var text = labels[$"AlarmReminder_{id}"];
             Assert.Contains(text, ch => ch >= '؀' && ch <= 'ۿ');
             Assert.DoesNotContain("Ø", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(text, ch => ch is >= 'ً' and <= 'ٍ');
+            Assert.DoesNotMatch(@"\)[.،]?\s*$", text);
         }
     }
 
