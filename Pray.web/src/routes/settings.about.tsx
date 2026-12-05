@@ -162,12 +162,6 @@ function AboutPage() {
           ) : null}
           {webUpdate.error ? <p role="status" data-selector-name="about:web-update-error" className="mt-2 text-sm text-destructive">{t('webUpdateFailed')}</p> : null}
         </Card>
-        <Card className="text-center">
-          {/* Shipping check: a key added in a web update must reach the installed app through app.setLabels. */}
-          <button type="button" data-selector-name="about:test-new-key" className="min-h-11 rounded-md border border-border px-4 py-2 text-sm font-semibold text-foreground">
-            {t("Test_button_am_i_here")}
-          </button>
-        </Card>
         <Card className="space-y-2 text-sm">
           <Link to="/settings/privacy" data-selector-name="about:privacy" className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
             <ShieldCheck aria-hidden="true" className="h-4 w-4" />
