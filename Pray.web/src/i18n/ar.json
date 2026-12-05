@@ -1148,5 +1148,6 @@
   "widgetPiece_CalendarMonth_hijri": "الشهر الهجري",
   "widgetPiece_CalendarMonth_weekdays": "أسماء الأيام",
   "widgetPiece_MoonPhase_illumination": "نسبة الإضاءة",
-  "widgetPiece_MoonPhase_upcoming": "الأطوار القادمة"
+  "widgetPiece_MoonPhase_upcoming": "الأطوار القادمة",
+  "Test_button_am_i_here": "yes"
 }
