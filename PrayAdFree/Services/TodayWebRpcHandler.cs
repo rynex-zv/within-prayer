@@ -242,7 +242,10 @@ public sealed class TodayWebRpcHandler : IMauiWebberRpcHandler {
         };
     }
 
-    private static long ToUnixMilliseconds(DateTime localTime, string timeZoneId) {
+    // No prayer times yet (fresh install, no location) leaves the time empty (DateTime.MinValue). Converting that to
+    // UTC falls below the earliest date and threw, which showed an error screen before onboarding. Empty stays empty.
+    private static long? ToUnixMilliseconds(DateTime localTime, string timeZoneId) {
+        if (localTime == default || localTime == DateTime.MaxValue) return null;
         return new DateTimeOffset(LocationClock.ToUtc(localTime, timeZoneId)).ToUnixTimeMilliseconds();
     }
 
@@ -308,7 +311,7 @@ public sealed record TodayWebSnapshot(
     bool ShowNextPrayerBaseClock,
     string NextPrayerDayId,
     string Countdown,
-    long NextPrayerAt,
+    long? NextPrayerAt,
     string StatusMessage,
     string ImsakTime,
     string IftarTime,
@@ -333,8 +336,8 @@ public sealed record TodayCalculation(
 public sealed record TodayWebTiming(
     string Id,
     string Time,
-    long Timestamp,
+    long? Timestamp,
     string BaseTime,
-    long BaseTimestamp,
+    long? BaseTimestamp,
     bool ShowBaseTime,
     bool IsNext);
