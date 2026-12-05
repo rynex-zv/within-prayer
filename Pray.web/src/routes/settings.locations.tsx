@@ -79,7 +79,7 @@ function LocationsPage() {
     setIsRefreshingGps(true);
     setGpsMessage("");
     setStatus("refreshing");
-    void platformIntents.refreshLocation<LocationSettings | { location?: LocationSettings }>().then((res) => {
+    void platformIntents.refreshLocation<LocationSettings | { location?: LocationSettings }>({ source: "gps", allowPermissionPrompt: true }).then((res) => {
       setStatus(res.ok ? "saved" : "error");
       if (!res.ok) {
         setGpsMessage(res.error);

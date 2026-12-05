@@ -166,13 +166,15 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Location_automatically_uses_gps_when_granted_and_ip_otherwise() {
+    public void Automatic_location_refresh_does_not_request_windows_gps() {
         var root = FindRepoRoot();
         var adapter = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "webPlatformAdapter.ts"));
         var resumePolicy = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "locationResumePolicy.ts"));
         var store = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "state", "appStore.ts"));
         var shell = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "AppShell.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
+        var prayerData = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "PrayerDataService.cs"));
+        var locationSettings = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.locations.tsx"));
 
         Assert.Contains("resolveAutomaticLocationSource(permissions.location", adapter, StringComparison.Ordinal);
         Assert.Contains("if (permission === \"granted\") return \"gps\"", resumePolicy, StringComparison.Ordinal);
@@ -183,7 +185,13 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("locationRefreshPromise", store, StringComparison.Ordinal);
         Assert.Contains("[\"/\", \"/calendar\", \"/settings/locations\"]", shell, StringComparison.Ordinal);
         Assert.Contains("5 * 60 * 1000", shell, StringComparison.Ordinal);
-        Assert.Contains("IsLocationPermissionGrantedAsync", native, StringComparison.Ordinal);
+        Assert.Contains("OperatingSystem.IsWindows() && HasUsableCoordinates(settings.Location.Latitude", native, StringComparison.Ordinal);
+        Assert.Contains("requestedSource == \"auto\" && !OperatingSystem.IsWindows()", native, StringComparison.Ordinal);
+        Assert.Contains("LocationPermissionStatus.CheckAsync()", native, StringComparison.Ordinal);
+        Assert.DoesNotContain("Permissions.CheckStatusAsync", native, StringComparison.Ordinal);
+        Assert.Contains("ReadBool(payload, \"allowPermissionPrompt\", false)", native, StringComparison.Ordinal);
+        Assert.Contains("source: \"gps\", allowPermissionPrompt: true", locationSettings, StringComparison.Ordinal);
+        Assert.Contains("OperatingSystem.IsWindows() && settings.Location.Mode == LocationMode.Gps && !forceRefresh", prayerData, StringComparison.Ordinal);
         Assert.Contains("RefreshIpLocationAsync", native, StringComparison.Ordinal);
         // The IP/VPN warning is part of the shared Locations projection used by both backends.
         Assert.Contains("vpnWarning = source == \"ip\"", File.ReadAllText(Path.Combine(root, "PrayAdFree.Core", "Services", "LocationService.cs")), StringComparison.Ordinal);

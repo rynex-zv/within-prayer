@@ -21,6 +21,7 @@ namespace Pray_Ad_Free.WinUI {
         private WinForms.NotifyIcon? _trayIcon;
         private WinForms.ContextMenuStrip? _trayMenu;
         private WinForms.ToolStripMenuItem? _trayExitItem;
+        private SettingsService? _settingsService;
         private WinForms.ToolStripMenuItem? _trayTestAdhanItem;
         private WinForms.ToolStripMenuItem? _trayStartWithWindowsItem;
         private Drawing.Icon? _trayIconImage;
@@ -98,7 +99,7 @@ namespace Pray_Ad_Free.WinUI {
             RuntimeStabilityState.SetWindowsSafeStartupMode(_safeStartupMode);
             Trace($"WinUI.OnLaunched:start args='{args.Arguments ?? string.Empty}'");
             Trace($"WinUI.OnLaunched:safeStartupMode={_safeStartupMode}");
-            _hideOnLaunch = (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled()) ||
+            _hideOnLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) ||
                 WindowsWidgetStartupRegistration.IsCompanionLaunch(args.Arguments);
             Trace($"WinUI.OnLaunched:hideOnLaunch={_hideOnLaunch}");
 
@@ -113,6 +114,15 @@ namespace Pray_Ad_Free.WinUI {
             Trace("WinUI.OnLaunched:afterBase");
 
             try {
+                _settingsService = global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsService)) as SettingsService;
+                if (_settingsService is not null) {
+                    _settingsService.Committed += OnSettingsCommitted;
+                    OnSettingsCommitted(_settingsService, EventArgs.Empty);
+                    if (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) &&
+                        !_settingsService.Load().Notifications.RunBackgroundServiceOnWindows) {
+                        _hideOnLaunch = false;
+                    }
+                }
                 if (_safeStartupMode) {
                     Trace("WinUI.OnLaunched:skipHookBackgroundBehavior_safeMode");
                 } else {
@@ -129,7 +139,7 @@ namespace Pray_Ad_Free.WinUI {
                 Trace($"WinUI.OnLaunched:WatchOpenRequests:exception {ex}");
             }
 
-            _ = MarkStartupStableAfterDelayAsync();
+            _ = MarkStartupStableAfterDelayAsync(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
         }
 
         /// <summary>
@@ -343,13 +353,22 @@ namespace Pray_Ad_Free.WinUI {
         }
 
         private void OnTrayStartWithWindowsClicked(object? sender, EventArgs e) {
-            if (_trayStartWithWindowsItem == null) {
+            if (_trayStartWithWindowsItem == null || _settingsService is null) {
                 return;
             }
 
-            var requested = _trayStartWithWindowsItem.Checked;
-            var applied = _backgroundModeService.SetEnabled(requested);
-            _trayStartWithWindowsItem.Checked = applied;
+            var settings = _settingsService.Load();
+            _settingsService.Save(settings with {
+                Notifications = settings.Notifications with { RunBackgroundServiceOnWindows = _trayStartWithWindowsItem.Checked }
+            });
+            _trayStartWithWindowsItem.Checked = _backgroundModeService.IsEnabled();
+        }
+
+        private void OnSettingsCommitted(object? sender, EventArgs e) {
+            if (_settingsService is not null &&
+                !_backgroundModeService.SetEnabled(_settingsService.Load().Notifications.RunBackgroundServiceOnWindows)) {
+                Trace("WinUI.BackgroundStartup:couldNotApplyPreference");
+            }
         }
 
         private void OnTrayExitClicked(object? sender, EventArgs e) {
@@ -446,7 +465,7 @@ namespace Pray_Ad_Free.WinUI {
             Trace("WinUI.DisposeTrayIcon:end");
         }
 
-        private async Task MarkStartupStableAfterDelayAsync() {
+        private async Task MarkStartupStableAfterDelayAsync(Microsoft.UI.Dispatching.DispatcherQueue dispatcher) {
             if (_startupStabilityMarked) {
                 return;
             }
@@ -460,6 +479,15 @@ namespace Pray_Ad_Free.WinUI {
                 _startupStabilityMarked = true;
                 WindowsStartupSafety.MarkStartupStable();
                 Trace("WinUI.StartupStable:markerCleared");
+                dispatcher.TryEnqueue(() => {
+                    if (_trayIcon is null && !_isExitRequested) {
+                        try {
+                            HookBackgroundBehavior();
+                        } catch (Exception ex) {
+                            Trace($"WinUI.StartupStable:HookBackgroundBehavior:exception {ex}");
+                        }
+                    }
+                });
             } catch (Exception ex) {
                 Trace($"WinUI.StartupStable:exception {ex}");
             }
