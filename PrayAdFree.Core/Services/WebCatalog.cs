@@ -137,7 +137,7 @@ public static class WebCatalog {
             return value;
         }
 
-        return key;
+        return InterfaceLabelStore.BuiltInText(language, key) ?? key;
     }
 
     public static bool IsRtl(string language) => InterfaceLabelStore.IsRtl(language);

@@ -85,6 +85,8 @@ public sealed class AppShellService {
             language,
             isRtl = WebCatalog.IsRtl(language),
             languageObject = LanguageObject(language),
+            // The interface compares this with its own languages and sends them when they differ.
+            labelsVersion = InterfaceLabelStore.Version,
             themeMode = ThemeName(settings.ThemeMode),
             accentColor = AccentName(settings.AccentIndex),
             textSize = TextSize(settings),
@@ -128,34 +130,38 @@ public sealed class AppShellService {
     }
 
     /// <summary>
-    /// app.setLabels: the interface sends its own language file and language list (one language system; the program
-    /// keeps none of its own). Returns whether anything changed, so the host refreshes notifications and widgets only then.
+    /// app.setLabels: the interface (the single source of truth) sends all its languages with their version, on first
+    /// launch and after every web update. Returns whether anything changed, so the host refreshes native texts only then.
     /// </summary>
-    public object SetLabels(JsonElement payload) => new { ok = true, changed = ApplyLabels(payload) };
+    public object SetLabels(JsonElement payload) => new { ok = true, changed = ApplyLabels(payload), version = InterfaceLabelStore.Version };
 
     public bool ApplyLabels(JsonElement payload) {
-        var code = payload.TryGetProperty("language", out var languageValue) && languageValue.ValueKind == JsonValueKind.String
-            ? languageValue.GetString()!.Trim().ToLowerInvariant()
-            : throw new ArgumentException("app.setLabels requires a language.", nameof(payload));
-        var direction = payload.TryGetProperty("direction", out var directionValue) && directionValue.ValueKind == JsonValueKind.String ? directionValue.GetString() : null;
-        if (!payload.TryGetProperty("labels", out var labelsValue) || labelsValue.ValueKind != JsonValueKind.Object) {
-            throw new ArgumentException("app.setLabels requires labels.", nameof(payload));
-        }
-        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var property in labelsValue.EnumerateObject()) {
-            if (property.Value.ValueKind == JsonValueKind.String) labels[property.Name] = property.Value.GetString()!;
-        }
+        var version = payload.TryGetProperty("version", out var versionValue) && versionValue.ValueKind == JsonValueKind.String
+            ? versionValue.GetString()!
+            : throw new ArgumentException("app.setLabels requires a version.", nameof(payload));
         var languages = new List<WebLanguageOption>();
         if (payload.TryGetProperty("languages", out var languagesValue) && languagesValue.ValueKind == JsonValueKind.Array) {
             foreach (var item in languagesValue.EnumerateArray()) {
-                var itemCode = item.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
-                if (string.IsNullOrWhiteSpace(itemCode)) continue;
-                var name = item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : itemCode;
-                var dir = item.TryGetProperty("direction", out var d) && d.ValueKind == JsonValueKind.String && d.GetString() == "rtl" ? "rtl" : "ltr";
-                languages.Add(new WebLanguageOption(itemCode, name, dir));
+                var code = item.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                if (string.IsNullOrWhiteSpace(code)) continue;
+                var name = item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : code;
+                var direction = item.TryGetProperty("direction", out var d) && d.ValueKind == JsonValueKind.String && d.GetString() == "rtl" ? "rtl" : "ltr";
+                languages.Add(new WebLanguageOption(code, name, direction));
             }
         }
-        return InterfaceLabelStore.Apply(code, direction, labels, languages);
+        if (!payload.TryGetProperty("labels", out var labelsValue) || labelsValue.ValueKind != JsonValueKind.Object) {
+            throw new ArgumentException("app.setLabels requires labels.", nameof(payload));
+        }
+        var labels = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var language in labelsValue.EnumerateObject()) {
+            if (language.Value.ValueKind != JsonValueKind.Object) continue;
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var property in language.Value.EnumerateObject()) {
+                if (property.Value.ValueKind == JsonValueKind.String) texts[property.Name] = property.Value.GetString()!;
+            }
+            labels[language.Name] = texts;
+        }
+        return InterfaceLabelStore.Apply(version, languages, labels);
     }
 
     public object SetLanguage(string? language) {

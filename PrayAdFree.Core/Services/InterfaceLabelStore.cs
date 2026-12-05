@@ -3,8 +3,9 @@ using PrayAdFree.Core.Models;
 
 namespace PrayAdFree.Core.Services;
 
-/// <summary>The interface's language files as the interface last sent them (<c>app.setLabels</c>).</summary>
+/// <summary>The interface's languages as the interface last sent them (<c>app.setLabels</c>).</summary>
 public sealed class InterfaceLabelDocument {
+    public string Version { get; set; } = "";
     public List<WebLanguageOption> Languages { get; set; } = new();
     public Dictionary<string, InterfaceLanguageLabels> Labels { get; set; } = new(StringComparer.Ordinal);
 }
@@ -15,11 +16,13 @@ public sealed class InterfaceLanguageLabels {
 }
 
 /// <summary>
-/// One language system: the web interface owns every text and every language, and ships them with each web update.
-/// The program keeps no language files of its own. The interface sends its labels on start and on every language
-/// change; they are kept on disk so background work (alarms, notifications, widgets) has them while the interface
-/// is closed. A key the program does not have yet shows as the key and never throws, so a new or renamed key can
-/// never break the program.
+/// One language system with a single source of truth: the web interface. It ships every language and text with
+/// each web update, and when its languages differ from what the program holds (first launch, or a new update) it
+/// sends all of them with their version. The program keeps them on disk so every backend (Windows, Android,
+/// browser) works the same while the interface is closed: alarms, notifications, widgets.
+/// The program itself only knows a few basics (app name, prayer names, alarm and notification texts) for the
+/// moment before the interface has ever run; the interface's texts replace them. A key nobody has shows as the
+/// key and never throws, so adding or renaming keys can never break the program.
 /// </summary>
 public static class InterfaceLabelStore {
     private static readonly IReadOnlyDictionary<string, string> Empty = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -29,16 +32,43 @@ public static class InterfaceLabelStore {
     private static Snapshot? _snapshot;
 
     private sealed record Snapshot(
+        string Version,
         IReadOnlyList<WebLanguageOption> Languages,
         IReadOnlyDictionary<string, (string Direction, IReadOnlyDictionary<string, string> Labels)> Labels);
 
-    /// <summary>Where the labels are kept; null keeps them in memory only (browser, tests).</summary>
+    /// <summary>Basics for the first moment, before the interface has sent its languages. Replaced by them.</summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> BuiltIn =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal) {
+            ["en"] = new Dictionary<string, string>(StringComparer.Ordinal) {
+                ["AppTitle"] = "Within Prayer – Muslim Companion", ["appShortTitle"] = "Within Prayer",
+                ["prayer_Imsak"] = "Imsak", ["prayer_Fajr"] = "Fajr", ["prayer_Sunrise"] = "Sunrise", ["prayer_Dhuhr"] = "Dhuhr",
+                ["prayer_Asr"] = "Asr", ["prayer_Maghrib"] = "Maghrib", ["prayer_Isha"] = "Isha",
+                ["AlarmScreenTitle"] = "Prayer alarm", ["AlarmStopButton"] = "Stop", ["AlarmSnoozeButton"] = "Snooze",
+                ["AdhanPlaybackStopHint"] = "Adhan is playing. Tap Stop to silence.", ["Stop"] = "Stop", ["StopAdhan"] = "Stop adhan",
+                ["AdhanReminder"] = "Adhan reminder", ["Notification_PrayerTitle"] = "Prayer time: {0}",
+                ["Notification_PrayerBody"] = "It is time for {0}", ["TrayExitApp"] = "Exit app"
+            },
+            ["ar"] = new Dictionary<string, string>(StringComparer.Ordinal) {
+                ["AppTitle"] = "في رحب الصلاة – رفيق المسلم", ["appShortTitle"] = "في رحب الصلاة",
+                ["prayer_Imsak"] = "الإمساك", ["prayer_Fajr"] = "الفجر", ["prayer_Sunrise"] = "الشروق", ["prayer_Dhuhr"] = "الظهر",
+                ["prayer_Asr"] = "العصر", ["prayer_Maghrib"] = "المغرب", ["prayer_Isha"] = "العشاء",
+                ["AlarmScreenTitle"] = "منبّه الصلاة", ["AlarmStopButton"] = "إيقاف", ["AlarmSnoozeButton"] = "تأخير",
+                ["AdhanPlaybackStopHint"] = "الأذان قيد التشغيل. اضغط إيقاف لكتمه.", ["Stop"] = "إيقاف", ["StopAdhan"] = "إيقاف الأذان",
+                ["AdhanReminder"] = "تذكير الأذان", ["Notification_PrayerTitle"] = "وقت الصلاة: {0}",
+                ["Notification_PrayerBody"] = "حان وقت {0}", ["TrayExitApp"] = "إغلاق البرنامج"
+            }
+        };
+
+    /// <summary>Where the languages are kept; null keeps them in memory only (tests).</summary>
     public static void UseFile(string? path) {
         lock (Gate) {
             _path = path;
             _snapshot = null;
         }
     }
+
+    /// <summary>The version of the languages the interface last sent; empty before the first launch.</summary>
+    public static string Version => Current.Version;
 
     public static IReadOnlyList<WebLanguageOption> Languages => Current.Languages;
 
@@ -51,12 +81,12 @@ public static class InterfaceLabelStore {
             : languages.Any(item => string.Equals(item.Code, language, StringComparison.Ordinal));
     }
 
-    public static IReadOnlyDictionary<string, string> Labels(string language) {
-        var labels = Current.Labels;
-        if (labels.TryGetValue(language, out var entry)) return entry.Labels;
-        // The interface sends the active language; anything else falls back to it rather than to nothing.
-        return labels.Values.Select(item => item.Labels).FirstOrDefault() ?? Empty;
-    }
+    public static IReadOnlyDictionary<string, string> Labels(string language) =>
+        Current.Labels.TryGetValue(language, out var entry) ? entry.Labels : Empty;
+
+    /// <summary>The program's own basics, used only for a key the interface's languages do not have.</summary>
+    public static string? BuiltInText(string language, string key) =>
+        (BuiltIn.TryGetValue(language, out var labels) ? labels : BuiltIn["en"]).TryGetValue(key, out var value) ? value : null;
 
     public static bool IsRtl(string language) {
         var labels = Current.Labels;
@@ -65,23 +95,22 @@ public static class InterfaceLabelStore {
         return known is not null ? known.Direction == "rtl" : RtlLanguages.Contains(language);
     }
 
-    /// <summary>Stores the interface's labels for one language and its language list. Returns true when anything changed.</summary>
-    public static bool Apply(string language, string? direction, IReadOnlyDictionary<string, string> labels, IReadOnlyList<WebLanguageOption>? languages) {
-        if (!IsLanguageCode(language)) throw new ArgumentException($"Unsupported language: '{language}'.", nameof(language));
+    /// <summary>Replaces everything with the interface's languages. Returns true when the version changed.</summary>
+    public static bool Apply(string version, IReadOnlyList<WebLanguageOption> languages, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> labels) {
+        if (string.IsNullOrWhiteSpace(version)) throw new ArgumentException("app.setLabels requires a version.", nameof(version));
+        if (labels.Count == 0) throw new ArgumentException("app.setLabels requires languages.", nameof(labels));
         lock (Gate) {
-            var current = Current;
-            var dir = direction == "rtl" ? "rtl" : "ltr";
-            var nextLanguages = languages is { Count: > 0 } ? languages.ToArray() : current.Languages;
-            var unchanged = current.Labels.TryGetValue(language, out var existing)
-                && existing.Direction == dir
-                && SameLabels(existing.Labels, labels)
-                && nextLanguages.SequenceEqual(current.Languages);
-            if (unchanged) return false;
-
-            var nextLabels = new Dictionary<string, (string, IReadOnlyDictionary<string, string>)>(current.Labels, StringComparer.Ordinal) {
-                [language] = (dir, new Dictionary<string, string>(labels, StringComparer.Ordinal))
-            };
-            _snapshot = new Snapshot(nextLanguages, nextLabels);
+            if (Current.Version == version) return false;
+            var next = labels
+                .Where(pair => IsLanguageCode(pair.Key))
+                .ToDictionary(
+                    pair => pair.Key,
+                    pair => {
+                        var direction = languages.FirstOrDefault(item => item.Code == pair.Key)?.Direction == "rtl" ? "rtl" : "ltr";
+                        return (direction, (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(pair.Value, StringComparer.Ordinal));
+                    },
+                    StringComparer.Ordinal);
+            _snapshot = new Snapshot(version, languages.Where(item => next.ContainsKey(item.Code)).ToArray(), next);
             Save(_snapshot);
             return true;
         }
@@ -97,9 +126,6 @@ public static class InterfaceLabelStore {
         }
     }
 
-    private static bool SameLabels(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
-        a.Count == b.Count && a.All(pair => b.TryGetValue(pair.Key, out var value) && value == pair.Value);
-
     private static bool IsLanguageCode(string language) =>
         language.Length is >= 2 and <= 3 && language.All(ch => ch is >= 'a' and <= 'z');
 
@@ -110,13 +136,14 @@ public static class InterfaceLabelStore {
     }
 
     private static Snapshot Load() {
-        var empty = new Snapshot(Array.Empty<WebLanguageOption>(), new Dictionary<string, (string, IReadOnlyDictionary<string, string>)>(StringComparer.Ordinal));
+        var empty = new Snapshot("", Array.Empty<WebLanguageOption>(), new Dictionary<string, (string, IReadOnlyDictionary<string, string>)>(StringComparer.Ordinal));
         if (_path is null || !File.Exists(_path)) return empty;
         try {
             using var stream = File.OpenRead(_path);
             var document = (InterfaceLabelDocument?)JsonSerializer.Deserialize(stream, typeof(InterfaceLabelDocument), CoreJsonContext.Default);
             if (document is null) return empty;
             return new Snapshot(
+                document.Version ?? "",
                 document.Languages.ToArray(),
                 document.Labels.ToDictionary(
                     pair => pair.Key,
@@ -131,6 +158,7 @@ public static class InterfaceLabelStore {
         if (_path is null) return;
         try {
             var document = new InterfaceLabelDocument {
+                Version = snapshot.Version,
                 Languages = snapshot.Languages.ToList(),
                 Labels = snapshot.Labels.ToDictionary(
                     pair => pair.Key,
@@ -142,7 +170,7 @@ public static class InterfaceLabelStore {
             File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(document, typeof(InterfaceLabelDocument), CoreJsonContext.Default));
             File.Move(temp, _path, overwrite: true);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-            // The labels stay in memory; the interface sends them again on its next start.
+            // The languages stay in memory; the interface sends them again on its next start (the version differs).
         }
     }
 }

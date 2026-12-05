@@ -43,6 +43,22 @@ public sealed class AlarmAdhkarCatalogTests {
     }
 
     [Fact]
+    public void SameVersion_IsNotStoredAgain() {
+        var options = InterfaceLabelsForTests.Languages.Select(item => new PrayAdFree.Core.Models.WebLanguageOption(item.Code, item.Name, item.Direction)).ToArray();
+        Assert.False(InterfaceLabelStore.Apply(InterfaceLabelStore.Version, options, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en"] = new Dictionary<string, string>() }));
+        Assert.Equal("Prayer alarm", WebCatalog.Translate("en", "AlarmScreenTitle"));
+    }
+
+    // The program's own basics are only used for a key the interface's languages lack.
+    [Fact]
+    public void BuiltInBasics_FillOnlyMissingKeys() {
+        Assert.Equal("في رحب الصلاة", InterfaceLabelStore.BuiltInText("ar", "appShortTitle"));
+        Assert.Equal("Fajr", InterfaceLabelStore.BuiltInText("tr", "prayer_Fajr"));
+        Assert.Null(InterfaceLabelStore.BuiltInText("en", "NoSuchKey_ForTest"));
+        Assert.Equal(InterfaceLabelsForTests.Load("tr")["prayer_Fajr"], WebCatalog.Translate("tr", "prayer_Fajr"));
+    }
+
+    [Fact]
     public void MissingKey_ShowsTheKey_AndNeverThrows() {
         Assert.Equal("NoSuchKey_ForTest", WebCatalog.Translate("ar", "NoSuchKey_ForTest"));
     }

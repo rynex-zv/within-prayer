@@ -9,8 +9,9 @@ import bundledSpanishLabels from "../i18n/es.json";
 import bundledTurkishLabels from "../i18n/tr.json";
 import { resolveInterfaceLabels } from "@/lib/interfaceLabels";
 
-// One language system: the interface owns every language and every text, and ships them with each web update.
-// The program keeps none of its own; it gets them from here (app.setLabels) and only remembers the chosen code.
+// One language system, one source of truth: the interface owns every language and every text and ships them with
+// each web update. On first launch and after every update it sends all of them to the program (app.setLabels), so
+// every backend works the same; the program only keeps a few replaceable basics of its own.
 export const interfaceLanguages: { code: string; name: string; direction: Direction }[] = [
   { code: "en", name: "English", direction: "ltr" },
   { code: "ar", name: "العربية", direction: "rtl" },
@@ -66,6 +67,8 @@ type ShellSnapshot = {
   accentColor?: string;
   textSize?: number;
   onboardingCompleted: boolean;
+  /** Version of the languages the program holds; empty before the first launch, missing on older programs. */
+  labelsVersion?: string;
 };
 
 type ConfirmedField<T = unknown> = {
@@ -188,8 +191,8 @@ async function performBootstrap() {
 
   const backend = response.data.projections.shell as ShellSnapshot;
   const backendLanguage = interfaceLanguageObject(backend.language);
-  // The program learns this update's texts before any page asks it for data.
-  await sendInterfaceLabels(backendLanguage.code);
+  // The program learns this update's languages before any page asks it for data, once per update.
+  if (backend.labelsVersion !== interfaceLanguagesVersion()) await sendInterfaceLanguages();
 
   updateState({
     source: "storage",
@@ -360,7 +363,6 @@ const bundledLabelsByLanguage: Record<string, Record<string, string>> = {
 export async function setLanguage(code: string): Promise<boolean> {
   markField("theme.language", "dirty");
   const previous = state.languageObject;
-  await sendInterfaceLabels(code);
   setLanguageObject(interfaceLanguageObject(code));
   const saved = await syncField("theme", "language", code);
   if (!saved) setLanguageObject(previous);
@@ -378,14 +380,27 @@ function interfaceLanguageObject(code: string | undefined): LanguageObject {
   };
 }
 
-/** Sends this update's language file to the program. A program built before app.setLabels ignores it. */
-async function sendInterfaceLabels(code: string) {
-  const language = interfaceLanguageObject(code);
+let languagesVersion: string | undefined;
+
+/** A fingerprint of every shipped language; it changes whenever a text, key or language changes. */
+function interfaceLanguagesVersion(): string {
+  if (languagesVersion) return languagesVersion;
+  const text = JSON.stringify([interfaceLanguages, interfaceLanguages.map((item) => bundledLabelsByLanguage[item.code])]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  languagesVersion = `${(hash >>> 0).toString(16)}-${text.length}`;
+  return languagesVersion;
+}
+
+/** Sends every language of this update to the program. A program built before app.setLabels ignores it. */
+async function sendInterfaceLanguages() {
   await executeCommand("app.setLabels", {
-    language: language.code,
-    direction: language.direction,
-    labels: language.labels,
+    version: interfaceLanguagesVersion(),
     languages: interfaceLanguages,
+    labels: Object.fromEntries(interfaceLanguages.map((item) => [item.code, bundledLabelsByLanguage[item.code]])),
   });
 }
 

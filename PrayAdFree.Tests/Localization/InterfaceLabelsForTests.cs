@@ -21,9 +21,7 @@ internal static class InterfaceLabelsForTests {
     internal static void SendInterfaceLabels() {
         InterfaceLabelStore.UseFile(null);
         var options = Languages.Select(item => new WebLanguageOption(item.Code, item.Name, item.Direction)).ToArray();
-        foreach (var (code, _, direction) in Languages) {
-            InterfaceLabelStore.Apply(code, direction, Load(code), options);
-        }
+        InterfaceLabelStore.Apply("tests", options, Languages.ToDictionary(item => item.Code, item => (IReadOnlyDictionary<string, string>)Load(item.Code)));
     }
 
     private static string RepoRoot() {
