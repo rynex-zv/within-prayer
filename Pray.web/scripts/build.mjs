@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { publishWebBundle } from './publish-web-bundle.mjs';
+import { writePrivacyPage } from './write-privacy-page.mjs';
 
 const args = new Set(process.argv.slice(2));
 const phone = args.has('--phone');
@@ -374,6 +375,9 @@ if (!phone) {
   await cp(soundsSource, resolve(process.cwd(), distDir, 'sounds'), { recursive: true });
 }
 await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : [])]);
+if (!phone) {
+  await writePrivacyPage(resolve(process.cwd(), distDir, 'privacy.html'));
+}
 if (!love) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
 }

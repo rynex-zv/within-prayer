@@ -292,7 +292,6 @@ public sealed class WebCoreRpcDispatcher {
         maintainer = WebCatalog.AboutInfo.Maintainer,
         contact = T("contact"),
         email = WebCatalog.AboutInfo.Email,
-        phone = WebCatalog.AboutInfo.Phone,
         website = WebCatalog.AboutInfo.Website,
         websiteNote = T("websiteNote"),
         report = T("report"),

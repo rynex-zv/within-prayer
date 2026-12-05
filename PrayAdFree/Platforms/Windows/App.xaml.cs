@@ -50,7 +50,7 @@ namespace Pray_Ad_Free.WinUI {
 
         private static void RegisterNotifications() {
             Trace("WinUI.RegisterNotifications:start");
-            SetCurrentProcessExplicitAppUserModelID("com.rynex.prayer");
+            SetCurrentProcessExplicitAppUserModelID("com.rynex.prayercompanion");
             AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             Trace("WinUI.RegisterNotifications:end");
@@ -304,7 +304,7 @@ namespace Pray_Ad_Free.WinUI {
 
             _trayIcon = new WinForms.NotifyIcon {
                 Icon = _trayIconImage,
-                Text = "Pray Ad Free",
+                Text = "Prayer Companion",
                 Visible = true,
                 ContextMenuStrip = _trayMenu
             };

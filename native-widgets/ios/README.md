@@ -2,8 +2,8 @@
 
 This directory is intentionally isolated from production until it is added as an Xcode Widget Extension target on a Mac, signed with the main app, and accepted on a real iPhone/iPad.
 
-- Bundle ID: `com.rynex.prayer.widgets`
-- App Group: `group.com.rynex.prayer.widgets`
+- Bundle ID: `com.rynex.prayercompanion.widgets`
+- App Group: `group.com.rynex.prayercompanion.widgets`
 - Shared payload: `widget-render-trees.json`
 - The extension decodes ready `WidgetRenderTree` payloads only. It contains no prayer calculation and has no network fallback.
 - Add `PrayAdFreeWidgets.entitlements` to both the extension and the main app before enabling the target.

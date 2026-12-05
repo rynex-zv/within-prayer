@@ -25,7 +25,7 @@ export async function publishWebBundle(source, target='dist') {
     await cp(resolve(source,file.path),resolve(target,file.path));
   }
   // On-demand assets stay outside the update manifest.
-  for(const path of ['downloads','adhan','web.config','assets/web.config','wasm/_framework/web.config','pray-sw.js']) {
+  for(const path of ['downloads','adhan','privacy.html','web.config','assets/web.config','wasm/_framework/web.config','pray-sw.js']) {
     try {await cp(join(source,path),join(target,path),{recursive:true});}
     catch(e){if(e.code!=='ENOENT')throw e;}
   }

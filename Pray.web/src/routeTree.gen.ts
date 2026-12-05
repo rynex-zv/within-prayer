@@ -22,6 +22,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsWidgetsRouteImport } from './routes/settings.widgets'
 import { Route as SettingsThemeRouteImport } from './routes/settings.theme'
 import { Route as SettingsTasbihRouteImport } from './routes/settings.tasbih'
+import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
 import { Route as SettingsPermissionsRouteImport } from './routes/settings.permissions'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsLocationsRouteImport } from './routes/settings.locations'
@@ -97,6 +98,11 @@ const SettingsTasbihRoute = SettingsTasbihRouteImport.update({
   path: '/tasbih',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsPermissionsRoute = SettingsPermissionsRouteImport.update({
   id: '/permissions',
   path: '/permissions',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -262,6 +272,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -286,6 +297,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -398,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsTasbihRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/privacy': {
+      id: '/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof SettingsPrivacyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/permissions': {
       id: '/settings/permissions'
       path: '/permissions'
@@ -473,6 +492,7 @@ interface SettingsRouteChildren {
   SettingsLocationsRoute: typeof SettingsLocationsRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPermissionsRoute: typeof SettingsPermissionsRoute
+  SettingsPrivacyRoute: typeof SettingsPrivacyRoute
   SettingsTasbihRoute: typeof SettingsTasbihRoute
   SettingsThemeRoute: typeof SettingsThemeRoute
   SettingsWidgetsRoute: typeof SettingsWidgetsRoute
@@ -487,6 +507,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsLocationsRoute: SettingsLocationsRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPermissionsRoute: SettingsPermissionsRoute,
+  SettingsPrivacyRoute: SettingsPrivacyRoute,
   SettingsTasbihRoute: SettingsTasbihRoute,
   SettingsThemeRoute: SettingsThemeRoute,
   SettingsWidgetsRoute: SettingsWidgetsRoute,

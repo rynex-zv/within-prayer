@@ -6,7 +6,7 @@ using Android.Content;
 namespace Pray_Ad_Free.Platforms.Android;
 
 internal static class WidgetUpdateCoordinator {
-    internal const string RefreshAction = "com.rynex.prayer.widget.REFRESH";
+    internal const string RefreshAction = "com.rynex.prayercompanion.widget.REFRESH";
     private const int RefreshRequestCode = 40401;
 
     public static void RequestImmediateRefresh(string reason) {
@@ -21,6 +21,27 @@ internal static class WidgetUpdateCoordinator {
         _ = Task.Run(async () => await UpdateAllAsync(appContext, reason).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// From a broadcast (the refresh alarm, a widget callback): keeps the receiver alive until the widgets are drawn.
+    /// Without it Android may freeze or kill a closed app the moment OnReceive returns, and the widgets stay stale
+    /// until the app is opened.
+    /// </summary>
+    public static void RequestImmediateRefresh(BroadcastReceiver receiver, Context context, string reason) {
+        var appContext = context.ApplicationContext ?? context;
+        var pending = receiver.GoAsync();
+        _ = Task.Run(async () => {
+            try {
+                await UpdateAllAsync(appContext, reason).WaitAsync(TimeSpan.FromSeconds(9)).ConfigureAwait(false);
+            } catch (Exception exception) {
+                global::Android.Util.Log.Error("PrayWidgets", $"Refresh ({reason}) failed: {exception}");
+            } finally {
+                pending?.Finish();
+            }
+        });
+    }
+
+    private static readonly SemaphoreSlim UpdateGate = new(1, 1);
+
     /// <summary>Placed widget ids of these providers (a built-in's lock-screen class and its home-screen twin).</summary>
     internal static int[] Ids(Context context, AppWidgetManager manager, params Type[] providers) =>
         [.. providers.SelectMany(provider => manager.GetAppWidgetIds(new ComponentName(context, Java.Lang.Class.FromType(provider))) ?? [])];
@@ -30,6 +51,18 @@ internal static class WidgetUpdateCoordinator {
         if (manager == null) {
             return;
         }
+
+        await UpdateGate.WaitAsync().ConfigureAwait(false);
+        try {
+            await UpdateAllLockedAsync(context, manager, reason).ConfigureAwait(false);
+        } finally {
+            UpdateGate.Release();
+        }
+    }
+
+    private static async Task UpdateAllLockedAsync(Context context, AppWidgetManager manager, string reason) {
+        // Follow the user while the app is closed (GPS mode): widgets and adhan times use the new place.
+        await AndroidBackgroundLocation.RefreshAsync(context).ConfigureAwait(false);
 
         var tasbihIds = Ids(context, manager, typeof(TasbihWidgetProvider), typeof(TasbihHomeWidgetProvider));
         if (tasbihIds.Length > 0) {
@@ -75,6 +108,8 @@ internal static class WidgetUpdateCoordinator {
             nextBoundary = Math.Min(nextBoundary.Value, DateTimeOffset.UtcNow.AddMinutes(15).ToUnixTimeMilliseconds());
         }
         ScheduleNextRefresh(context, prayerWidgets.Count > 0 || statusEnabled || customIds.Length > 0 ? nextBoundary : null);
+        var sky = prayerData?.Projection?.Sky;
+        global::Android.Util.Log.Info("PrayWidgets", $"Refreshed ({reason}): {prayerWidgets.Sum(item => item.Ids.Length)} built-in, {customIds.Length} custom, {qadaIds.Length} qada, {tasbihIds.Length} tasbih; sun {sky?.SunAzimuth:F1}, next refresh {(nextBoundary is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime().ToString("HH:mm") : "none")}");
     }
 
     private static bool HasCompass(bool builtIn, int[] customIds) {
