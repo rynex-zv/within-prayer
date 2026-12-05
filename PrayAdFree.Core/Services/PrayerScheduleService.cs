@@ -286,6 +286,7 @@ public sealed class PrayerScheduleService {
             "fr" => "fr-FR",
             "es" => "es-ES",
             "tr" => "tr-TR",
+            "id" => "id-ID",
             _ => "en-US"
         }).Clone();
         culture.DateTimeFormat.Calendar = new GregorianCalendar();

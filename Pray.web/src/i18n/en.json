@@ -1148,5 +1148,6 @@
   "widgetPiece_CalendarMonth_hijri": "Hijri month",
   "widgetPiece_CalendarMonth_weekdays": "Weekday names",
   "widgetPiece_MoonPhase_illumination": "How much is lit",
-  "widgetPiece_MoonPhase_upcoming": "Next phases"
+  "widgetPiece_MoonPhase_upcoming": "Next phases",
+  "Test_button_am_i_here": "yes"
 }
