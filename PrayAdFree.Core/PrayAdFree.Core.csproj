@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Light time-zone borders (1.6 MB instead of the 25 MB GeoTimeZone package), built by tools/TimeZoneMap. -->
+    <EmbeddedResource Include="Resources\Geo\timezones.bin" LogicalName="PrayAdFree.Core.Resources.Geo.timezones.bin" />
     <EmbeddedResource Include="Resources\Geo\starter.json" LogicalName="PrayAdFree.Core.Resources.Geo.starter.json" />
     <EmbeddedResource Include="Resources\Geo\display-names.ar.json" WithCulture="false" LogicalName="PrayAdFree.Core.Resources.Geo.display-names.ar.json" />
     <EmbeddedResource Include="Resources\PrayerCountries\country-methods.json" LogicalName="PrayAdFree.Core.Resources.PrayerCountries.country-methods.json" />
@@ -14,7 +16,6 @@
     <EmbeddedResource Include="Resources\CalendarEvents\*.json" LogicalName="PrayAdFree.Core.Resources.CalendarEvents.%(Filename)%(Extension)" />
     <!-- NOAA World Magnetic Model coefficients. Replace the file to move to a new model release. -->
     <EmbeddedResource Include="Resources\Geomagnetic\WMM.COF" LogicalName="PrayAdFree.Core.Resources.Geomagnetic.WMM.COF" />
-    <PackageReference Include="GeoTimeZone" Version="7.0.0" />
     <PackageReference Include="NodaTime" Version="3.3.7" />
   </ItemGroup>
 
