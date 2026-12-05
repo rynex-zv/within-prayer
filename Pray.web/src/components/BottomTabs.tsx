@@ -82,7 +82,7 @@ export function SideNav({ labels }: { labels: Record<string, string> }) {
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" className="stroke-primary" strokeWidth="1.4" aria-hidden="true">
           <rect x="6" y="6" width="12" height="12" /><rect x="6" y="6" width="12" height="12" transform="rotate(45 12 12)" />
         </svg>
-        <span className="hidden text-base font-bold xl:inline" dir="ltr">Prayer Companion</span>
+        <span className="hidden text-base font-bold xl:inline" dir="auto">{labels.appShortTitle ?? "Within Prayer"}</span>
       </div>
       {tabs.map((t) => {
         const active = t.to === "/" ? pathname === "/" : pathname.startsWith(t.to);

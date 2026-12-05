@@ -143,7 +143,7 @@ function AboutPage() {
       <SettingsHeader title={t("about")} />
       <div className="flex flex-col gap-3">
         <Card className="text-center">
-          <div className="text-2xl font-bold">{info.name}</div>
+          <div className="text-2xl font-bold" dir="auto">{t("AppTitle")}</div>
           <p className="mt-1 text-sm text-muted-foreground">{info.tagline}</p>
           {webVersion ? <p className="mt-2 text-xs text-muted-foreground" data-selector-name="about:web-version" dir="ltr">{formatWebVersionLabel(t, webVersion)}</p> : null}
           {webUpdate.status === "ready" || webUpdate.status === "applying" || (webUpdate.status === "error" && webUpdate.availableVersion) ? (
@@ -243,7 +243,6 @@ function AboutPage() {
 }
 
 type AboutSnapshot = {
-  name: string;
   tagline: string;
   source: string;
   maintainer: string;

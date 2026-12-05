@@ -22,10 +22,11 @@
 		<!-- XAML inflator set to default (Runtime in Debug, XamlC in Release) for compatibility. -->
 
 		<!-- Display name -->
-		<ApplicationTitle>Prayer Companion</ApplicationTitle>
+		<ApplicationTitle>Within Prayer</ApplicationTitle>
 
 		<!-- App Identifier -->
-		<ApplicationId>com.rynex.prayercompanion</ApplicationId>
+		<ApplicationId>com.rynex.withinprayer</ApplicationId>
+		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>0.0.507</ApplicationDisplayVersion>
@@ -52,8 +53,8 @@
 
 	<PropertyGroup Condition="'$(EffectivePrayAutomation)' == 'true'">
 		<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>
-		<ApplicationTitle>Prayer Companion Automation</ApplicationTitle>
-		<ApplicationId>com.rynex.prayercompanion.automation</ApplicationId>
+		<ApplicationTitle>Within Prayer Automation</ApplicationTitle>
+		<ApplicationId>com.rynex.withinprayer.automation</ApplicationId>
 	</PropertyGroup>
 
 	<!-- MSIX: `-p:WindowsPackaged=true` builds the Windows app as one MSIX that also carries the Windows 11

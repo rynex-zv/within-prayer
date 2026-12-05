@@ -12,12 +12,12 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap5 mp com desktop desktop6 rescap">
 
-  <Identity Name="Rynex.PrayerCompanion" Publisher="CN=3F95A30B-5FDD-4F53-ABBE-05A6E343C411" Version="0.0.0.0" />
+  <Identity Name="Rynex.WithinPrayer" Publisher="CN=3F95A30B-5FDD-4F53-ABBE-05A6E343C411" Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="8645449B-0FF1-4F88-BB42-DEAF5629DA3F" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>$placeholder$</DisplayName>
+    <DisplayName>Within Prayer</DisplayName>
     <PublisherDisplayName>Rynex</PublisherDisplayName>
     <Logo>appiconStoreLogo.png</Logo>
     <!-- Same data as the unpackaged app: %LOCALAPPDATA%\PrayAdFree and the HKCU Run entry are written for real, not
@@ -41,8 +41,8 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="$placeholder$"
-        Description="$placeholder$"
+        DisplayName="Within Prayer"
+        Description="Within Prayer"
         Square150x150Logo="appiconMediumTile.png"
         Square44x44Logo="appiconLogo.png"
         BackgroundColor="transparent">
@@ -56,7 +56,7 @@
         </desktop:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="PrayAdFree.exe" Arguments="----AppNotificationActivated:" DisplayName="Prayer Companion notifications">
+            <com:ExeServer Executable="PrayAdFree.exe" Arguments="----AppNotificationActivated:" DisplayName="Within Prayer notifications">
               <com:Class Id="3b5c3f0e-6a2e-4c8e-9d0b-7f1e2a4c5d61" />
             </com:ExeServer>
           </com:ComServer>
@@ -64,13 +64,13 @@
         <!-- Windows 11 Widgets Board provider (separate process, same data). -->
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="WidgetProvider\PrayAdFree.WidgetProvider.exe" DisplayName="Prayer Companion Widget Provider">
-              <com:Class Id="9d71dc86-64bb-48d2-a842-9df78ddf86f7" DisplayName="Prayer Companion Widget Provider" />
+            <com:ExeServer Executable="WidgetProvider\PrayAdFree.WidgetProvider.exe" DisplayName="Within Prayer Widget Provider">
+              <com:Class Id="9d71dc86-64bb-48d2-a842-9df78ddf86f7" DisplayName="Within Prayer Widget Provider" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Prayer Companion" Id="PrayAdFreeWidgets" PublicFolder="Public">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Within Prayer" Id="PrayAdFreeWidgets" PublicFolder="Public">
             <uap3:Properties>
               <WidgetProvider>
                 <ProviderIcons><Icon Path="appiconLogo.altform-unplated_targetsize-256.png" /></ProviderIcons>

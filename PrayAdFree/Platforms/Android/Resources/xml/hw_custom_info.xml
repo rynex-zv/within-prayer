@@ -12,5 +12,5 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen|keyguard"
-    android:configure="com.rynex.prayercompanion.CustomWidgetConfigureActivity"
+    android:configure="com.rynex.withinprayer.CustomWidgetConfigureActivity"
     android:widgetFeatures="reconfigurable" />

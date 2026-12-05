@@ -55,7 +55,7 @@ struct SharedWidgetPayload: Codable {
 }
 
 enum SharedWidgetStore {
-    static let appGroup = "group.com.rynex.prayercompanion.widgets"
+    static let appGroup = "group.com.rynex.withinprayer.widgets"
     static let fileName = "widget-render-trees.json"
 
     static func load() throws -> SharedWidgetPayload {

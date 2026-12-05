@@ -3,13 +3,13 @@
   "updated": "2026-12-05",
   "en": {
     "title": "Privacy policy",
-    "intro": "This policy describes how Prayer Companion, published by Rynex, handles information in its native apps and web version.",
+    "intro": "This policy describes how Within Prayer – Muslim Companion, published by Rynex, handles information in its native apps and web version.",
     "contact": "Privacy questions",
     "updatedLabel": "Last updated",
     "sections": [
       {
         "heading": "Data stored on your device",
-        "body": "Prayer Companion stores your selected or detected location, prayer calculation preferences, notification choices, qada records, tasbih counters, widgets and any adhan audio you import. These stay in local app storage or browser storage. The app also keeps local caches and diagnostic logs. Prayer times are calculated on the device. Core features do not require an account, and the app does not show ads."
+        "body": "Within Prayer stores your selected or detected location, prayer calculation preferences, notification choices, qada records, tasbih counters, widgets and any adhan audio you import. These stay in local app storage or browser storage. The app also keeps local caches and diagnostic logs. Prayer times are calculated on the device. Core features do not require an account, and the app does not show ads."
       },
       {
         "heading": "Location, place search and maps",
@@ -27,7 +27,7 @@
   },
   "ar": {
     "title": "سياسة الخصوصية",
-    "intro": "توضح هذه السياسة كيف يتعامل Prayer Companion مع البيانات في التطبيق ونسخة الويب. ناشر التطبيق هو Rynex.",
+    "intro": "توضح هذه السياسة كيف يتعامل تطبيق في رحب الصلاة – رفيق المسلم مع البيانات في التطبيق ونسخة الويب. ناشر التطبيق هو Rynex.",
     "contact": "للاستفسارات المتعلقة بالخصوصية",
     "updatedLabel": "آخر تحديث",
     "sections": [

@@ -761,11 +761,11 @@ internal static class AndroidHomeWidgetRenderer {
         canvas.Restore();
     }
 
-    internal const string RouteExtra = "com.rynex.prayercompanion.widget.ROUTE";
+    internal const string RouteExtra = "com.rynex.withinprayer.widget.ROUTE";
 
     private static PendingIntent OpenRoute(Context context, string route, int id, int slot) {
         var intent = new Intent(context, typeof(MainActivity));
-        intent.SetAction($"com.rynex.prayercompanion.widget.OPEN:{route}");
+        intent.SetAction($"com.rynex.withinprayer.widget.OPEN:{route}");
         intent.PutExtra(RouteExtra, route);
         intent.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         return PendingIntent.GetActivity(context, 50_000 + (id * 4) + slot, intent, Flags())!;
