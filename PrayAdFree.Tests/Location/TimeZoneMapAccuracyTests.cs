@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace PrayAdFree.Tests.Location;
 
 /// <summary>
-/// The apps ship a light time-zone map (TimeZoneMap, 1.6 MB) instead of the full GeoTimeZone borders (25 MB). These
+/// The apps ship a light time-zone map (TimeZoneMap, 3 MB) instead of the full GeoTimeZone borders (25 MB). These
 /// tests compare the two. What counts is the clock: two zones that show the same time at every moment from 2024 to 2035
 /// (Amsterdam and Berlin) are the same for prayer times. The sea (Etc/GMT±N) is not compared.
 /// </summary>
@@ -57,7 +57,9 @@ public sealed class TimeZoneMapAccuracyTests(ITestOutputHelper output) {
         var noAnswer = mismatches.Count(m => m.Light == null);
         var wrong = mismatches.Where(m => m.Light != null).ToArray();
         // How far each wrong clock is from a place where the full borders show that clock.
-        var distances = wrong.Select(m => DistanceToClock(m.Lat, m.Lon, Signature(m.Light!))).OrderBy(d => d).ToArray();
+        // Measured once, in parallel: the ring search is the slow part of this test.
+        var measured = wrong.AsParallel().Select(m => (Point: m, Km: DistanceToClock(m.Lat, m.Lon, Signature(m.Light!)))).OrderBy(x => x.Km).ToArray();
+        var distances = measured.Select(x => x.Km).ToArray();
         var rate = (double)wrong.Length / land;
         output.WriteLine($"{land} places on land or coastal water: {wrong.Length} with another clock ({rate:P4}), " +
                          $"{noAnswer} without an answer ({(double)noAnswer / land:P4})");
@@ -65,17 +67,21 @@ public sealed class TimeZoneMapAccuracyTests(ITestOutputHelper output) {
             output.WriteLine($"distance from the border: median {distances[distances.Length / 2]:F2} km, " +
                              $"99% within {distances[(int)(distances.Length * 0.99)]:F2} km, worst {distances[^1]:F2} km");
         }
-        foreach (var m in wrong.OrderByDescending(m => DistanceToClock(m.Lat, m.Lon, Signature(m.Light!))).Take(10)) {
-            output.WriteLine($"  {m.Lat:F4},{m.Lon:F4}: {m.Light} instead of {m.Full}");
+        foreach (var (m, km) in measured.Reverse().Take(10)) {
+            output.WriteLine($"  {m.Lat:F4},{m.Lon:F4}: {m.Light} instead of {m.Full} ({km:F2} km)");
         }
 
+        // With GPS the phone (physically there, its clock right) decides at borders: how many wrong clocks remain.
+        var gpsWrong = wrong.Count(m => CoordinateTimeZone.For(m.Lat, m.Lon, m.Full) is not { } zone || Signature(zone) != Signature(m.Full));
+        output.WriteLine($"with GPS and the phone's zone: {gpsWrong} with another clock");
+
+        Assert.Equal(0, gpsWrong);
         Assert.True(land > 250_000, $"only {land} places on land");
-        Assert.True(rate < 0.001, $"{rate:P4} of places get another clock");
-        Assert.True((double)noAnswer / land < 0.001, $"{noAnswer} places without an answer");
-        // Measured on 2026-12-05: 0.047% another clock, half within 0.4 km of the border, 99% within 4.9 km, worst 7 km
-        // (coastal water, the Greenland ice, Kashmir and India-Myanmar border hills). A rebuilt map must not be worse.
-        Assert.True(distances.Length == 0 || distances[(int)(distances.Length * 0.99)] <= 5.0, "99% of wrong clocks must be within 5 km of the border");
-        Assert.True(distances.Length == 0 || distances[^1] <= 8.0, $"a wrong clock {distances[^1]:F2} km from the border");
+        // Measured on 2026-12-05 (edge-sampled map): 0.022% another clock, every one within 0.5 km of the border,
+        // no place without an answer. A rebuilt map must not be worse.
+        Assert.True(rate < 0.0003, $"{rate:P4} of places get another clock");
+        Assert.True((double)noAnswer / land < 0.0001, $"{noAnswer} places without an answer");
+        Assert.True(distances.Length == 0 || distances[^1] <= 1.0, $"a wrong clock {distances[^1]:F2} km from the border");
     }
 
     [Fact]
@@ -92,9 +98,9 @@ public sealed class TimeZoneMapAccuracyTests(ITestOutputHelper output) {
         return id.StartsWith("Etc/", StringComparison.Ordinal) ? null : id;
     }
 
-    /// <summary>Kilometres to the nearest place (searched in 0.1 km rings) where the full borders show this clock.</summary>
+    /// <summary>Kilometres to the nearest place (searched in 0.25 km rings) where the full borders show this clock.</summary>
     private static double DistanceToClock(double lat, double lon, string signature) {
-        for (var km = 0.1; km <= 50; km += 0.1) {
+        for (var km = 0.25; km <= 50; km += 0.25) {
             for (var step = 0; step < 32; step++) {
                 var angle = step * Math.PI / 16;
                 var pLat = lat + km / 111.32 * Math.Cos(angle);

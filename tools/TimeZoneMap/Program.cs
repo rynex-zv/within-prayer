@@ -4,7 +4,8 @@
 // The world is cut into 1° cells. A cell whose sample points all have the same clock (the same UTC offset and
 // daylight-saving dates, by NodaTime's tz database) is stored as one zone. A cell where the clock differs is cut in
 // four, again and again, down to 1/128° (~0.9 km). Zones that only differ in name (Amsterdam and Berlin) never cause
-// a cut, and the sea (Etc/GMT±N) is ignored, so coastlines cost nothing. Every catalogue city is a sample point,
+// a cut, and the sea (Etc/GMT±N) is ignored, so coastlines cost nothing. Cell edges are sampled densely (a border
+// strip must cross an edge) and every catalogue city is a sample point,
 // so a city is never on the wrong side. Accuracy against the full data: PrayAdFree.Tests TimeZoneMapAccuracyTests.
 //
 // Run from the repository root:  dotnet run -c Release --project tools/TimeZoneMap
@@ -25,17 +26,42 @@ var citiesByCell = cities.GroupBy(c => CellIndex(c.Lat, c.Lon)).ToDictionary(g =
 var signatures = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
 
 var started = DateTime.UtcNow;
-var rows = new Node[180][];
-Parallel.For(0, 180, row => {
-    var cells = new Node[360];
-    for (var col = 0; col < 360; col++) {
-        var lat0 = row - 90.0;
-        var lon0 = col - 180.0;
-        var inCell = citiesByCell.TryGetValue(row * 360 + col, out var list) ? list : [];
-        cells[col] = Build(lat0, lon0, 1.0, 0, inCell);
+
+// GeoTimeZone serialises its lookups (one core, whatever the thread count), so the rows are split over one process
+// per core. A worker writes its rows' trees to a temp file; the main process reads them back and encodes the map.
+if (args is ["--worker", var workerText, var countText, var workerOutput]) {
+    int worker = int.Parse(workerText), workers = int.Parse(countText);
+    using var text = new StreamWriter(workerOutput);
+    for (var row = worker; row < 180; row += workers) {
+        text.WriteLine($"R{row}");
+        for (var col = 0; col < 360; col++) {
+            var inCell = citiesByCell.TryGetValue(row * 360 + col, out var list) ? list : [];
+            WriteTree(text, Build(row - 90.0, col - 180.0, 1.0, 0, inCell));
+        }
     }
-    rows[row] = cells;
-});
+    return;
+}
+
+var workerCount = Environment.ProcessorCount;
+var temp = Directory.CreateTempSubdirectory("timezone-map-");
+var processes = Enumerable.Range(0, workerCount).Select(worker => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+    Environment.ProcessPath!, ["--worker", worker.ToString(), workerCount.ToString(), Path.Combine(temp.FullName, $"{worker}.txt")]) {
+    UseShellExecute = false
+})!).ToList();
+foreach (var process in processes) {
+    process.WaitForExit();
+    if (process.ExitCode != 0) throw new InvalidOperationException($"A worker failed (exit {process.ExitCode}).");
+}
+var rows = new Node[180][];
+foreach (var file in Directory.GetFiles(temp.FullName)) {
+    using var reader = new StreamReader(file);
+    while (reader.ReadLine() is { } line) {
+        var row = int.Parse(line.AsSpan(1));
+        rows[row] = Enumerable.Range(0, 360).Select(_ => ReadTree(reader)).ToArray();
+    }
+}
+temp.Delete(true);
+if (rows.Any(r => r == null)) throw new InvalidOperationException("A worker left rows out.");
 
 var zones = rows.SelectMany(r => r).SelectMany(Leaves).Where(z => z != null).Select(z => z!).Distinct(StringComparer.Ordinal)
     .OrderBy(z => z, StringComparer.Ordinal).ToList();
@@ -92,6 +118,15 @@ Node Build(double lat0, double lon0, double size, int depth, List<(double Lat, d
     for (var i = 0; i < n; i++)
         for (var j = 0; j < n; j++)
             if (Zone(lat0 + size * (i + 0.5) / n, lon0 + size * (j + 0.5) / n) is { } id) found.Add(id);
+    // A border strip that enters a cell has to cross one of its edges, so the edges are sampled densely (~3.5 km at
+    // the top level): this catches narrow strips the grid above steps over.
+    var edge = depth == 0 ? 32 : depth <= 2 ? 16 : 8;
+    var inset = size * 1e-4;
+    for (var k = 0; k <= edge; k++) {
+        var t = size * k / edge;
+        foreach (var (lat, lon) in new[] { (lat0 + inset, lon0 + t), (lat0 + size - inset, lon0 + t), (lat0 + t, lon0 + inset), (lat0 + t, lon0 + size - inset) })
+            if (Zone(lat, lon) is { } id) found.Add(id);
+    }
     foreach (var city in inCell)
         if (Zone(city.Lat, city.Lon) is { } id) found.Add(id);
 
@@ -124,6 +159,22 @@ string Signature(string id) => signatures.GetOrAdd(id, key => {
         text.Append(zone.GetUtcOffset(instant).Seconds).Append(',');
     return text.ToString();
 });
+
+// One line per node, depth first: "S" splits into the next four nodes, "L" + zone is a leaf ("L" alone is the sea).
+static void WriteTree(TextWriter text, Node node) {
+    if (node.Children == null) {
+        text.WriteLine("L" + node.Zone);
+        return;
+    }
+    text.WriteLine("S");
+    foreach (var child in node.Children) WriteTree(text, child);
+}
+
+static Node ReadTree(TextReader reader) {
+    var line = reader.ReadLine() ?? throw new InvalidDataException("Worker output ended early.");
+    if (line == "S") return new Node(null, [ReadTree(reader), ReadTree(reader), ReadTree(reader), ReadTree(reader)]);
+    return new Node(line.Length > 1 ? line[1..] : null, null);
+}
 
 static IEnumerable<string?> Leaves(Node node) => node.Children == null ? [node.Zone] : node.Children.SelectMany(Leaves);
 

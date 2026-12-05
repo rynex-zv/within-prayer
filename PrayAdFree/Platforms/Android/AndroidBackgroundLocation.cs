@@ -55,7 +55,7 @@ internal static class AndroidBackgroundLocation {
                     City = city ?? (moved[0] < 20_000 ? current.City : ""),
                     Country = country ?? current.Country,
                     CountryCode = code ?? current.CountryCode,
-                    TimeZoneId = CoordinateTimeZone.For(latest.Latitude, latest.Longitude) ?? current.TimeZoneId,
+                    TimeZoneId = CoordinateTimeZone.For(latest.Latitude, latest.Longitude, TimeZoneInfo.Local.Id) ?? current.TimeZoneId,
                     LastUpdatedUtc = seenUtc,
                     Source = "gps"
                 }
