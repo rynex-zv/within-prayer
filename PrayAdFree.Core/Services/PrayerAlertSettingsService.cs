@@ -202,13 +202,11 @@ public sealed class PrayerAlertSettingsService {
     }
 
     private static object AlarmReminders(AppSettings settings, string language) {
-        string T(string key) => WebCatalog.Translate(language, key);
         var reminders = settings.AlarmReminders;
         return new {
-            builtIn = new[] {
-                new { id = "wudu", text = T("AlarmReminder_Wudu"), enabled = !reminders.DisabledBuiltInIds.Contains("wudu") },
-                new { id = "qibla", text = T("AlarmReminder_Qibla"), enabled = !reminders.DisabledBuiltInIds.Contains("qibla") }
-            },
+            builtIn = WebCatalog.BuiltInAlarmReminderIds
+                .Select(id => new { id, text = WebCatalog.AlarmReminderText(language, id), enabled = !reminders.DisabledBuiltInIds.Contains(id) })
+                .ToArray(),
             userRemindersEnabled = reminders.UserItems.Any(item => item.IsEnabled),
             userReminders = reminders.UserItems.Select(item => new { id = item.Id, text = item.Text, enabled = item.IsEnabled }).ToArray()
         };

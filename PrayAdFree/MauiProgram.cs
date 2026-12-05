@@ -191,7 +191,6 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<IWindowsWidgetStartupRegistration, WindowsWidgetStartupRegistration>();
             builder.Services.AddSingleton<IAppLogger, AppLogger>();
             builder.Services.AddSingleton<IMauiWebberLogger, MauiWebberAppLogger>();
-            builder.Services.AddSingleton<AlarmReminderCatalogService>();
             builder.Services.AddSingleton<AdhanPlaybackService>();
             builder.Services.AddSingleton<IAdhanPlaybackService>(sp => sp.GetRequiredService<AdhanPlaybackService>());
 #if WINDOWS
