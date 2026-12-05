@@ -61,7 +61,7 @@
 	     Widgets Board provider. The plain build stays unpackaged (the ZIP download). The package writes to the same
 	     %LOCALAPPDATA%\PrayAdFree data as the unpackaged app (write virtualization is off), so switching keeps data. -->
 	<PropertyGroup Condition="'$(WindowsPackaged)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
-		<ApplicationDisplayVersion>0.0.508</ApplicationDisplayVersion>
+		<ApplicationDisplayVersion>0.0.509</ApplicationDisplayVersion>
 		<ApplicationVersion>0</ApplicationVersion>
 		<WindowsPackageType>MSIX</WindowsPackageType>
 		<SelfContained>true</SelfContained>

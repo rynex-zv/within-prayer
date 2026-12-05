@@ -104,7 +104,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     public async Task<bool> PlayPreviewAsync(string? soundKey) {
         var settings = _settingsService.Load();
         var effectiveSoundKey = AdhanSoundLibrary.ResolveEffectiveSoundKey(soundKey ?? settings.Notifications.SoundKey);
-        if (AdhanSoundLibrary.IsSilent(effectiveSoundKey)) {
+        if (AdhanSoundLibrary.IsSilent(effectiveSoundKey) || (OperatingSystem.IsWindows() && settings.Notifications.AdhanVolume <= 0)) {
             await StopAsync().ConfigureAwait(false);
             return false;
         }
@@ -132,7 +132,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
 
     public async Task<bool> PlayScheduledAsync(AdhanNotificationPayload payload) {
         var settings = _settingsService.Load();
-        if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
+        if ((!settings.Notifications.EnableAdhan && !payload.IsTest) || (OperatingSystem.IsWindows() && settings.Notifications.AdhanVolume <= 0)) {
             return false;
         }
 
@@ -258,7 +258,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             }
 
             var settings = _settingsService.Load();
-            if (!settings.Notifications.EnableAdhan && !payload.IsTest) {
+            if ((!settings.Notifications.EnableAdhan && !payload.IsTest) || (OperatingSystem.IsWindows() && settings.Notifications.AdhanVolume <= 0)) {
                 return;
             }
 

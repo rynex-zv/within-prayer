@@ -9,13 +9,15 @@ namespace Pray_Ad_Free.Services;
 
 public sealed class WindowsNotificationQueueService : IWindowsNotificationQueueService {
     private readonly IAdhanPlaybackService _adhanPlaybackService;
+    private readonly ISettingsRepository _settings;
     private readonly IAppLogger _logger;
     private readonly object _lock = new();
     private List<PlannedNotification> _queue = new();
     private CancellationTokenSource? _armCts;
 
-    public WindowsNotificationQueueService(IAdhanPlaybackService adhanPlaybackService, IAppLogger logger) {
+    public WindowsNotificationQueueService(IAdhanPlaybackService adhanPlaybackService, ISettingsRepository settings, IAppLogger logger) {
         _adhanPlaybackService = adhanPlaybackService;
+        _settings = settings;
         _logger = logger;
     }
 
@@ -95,15 +97,21 @@ public sealed class WindowsNotificationQueueService : IWindowsNotificationQueueS
 
             try {
                 var playedAdhan = false;
+                var playFallbackAudio = false;
                 if (current.PlayAdhan && AdhanNotificationPayload.TryParse(current.ReturningData, out var payload)) {
-                    playedAdhan = await _adhanPlaybackService.PlayScheduledAsync(payload).ConfigureAwait(false);
+                    var notifications = _settings.Load().Notifications;
+                    if ((notifications.EnableAdhan || payload.IsTest) && notifications.AdhanVolume > 0 &&
+                        !AdhanSoundLibrary.IsSilent(payload.SoundKey)) {
+                        playedAdhan = await _adhanPlaybackService.PlayScheduledAsync(payload).ConfigureAwait(false);
+                        playFallbackAudio = !playedAdhan;
+                    }
                 }
 
                 _logger.LogEvent(
                     "WindowsQueueDue",
                     $"id={current.NotificationId};time={current.NotifyTime:O};playAdhan={current.PlayAdhan};played={playedAdhan}");
 
-                ShowToast(current, playFallbackAudio: current.PlayAdhan && !playedAdhan);
+                ShowToast(current, playFallbackAudio);
             } catch (Exception ex) {
                 _logger.LogException(ex, "WindowsNotificationQueueService.ProcessDue");
             }

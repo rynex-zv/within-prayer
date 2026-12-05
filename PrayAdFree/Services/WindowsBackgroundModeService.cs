@@ -20,8 +20,7 @@ public sealed class WindowsBackgroundModeService : IWindowsBackgroundModeService
         try {
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, false);
             var raw = key?.GetValue(RunValueName) as string;
-            return !string.IsNullOrWhiteSpace(raw) &&
-                   raw.Contains(BackgroundArgument, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(raw, BuildStartupCommand(), StringComparison.OrdinalIgnoreCase);
         } catch {
             return false;
         }
@@ -44,7 +43,9 @@ public sealed class WindowsBackgroundModeService : IWindowsBackgroundModeService
                     return false;
                 }
 
-                key.SetValue(RunValueName, command, RegistryValueKind.String);
+                if (!string.Equals(key.GetValue(RunValueName) as string, command, StringComparison.OrdinalIgnoreCase)) {
+                    key.SetValue(RunValueName, command, RegistryValueKind.String);
+                }
             } else {
                 key.DeleteValue(RunValueName, false);
             }

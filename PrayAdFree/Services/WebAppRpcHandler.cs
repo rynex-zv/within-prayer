@@ -876,17 +876,29 @@ public sealed class NativeAppBackend {
     private async Task<PlatformOperationCompletion> RefreshLocationAsync(JsonElement payload) {
         var settings = _settingsService.Load();
         var requestedSource = ReadString(payload, "source")?.Trim().ToLowerInvariant() ?? "auto";
-        // Shared rule: a background refresh never replaces a place the user chose by hand.
-        if (requestedSource == "auto" && !LocationService.AllowsAutomaticRefresh(settings.Location)) {
+        // Windows keeps a saved location until the user explicitly chooses a new one.
+        if (requestedSource == "auto" &&
+            (!LocationService.AllowsAutomaticRefresh(settings.Location) ||
+             (OperatingSystem.IsWindows() && HasUsableCoordinates(settings.Location.Latitude, settings.Location.Longitude)))) {
             return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
         }
-        var locationPermissionGranted = await IsLocationPermissionGrantedAsync().ConfigureAwait(false);
-        if (requestedSource == "gps" && !locationPermissionGranted) {
-            throw new InvalidOperationException(T("webLocationPermissionDenied"));
-        }
-        var useGps = requestedSource == "gps" || (requestedSource == "auto" && locationPermissionGranted);
         if (AutomationRuntimeEnabled()) {
             return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
+        }
+        var useGps = requestedSource == "gps";
+        if (useGps) {
+            var status = await LocationPermissionStatus.CheckAsync().ConfigureAwait(false);
+            if (OperatingSystem.IsWindows() && status == Microsoft.Maui.ApplicationModel.PermissionStatus.Unknown &&
+                ReadBool(payload, "allowPermissionPrompt", false)) {
+                status = await Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(
+                    Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>)
+                    .ConfigureAwait(false);
+            }
+            if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted) {
+                throw new InvalidOperationException(T("webLocationPermissionDenied"));
+            }
+        } else if (requestedSource == "auto" && !OperatingSystem.IsWindows()) {
+            useGps = await LocationPermissionStatus.CheckAsync().ConfigureAwait(false) == Microsoft.Maui.ApplicationModel.PermissionStatus.Granted;
         }
         if (!useGps) return await RefreshIpLocationAsync(settings).ConfigureAwait(false);
 
@@ -938,12 +950,6 @@ public sealed class NativeAppBackend {
         var updated = changed ? CopySettings(settings, location: location) : settings;
         if (changed) SaveSettings(updated);
         return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed }, "settings.locations");
-    }
-
-    private static Task<bool> IsLocationPermissionGrantedAsync() {
-        return Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(async () =>
-            await Microsoft.Maui.ApplicationModel.Permissions.CheckStatusAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>()
-                == Microsoft.Maui.ApplicationModel.PermissionStatus.Granted);
     }
 
     private static bool LocationChanged(LocationSettings current, LocationSettings next, string source) {
