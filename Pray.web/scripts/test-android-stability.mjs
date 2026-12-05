@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 assert.ok(process.env.ANDROID_SERIAL,'Set ANDROID_SERIAL to the explicitly selected device');
 assert.equal(process.env.PRAY_ANDROID_ALLOW_RESTARTS,'1','This test closes and opens the selected phone app 5 times. Set PRAY_ANDROID_ALLOW_RESTARTS=1 only on a device available for lifecycle testing.');
 const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8'}).trim();
-const pkg='com.rynex.prayercompanion',port=9945,fixturePort=4487;
+const pkg='com.rynex.withinprayer',port=9945,fixturePort=4487;
 const out=resolve('../artifacts/mobile-stability-2026-12-02');
 await mkdir(out,{recursive:true});
 const dist=resolve(process.env.PRAY_UPDATE_TEST_DIST||'.lovable-dist');

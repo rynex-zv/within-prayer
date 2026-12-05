@@ -19,7 +19,7 @@ export async function writePrivacyPage(outputPath) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy policy | Prayer Companion</title>
+  <title>Privacy policy | Within Prayer – Muslim Companion</title>
   <style>
     :root { color-scheme: light dark; font: 1.125rem/1.65 system-ui, sans-serif; }
     body { margin: 0; background: light-dark(#f5fbf9, #071b1c); color: light-dark(#122622, #eff9f5); }
@@ -35,7 +35,7 @@ export async function writePrivacyPage(outputPath) {
 </head>
 <body>
   <main>
-    <h1>Prayer Companion</h1>
+    <h1>Within Prayer – Muslim Companion</h1>
     <nav aria-label="Policy languages">
       <a href="#en" lang="en">English</a>
       <a href="#ar" lang="ar">العربية</a>
