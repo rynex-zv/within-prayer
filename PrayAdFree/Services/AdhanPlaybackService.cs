@@ -1380,14 +1380,16 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                     return;
                 }
 
-                var assets = context.Assets;
-                if (assets == null) {
+                // The shipped adhan is packed once, in res/raw (notification channels need it there too).
+                var resources = context.Resources;
+                var rawId = resources?.GetIdentifier(System.IO.Path.GetFileNameWithoutExtension(source.Path), "raw", context.PackageName) ?? 0;
+                if (resources == null || rawId == 0) {
                     ReleaseAndroidAudioFocus();
                     return;
                 }
 
-                using var asset = assets.OpenFd(NormalizeAssetPath(source.Path));
-                player.SetDataSource(asset.FileDescriptor!, asset.StartOffset, asset.Length);
+                using var asset = resources.OpenRawResourceFd(rawId);
+                player.SetDataSource(asset!.FileDescriptor!, asset.StartOffset, asset.Length);
             } else {
                 player.SetDataSource(source.Path);
             }

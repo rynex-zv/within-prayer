@@ -109,6 +109,8 @@ public static class WebContractExporter {
         "adhan.sound.preview",
         "adhan.sound.stopPreview",
         "adhan.sound.removeCustom",
+        "adhan.sound.download",
+        "adhan.sound.removeDownload",
         "external.openEmail",
         "external.call",
         "external.openUrl",
@@ -159,6 +161,7 @@ public static class WebContractExporter {
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or
         "adhan.sound.addCustom" or "adhan.sound.preview" or "adhan.sound.stopPreview" or "adhan.sound.removeCustom" or
+        "adhan.sound.download" or "adhan.sound.removeDownload" or
         "external.openEmail" or "external.call" or "external.openUrl" or "external.reportIssue" or
         "automation.writeReports" or "mauiWebber.trace" or "mauiWebber.pullRemote" or "mauiWebber.useEmbedded" or "mauiWebber.clearSiteData" => RpcOperationKind.PlatformOperation,
         _ => RpcOperationKind.Command

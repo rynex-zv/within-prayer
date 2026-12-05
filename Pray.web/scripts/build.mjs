@@ -365,8 +365,8 @@ if (phone) {
   await rm(resolve(process.cwd(), distDir, 'downloads'), { recursive: true, force: true });
 }
 if (!phone) {
-  // Built-in adhan recordings, fetched only when one plays. The apps ship just the light one (AdhanBuiltIn);
-  // the other eight live only on the website (adhan-downloads), so app builds stay small and fast.
+  // Built-in adhan recordings, fetched only when one plays. The apps ship just Default (AdhanBuiltIn);
+  // the other eight live only on the website (adhan-downloads) and are downloaded by choice.
   const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
   await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
   await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
