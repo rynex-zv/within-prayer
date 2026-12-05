@@ -1148,6 +1148,5 @@
   "widgetPiece_CalendarMonth_hijri": "Mois hégirien",
   "widgetPiece_CalendarMonth_weekdays": "Jours de la semaine",
   "widgetPiece_MoonPhase_illumination": "Part éclairée",
-  "widgetPiece_MoonPhase_upcoming": "Prochaines phases",
-  "Test_button_am_i_here": "yes"
+  "widgetPiece_MoonPhase_upcoming": "Prochaines phases"
 }
