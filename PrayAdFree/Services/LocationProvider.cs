@@ -48,8 +48,8 @@ public sealed class LocationProvider : ILocationProvider {
                 City = city,
                 Country = country,
                 CountryCode = reverse?.CountryCode ?? "",
-                // The place's own zone (Core rule), not the device's.
-                TimeZoneId = CoordinateTimeZone.For(location.Latitude, location.Longitude) ?? TimeZoneInfo.Local.Id,
+                // The place's own zone (Core rule); at a border the phone's, since the phone is there.
+                TimeZoneId = CoordinateTimeZone.For(location.Latitude, location.Longitude, TimeZoneInfo.Local.Id) ?? TimeZoneInfo.Local.Id,
                 LastUpdatedUtc = DateTime.UtcNow,
                 Source = "gps"
             };

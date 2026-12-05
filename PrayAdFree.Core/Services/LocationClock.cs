@@ -24,6 +24,22 @@ public static class LocationClock {
         ? zone.AtLeniently(LocalDateTime.FromDateTime(DateTime.SpecifyKind(local, DateTimeKind.Unspecified))).ToDateTimeUtc()
         : TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone(id) ?? throw new ArgumentException($"Unknown time zone: {id}"));
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> ClockSignatures = new(StringComparer.Ordinal);
+
+    /// <summary>True when both zones show the same time at every moment from 2024 to 2035 (Amsterdam and Berlin).</summary>
+    public static bool SameClock(string a, string b) =>
+        string.Equals(a, b, StringComparison.Ordinal) || ClockSignature(a) == ClockSignature(b);
+
+    private static string ClockSignature(string id) => ClockSignatures.GetOrAdd(id, key => {
+        var zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(key)
+            ?? (TimeZoneInfo.TryConvertWindowsIdToIanaId(key, out var iana) ? DateTimeZoneProviders.Tzdb.GetZoneOrNull(iana) : null);
+        if (zone == null) return "?" + key;
+        var text = new System.Text.StringBuilder();
+        for (var instant = Instant.FromUtc(2024, 1, 1, 0, 0); instant < Instant.FromUtc(2036, 1, 1, 0, 0); instant += Duration.FromHours(6))
+            text.Append(zone.GetUtcOffset(instant).Seconds).Append(',');
+        return text.ToString();
+    });
+
     public static TimeZoneInfo? Zone(string? timeZoneId) {
         if (string.IsNullOrWhiteSpace(timeZoneId)) return null;
         try {
