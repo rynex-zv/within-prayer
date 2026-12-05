@@ -143,7 +143,7 @@ public sealed class BackendArchitectureTests {
 
         Assert.Contains("<EffectivePrayAutomation Condition=\"'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'\">true</EffectivePrayAutomation>", project, StringComparison.Ordinal);
         Assert.Contains("<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>", project, StringComparison.Ordinal);
-        Assert.Contains("<ApplicationId>com.rynex.prayercompanion.automation</ApplicationId>", project, StringComparison.Ordinal);
+        Assert.Contains("<ApplicationId>com.rynex.withinprayer.automation</ApplicationId>", project, StringComparison.Ordinal);
         Assert.Contains("EnvironmentVariables=\"PRAY_AUTOMATION=$(EffectivePrayAutomation)\"", project, StringComparison.Ordinal);
         Assert.Contains("public static bool TestsEnabled { get; set; } =", runtime, StringComparison.Ordinal);
         Assert.Contains("Environment.GetEnvironmentVariable(\"PRAY_AUTOMATION\")", runtime, StringComparison.Ordinal);
@@ -254,8 +254,9 @@ public sealed class BackendArchitectureTests {
         var downloadManifest = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "public", "downloads", "manifest.json"));
 
         var projectXml = System.Xml.Linq.XDocument.Parse(project);
-        var version = projectXml.Descendants("ApplicationDisplayVersion").Single().Value;
-        var code = projectXml.Descendants("ApplicationVersion").Single().Value;
+        var defaults = projectXml.Root!.Elements("PropertyGroup").Where(group => group.Attribute("Condition") is null);
+        var version = defaults.SelectMany(group => group.Elements("ApplicationDisplayVersion")).Single().Value;
+        var code = defaults.SelectMany(group => group.Elements("ApplicationVersion")).Single().Value;
         Assert.True(Version.TryParse(version, out _));
         Assert.True(int.TryParse(code, out var versionCode) && versionCode > 0);
         Assert.Contains($"android:versionCode=\"{code}\"", androidManifest, StringComparison.Ordinal);

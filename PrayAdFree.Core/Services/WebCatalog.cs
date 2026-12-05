@@ -87,7 +87,7 @@ public static class WebCatalog {
     };
 
     public static WebAboutInfo AboutInfo { get; } = new(
-        Name: "Prayer Companion",
+        Name: "Within Prayer",
         Maintainer: "Rynex",
         Email: "rynex@rynex.nl",
         Website: "https://pray.rynex.nl",

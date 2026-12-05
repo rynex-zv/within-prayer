@@ -426,7 +426,7 @@ for (const [key, file, category] of Object.keys(PROVIDERS).flatMap((key) => key 
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="${category}"${key === "custom" ? `
-    android:configure="com.rynex.prayercompanion.CustomWidgetConfigureActivity"
+    android:configure="com.rynex.withinprayer.CustomWidgetConfigureActivity"
     android:widgetFeatures="reconfigurable"` : ""} />
 `);
 }

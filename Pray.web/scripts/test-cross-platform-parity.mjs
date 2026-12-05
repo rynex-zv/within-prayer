@@ -17,7 +17,7 @@ const webUrl = process.argv[2] ?? "http://127.0.0.1:4173/";
 const root = resolve(process.cwd(), "..");
 const exe = process.argv[3] ?? resolve(root, "PrayAdFree", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "PrayAdFree.exe");
 const port = 9334;
-const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.rynex.prayercompanion", "Data", "AutomationState");
+const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.rynex.withinprayer", "Data", "AutomationState");
 const out = resolve(process.cwd(), "automation-results", "parity");
 mkdirSync(out, { recursive: true });
 

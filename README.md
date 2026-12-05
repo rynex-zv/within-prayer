@@ -1,4 +1,4 @@
-# Prayer Companion
+# Within Prayer – Muslim Companion
 
 A cross-platform prayer companion focused on accurate prayer times, adhan, Qibla, Islamic calendar utilities, tasbih, alarms, notifications, widgets, and a clean ad-free experience.
 

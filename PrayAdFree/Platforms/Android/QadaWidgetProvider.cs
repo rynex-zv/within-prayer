@@ -23,10 +23,10 @@ namespace Pray_Ad_Free.Platforms.Android;
 [MetaData("android.appwidget.provider", Resource = "@xml/hw_qada_info")]
 [MetaData("samsung.appwidget.monotone.info", Resource = "@xml/hw_qada_lock_info")]
 public class QadaWidgetProvider : AppWidgetProvider {
-    internal const string ActionPrayNext = "com.rynex.prayercompanion.widget.QADA_PRAY_NEXT";
+    internal const string ActionPrayNext = "com.rynex.withinprayer.widget.QADA_PRAY_NEXT";
     /// <summary>A tap on the "record" card: +1 for one prayer, or a full day (<see cref="ExtraRecord"/> = prayer id or "fullDay").</summary>
-    internal const string ActionRecord = "com.rynex.prayercompanion.widget.QADA_RECORD";
-    internal const string ExtraRecord = "com.rynex.prayercompanion.widget.QADA_WHAT";
+    internal const string ActionRecord = "com.rynex.withinprayer.widget.QADA_RECORD";
+    internal const string ExtraRecord = "com.rynex.withinprayer.widget.QADA_WHAT";
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private void RunInBackground(Func<Task> work) {

@@ -175,6 +175,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The standalone policy must open directly even in a browser controlled by the app's service worker.
+  if (url.pathname === "/privacy.html") return;
   if (url.pathname === "/version.web.info" || url.pathname === "/version.web.json" || url.pathname === "/pray-sw.js" || url.pathname === "/webber-manifest.json") {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;

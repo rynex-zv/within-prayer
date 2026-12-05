@@ -817,7 +817,7 @@ public sealed class NativeAppBackend {
         var target = WebCatalog.AboutInfo.Email;
         if (!AutomationRuntimeEnabled()) {
             await Email.Default.ComposeAsync(new EmailMessage {
-                Subject = "Prayer Companion issue report",
+                Subject = "Within Prayer issue report",
                 To = new List<string> { target }
             });
         }

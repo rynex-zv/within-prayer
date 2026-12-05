@@ -10,7 +10,8 @@ public static class WindowsPackagedDataMigration {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var target = Path.Combine(FileSystem.AppDataDirectory, "AdhanSounds");
         CopyMissing(Path.Combine(local, "Packages", "Rynex.PrayAdFree_srqje1704ntxj", "LocalState", "AdhanSounds"), target);
-        CopyMissing(Path.Combine(local, "User Name", "com.rynex.prayercompanion", "Data", "AdhanSounds"), target);
+        CopyMissing(Path.Combine(local, "User Name", "Rynex.WithinPrayer", "Data", "AdhanSounds"), target);
+        CopyMissing(Path.Combine(local, "User Name", "com.rynex.withinprayer", "Data", "AdhanSounds"), target);
 #endif
     }
 
