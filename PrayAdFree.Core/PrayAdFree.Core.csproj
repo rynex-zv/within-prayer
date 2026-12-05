@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Light time-zone borders (1.6 MB instead of the 25 MB GeoTimeZone package), built by tools/TimeZoneMap. -->
+    <!-- Light time-zone borders (3 MB instead of the 25 MB GeoTimeZone package), built by tools/TimeZoneMap. -->
     <EmbeddedResource Include="Resources\Geo\timezones.bin" LogicalName="PrayAdFree.Core.Resources.Geo.timezones.bin" />
     <EmbeddedResource Include="Resources\Geo\starter.json" LogicalName="PrayAdFree.Core.Resources.Geo.starter.json" />
     <EmbeddedResource Include="Resources\Geo\display-names.ar.json" WithCulture="false" LogicalName="PrayAdFree.Core.Resources.Geo.display-names.ar.json" />

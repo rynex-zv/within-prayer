@@ -1,7 +1,7 @@
 namespace PrayAdFree.Core.Services;
 
 /// <summary>
-/// Time zone of a coordinate from the bundled light map (Resources/Geo/timezones.bin, ~1.6 MB, built by
+/// Time zone of a coordinate from the bundled light map (Resources/Geo/timezones.bin, ~3 MB, built by
 /// tools/TimeZoneMap from the full GeoTimeZone border data). 1° cells, cut in four down to ~0.9 km only where the clock
 /// changes; zones that differ only in name share cells, and the sea returns null. Accuracy against the full data is
 /// checked by TimeZoneMapAccuracyTests.
