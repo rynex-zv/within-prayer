@@ -87,6 +87,16 @@
 		<AndroidPackageFormat>apk</AndroidPackageFormat>
 		<AndroidPackageFormats>apk</AndroidPackageFormats>
 		<AndroidBuildApplicationPackage>true</AndroidBuildApplicationPackage>
+		<!-- Phones only (arm64). Each extra CPU type copies all native code (~80 MB for x86_64, used only by emulators
+		     and Chromebooks) and doubles the build time. Store builds can pass -p:RuntimeIdentifiers="android-arm64;android-x64". -->
+		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifiers>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<!-- Full AOT: every method is compiled ahead of time, so nothing is JIT-compiled at startup. Measured on the phone:
+		     first screen at ~1.1 s instead of ~1.25 s with the default profiled AOT. -->
+		<RunAOTCompilation>true</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Debug'">
@@ -117,7 +127,6 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.90" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
-		<PackageReference Include="Microsoft.Maui.Controls.Maps" Version="10.0.90" />
 		<PackageReference Include="Plugin.LocalNotification" Version="12.0.0" />
 		<PackageReference Include="System.Drawing.Common" Version="8.0.10" />
 		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { rememberStartTheme } from "@/lib/startTheme";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { appClient, type BootstrapResult } from "@/client/appClient";
 import { readBrowserPermissionStates, watchBrowserPermissionChanges, type BrowserPermissionStates } from "@/native/webPlatformAdapter";
@@ -509,6 +510,7 @@ function applyDocumentState(value: AppState) {
   root.dir = value.languageObject.direction;
   root.lang = value.languageObject.code;
   root.classList.toggle("dark", isDark);
+  rememberStartTheme(isDark);
   root.style.setProperty("--app-text-scale", `${textScale}`);
   root.style.setProperty("--app-family-font-size", `${16 * textScale}px`);
   root.dataset.accent = value.accentColor;

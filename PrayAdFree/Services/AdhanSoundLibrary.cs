@@ -6,19 +6,13 @@ using PrayAdFree.Core.Models;
 namespace Pray_Ad_Free.Services;
 
 public static class AdhanSoundLibrary {
-    public const string DefaultBuiltinKey = "adhan_builtin_01";
+    public const string DefaultBuiltinKey = "adhan_builtin_03";
     public const string UseGlobalKey = "use_global";
 
+    // The app ships one light recording (0.5 MB); the other eight are on the website only. A saved choice of one of
+    // those plays this one instead of falling silent.
     private static readonly BuiltinSound[] BuiltinSounds = {
-        new("adhan_builtin_01", "adhan_builtin_01.mp3", "Sound_Builtin_1"),
-        new("adhan_builtin_02", "adhan_builtin_02.mp3", "Sound_Builtin_2"),
-        new("adhan_builtin_03", "adhan_builtin_03.mp3", "Sound_Builtin_3"),
-        new("adhan_builtin_04", "adhan_builtin_04.mp3", "Sound_Builtin_4"),
-        new("adhan_builtin_05", "adhan_builtin_05.mp3", "Sound_Builtin_5"),
-        new("adhan_builtin_06", "adhan_builtin_06.mp3", "Sound_Builtin_6"),
-        new("adhan_builtin_07", "adhan_builtin_07.mp3", "Sound_Builtin_7"),
-        new("adhan_builtin_08", "adhan_builtin_08.mp3", "Sound_Builtin_8"),
-        new("adhan_builtin_09", "adhan_builtin_09.mp3", "Sound_Builtin_9")
+        new("adhan_builtin_03", "adhan_builtin_03.mp3", "Sound_Builtin_3")
     };
 
     public static IReadOnlyList<OptionItem<string>> BuildOptions(NotificationSettings settings, bool includeUseGlobal) {
@@ -50,6 +44,7 @@ public static class AdhanSoundLibrary {
         if (string.Equals(soundKey, "adhan_silent", StringComparison.OrdinalIgnoreCase)) {
             return null;
         }
+        soundKey = ResolveEffectiveSoundKey(soundKey);
 
         if (string.IsNullOrWhiteSpace(soundKey) ||
             string.Equals(soundKey, "adhan_default", StringComparison.OrdinalIgnoreCase) ||
@@ -89,7 +84,13 @@ public static class AdhanSoundLibrary {
             return DefaultBuiltinKey;
         }
 
-        return soundKey.Trim();
+        var key = soundKey.Trim();
+        if (key.StartsWith("adhan_builtin_", StringComparison.OrdinalIgnoreCase) &&
+            !BuiltinSounds.Any(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase))) {
+            return DefaultBuiltinKey;
+        }
+
+        return key;
     }
 
     public static string ResolvePrayerEffectiveSoundKey(NotificationSettings settings, string? prayerOverrideSoundKey) {

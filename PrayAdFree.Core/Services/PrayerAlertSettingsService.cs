@@ -8,8 +8,8 @@ public sealed record BuiltinAdhanSound(string Key, string LabelKey);
 
 /// <summary>What a host can offer for prayer alerts. Everything else about these settings is shared.</summary>
 /// <param name="Platform">"web", "android", "windows" or "ios".</param>
-/// <param name="BuiltinSounds">Adhan recordings offered by the host. Native ships the files; the browser fetches the same
-/// files from <c>adhan/&lt;key&gt;.mp3</c> only when one plays, so every platform offers the same choices.</param>
+/// <param name="BuiltinSounds">Adhan recordings offered by the host. Native apps ship one light recording; the browser
+/// offers all nine and fetches each from <c>adhan/&lt;key&gt;.mp3</c> only when one plays.</param>
 /// <param name="IsCustomSoundAvailable">Whether an imported sound can still be played (native checks the file exists).</param>
 public sealed record PrayerAlertPlatform(
     string Platform,
