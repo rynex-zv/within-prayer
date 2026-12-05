@@ -8,6 +8,7 @@ import bundledArabicLabels from "../i18n/ar.json";
 import bundledFrenchLabels from "../i18n/fr.json";
 import bundledSpanishLabels from "../i18n/es.json";
 import bundledTurkishLabels from "../i18n/tr.json";
+import bundledIndonesianLabels from "../i18n/id.json";
 import { resolveInterfaceLabels } from "@/lib/interfaceLabels";
 
 // One language system, one source of truth: the interface owns every language and every text and ships them with
@@ -19,6 +20,7 @@ export const interfaceLanguages: { code: string; name: string; direction: Direct
   { code: "fr", name: "Français", direction: "ltr" },
   { code: "tr", name: "Türkçe", direction: "ltr" },
   { code: "es", name: "Español", direction: "ltr" },
+  { code: "id", name: "Bahasa Indonesia", direction: "ltr" },
 ];
 
 export type Direction = "rtl" | "ltr";
@@ -359,6 +361,7 @@ const bundledLabelsByLanguage: Record<string, Record<string, string>> = {
   fr: bundledFrenchLabels,
   es: bundledSpanishLabels,
   tr: bundledTurkishLabels,
+  id: bundledIndonesianLabels,
 };
 
 export async function setLanguage(code: string): Promise<boolean> {
