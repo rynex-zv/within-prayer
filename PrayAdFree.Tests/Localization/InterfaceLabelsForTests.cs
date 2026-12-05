@@ -1,0 +1,34 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using PrayAdFree.Core.Models;
+using PrayAdFree.Core.Services;
+
+namespace PrayAdFree.Tests.Localization;
+
+// The program has no language files of its own: the web interface sends them (app.setLabels). Tests do the same
+// with the interface's own files, in memory only, so they never touch the installed app's saved labels.
+internal static class InterfaceLabelsForTests {
+    public static readonly (string Code, string Name, string Direction)[] Languages = [
+        ("en", "English", "ltr"), ("ar", "العربية", "rtl"), ("fr", "Français", "ltr"), ("tr", "Türkçe", "ltr"), ("es", "Español", "ltr")
+    ];
+
+    public static string Directory => Path.Combine(RepoRoot(), "Pray.web", "src", "i18n");
+
+    public static Dictionary<string, string> Load(string language) =>
+        JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(Directory, $"{language}.json")))!;
+
+    [ModuleInitializer]
+    internal static void SendInterfaceLabels() {
+        InterfaceLabelStore.UseFile(null);
+        var options = Languages.Select(item => new WebLanguageOption(item.Code, item.Name, item.Direction)).ToArray();
+        foreach (var (code, _, direction) in Languages) {
+            InterfaceLabelStore.Apply(code, direction, Load(code), options);
+        }
+    }
+
+    private static string RepoRoot() {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PrayAdFree.slnx"))) directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+}

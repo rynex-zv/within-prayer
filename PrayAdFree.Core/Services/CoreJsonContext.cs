@@ -13,6 +13,7 @@ namespace PrayAdFree.Core.Services;
 [JsonSerializable(typeof(WebExecutionState))]
 [JsonSerializable(typeof(List<IslamicOccasionCatalog.Entry>))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(InterfaceLabelDocument))]
 [JsonSerializable(typeof(TasbihWidgetStorePayload))]
 [JsonSerializable(typeof(AladhanPrayerTimesClient.AladhanCalendarResponse))]
 [JsonSerializable(typeof(WidgetProfileDocument))]

@@ -648,7 +648,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             var alarmSettings = settings.AlarmReminders ?? new AlarmRemindersSettings();
             var disabled = new HashSet<string>(alarmSettings.DisabledBuiltInIds ?? [], StringComparer.OrdinalIgnoreCase);
             var language = LocalizationManager.CurrentLanguage;
-            foreach (var id in WebCatalog.BuiltInAlarmReminderIds) {
+            foreach (var id in WebCatalog.BuiltInAlarmReminderIds(language)) {
                 var text = WebCatalog.AlarmReminderText(language, id);
                 if (string.IsNullOrWhiteSpace(text) || disabled.Contains(id)) {
                     continue;

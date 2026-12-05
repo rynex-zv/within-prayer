@@ -13,6 +13,7 @@ export const coreContract = {
     "app.getLocalization",
     "app.getLanguageObject",
     "app.setLanguage",
+    "app.setLabels",
     "app.setTheme",
     "today.getSnapshot",
     "today.refresh",
@@ -148,6 +149,11 @@ export const coreContract = {
     },
     {
       "name": "app.setLanguage",
+      "kind": "command",
+      "domain": "app"
+    },
+    {
+      "name": "app.setLabels",
       "kind": "command",
       "domain": "app"
     },

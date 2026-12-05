@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useProjection } from "@/hooks/useProjection";
+import { useAppStore } from "@/state/appStore";
 import { useDeviceClass } from "@/domains/home/homeClient";
 import { executeProjectionCommand, platformIntents } from "@/client/applicationClient";
 import { Card, CardTitle } from "@/components/Card";
@@ -44,7 +45,6 @@ type Snapshot = {
   headingModes: Option[]; readingModes: Option[]; filterModes: Option[];
   /** Missing on native hosts built before sky guides existed. */
   selectedSkyGuides?: string[]; skyGuideOptions?: Option[];
-  labels: Record<string, string>;
 };
 
 const NO_GUIDES: string[] = [];
@@ -54,6 +54,8 @@ function QiblaPage() {
   // The wide screen shows the compass and the map side by side instead of switching between them.
   const wide = useDeviceClass() === "wide";
   const { data } = useProjection<Snapshot>("qibla.getSnapshot");
+  // Texts come from the interface's own language file, never from the program.
+  const L = useAppStore((state) => state.languageObject.labels);
   // Wide screens show the compass next to the map in both display modes, so it needs the live heading in both;
   // without it Core's "map" state left a needle at 0° that looked like a real direction.
   const auto = Boolean(data && data.hasLocation && data.selectedHeadingMode === "auto" && (data.displayMode === "Compass" || wide));
@@ -89,7 +91,6 @@ function QiblaPage() {
   }, [auto, data, live.heading, live.status]);
 
   if (!data || !view) return <div className="h-80 animate-pulse rounded-xl bg-muted" />;
-  const L = data.labels;
 
   const statusMessage =
     view.state === "aligned" ? L.aligned
