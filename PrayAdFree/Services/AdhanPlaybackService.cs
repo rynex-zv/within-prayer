@@ -1,4 +1,4 @@
-﻿using Plugin.LocalNotification;
+using Plugin.LocalNotification;
 using Plugin.LocalNotification.AndroidOption;
 using Plugin.LocalNotification.EventArgs;
 using Plugin.LocalNotification.WindowsOption;
@@ -32,9 +32,9 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     public const int AndroidDismissControlActionId = 54006;
     public const int PreviewNotificationId = 54007;
     public const string ControlReturningData = "adhan_control";
-    public const string AndroidControlAction = "com.rynex.prayer.ADHAN_CONTROL";
+    public const string AndroidControlAction = "com.rynex.prayercompanion.ADHAN_CONTROL";
     public const string AndroidControlActionIdExtra = "adhan_control_action_id";
-    public const string AndroidAlarmAction = "com.rynex.prayer.ADHAN_ALARM_FULLSCREEN";
+    public const string AndroidAlarmAction = "com.rynex.prayercompanion.ADHAN_ALARM_FULLSCREEN";
     private const int MinSnoozeMinutes = 4;
     private const int BufferBeforeNextPrayerMinutes = 30;
     public const string WindowsStopActionToken = WindowsNotificationActionParser.StopActionToken;
@@ -44,7 +44,6 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     private readonly SettingsService _settingsService;
     private readonly PrayerTimesService _prayerTimesService;
     private readonly IServiceProvider _serviceProvider;
-    private readonly AlarmReminderCatalogService _alarmReminderCatalogService;
     private readonly IAppLogger _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _alarmScreenGate = new(1, 1);
@@ -83,12 +82,10 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     public AdhanPlaybackService(
         SettingsService settingsService,
         PrayerTimesService prayerTimesService,
-        AlarmReminderCatalogService alarmReminderCatalogService,
         IServiceProvider serviceProvider,
         IAppLogger logger) {
         _settingsService = settingsService;
         _prayerTimesService = prayerTimesService;
-        _alarmReminderCatalogService = alarmReminderCatalogService;
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
@@ -650,13 +647,14 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             var items = new List<string>();
             var alarmSettings = settings.AlarmReminders ?? new AlarmRemindersSettings();
             var disabled = new HashSet<string>(alarmSettings.DisabledBuiltInIds ?? [], StringComparer.OrdinalIgnoreCase);
-            var builtIn = _alarmReminderCatalogService.LoadForCurrentLanguage();
-            foreach (var item in builtIn) {
-                if (string.IsNullOrWhiteSpace(item.Text) || disabled.Contains(item.Id)) {
+            var language = LocalizationManager.CurrentLanguage;
+            foreach (var id in WebCatalog.BuiltInAlarmReminderIds) {
+                var text = WebCatalog.AlarmReminderText(language, id);
+                if (string.IsNullOrWhiteSpace(text) || disabled.Contains(id)) {
                     continue;
                 }
 
-                items.Add(item.Text.Trim());
+                items.Add(text.Trim());
             }
 
             foreach (var item in alarmSettings.UserItems ?? []) {
@@ -959,7 +957,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
 
     private static PendingIntent BuildAndroidNoOpPendingIntent(Context context) {
         var intent = new Intent(context, typeof(Pray_Ad_Free.Platforms.Android.AdhanControlActionReceiver));
-        intent.SetAction("com.rynex.prayer.ADHAN_NOOP");
+        intent.SetAction("com.rynex.prayercompanion.ADHAN_NOOP");
 
         var flags = PendingIntentFlags.UpdateCurrent;
         if (OperatingSystem.IsAndroidVersionAtLeast(23)) {

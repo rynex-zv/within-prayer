@@ -35,7 +35,7 @@ function AlarmsPage() {
       <SettingsHeader title={t("alarmReminders")} />
       <StatusLine selectorName="alarms:status" value={t(`status_${status}`)} />
 
-      <SectionBlock title={t("builtIn")}>
+      <SectionBlock title={t("alarmAdhkarSection")}>
         {data.builtIn.map((item) => (
           <ToggleSetting
             key={item.id}

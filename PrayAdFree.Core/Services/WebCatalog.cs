@@ -87,10 +87,9 @@ public static class WebCatalog {
     };
 
     public static WebAboutInfo AboutInfo { get; } = new(
-        Name: "Pray Ad Free",
+        Name: "Prayer Companion",
         Maintainer: "Rynex",
         Email: "rynex@rynex.nl",
-        Phone: "+31610331734",
         Website: "https://pray.rynex.nl",
         RemoteWebUrl: WebStateDefaults.DefaultRemoteWebUrl);
 
@@ -115,10 +114,17 @@ public static class WebCatalog {
         new WebLabeledOption("shadow", "qiblaSkyShadow")
     };
 
-    public static IReadOnlyList<WebReminderOption> BuiltInAlarmReminders { get; } = new[] {
-        new WebReminderOption("wudu", "Make wudu before prayer", true),
-        new WebReminderOption("qibla", "Face the Qibla", true)
+    // Built-in alarm-screen texts: authentic adhkar and duas only. Each id's text is the label
+    // "AlarmReminder_<Id>" in every i18n file, so the settings page and the alarm screen read one list.
+    public static IReadOnlyList<string> BuiltInAlarmReminderIds { get; } = new[] {
+        "AdhanDua",
+        "AdhanShahada",
+        "IstighfarSalam",
+        "Tawhid",
+        "HelpDhikr"
     };
+
+    public static string AlarmReminderText(string language, string id) => Translate(language, $"AlarmReminder_{id}");
 
     public static IReadOnlyDictionary<string, string> Labels(string language) => LabelCatalog.ForLanguage(NormalizeLanguage(language));
 
