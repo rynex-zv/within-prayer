@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds PrayAdFree.Core/Resources/Geo/timezones.bin from the full GeoTimeZone data. Not part of the app.
+       Run from the repository root: dotnet run, Release, project tools/TimeZoneMap (see Program.cs) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GeoTimeZone" Version="7.0.0" />
+    <PackageReference Include="NodaTime" Version="3.3.7" />
+  </ItemGroup>
+</Project>
