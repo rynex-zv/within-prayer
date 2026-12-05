@@ -88,9 +88,9 @@ for (const file of await walk(rootPath)) {
 }
 
 files.sort((a, b) => a.path.localeCompare(b.path));
-// Downloads and the adhan recordings (28 MB) are fetched on demand, never precached or part of an app update.
-// The one exception is the web app's own adhan (0.5 MB): Default, and the fallback for any adhan not downloaded.
-const BUNDLED_WEB_ADHAN = 'adhan/adhan_builtin_03.mp3';
+// Downloads and the adhan recordings (17 MB) are fetched on demand, never precached or part of an app update.
+// The one exception is the web app's own adhan (2.9 MB): Default, and the fallback for any adhan not downloaded.
+const BUNDLED_WEB_ADHAN = 'adhan/adhan_builtin_01.m4a';
 const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/') &&
   (!file.path.startsWith('adhan/') || file.path === BUNDLED_WEB_ADHAN));
 

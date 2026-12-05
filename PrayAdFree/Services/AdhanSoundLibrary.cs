@@ -6,14 +6,53 @@ using PrayAdFree.Core.Models;
 namespace Pray_Ad_Free.Services;
 
 public static class AdhanSoundLibrary {
-    public const string DefaultBuiltinKey = "adhan_builtin_03";
+    public const string DefaultBuiltinKey = PrayAdFree.Core.Services.PrayerAlertPlatform.BundledBuiltinKey;
     public const string UseGlobalKey = "use_global";
 
-    // The app ships one light recording (0.5 MB); the other eight are on the website only. A saved choice of one of
-    // those plays this one instead of falling silent.
-    private static readonly BuiltinSound[] BuiltinSounds = {
-        new("adhan_builtin_03", "adhan_builtin_03.mp3", "Sound_Builtin_3")
-    };
+    // All nine recordings are offered. The app ships one (Default); the user downloads the others from the website
+    // into AdhanDownloads. A saved choice that is not on this device plays Default instead of falling silent.
+    private static readonly BuiltinSound[] BuiltinSounds = PrayAdFree.Core.Services.PrayerAlertPlatform.SharedBuiltinCatalog
+        .Select(sound => new BuiltinSound(sound.Key, sound.FileName, sound.LabelKey)).ToArray();
+
+    private static BuiltinSound? Builtin(string? key) =>
+        BuiltinSounds.FirstOrDefault(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsBundled(BuiltinSound sound) => sound.Key.Equals(DefaultBuiltinKey, StringComparison.OrdinalIgnoreCase);
+
+    public static string GetDownloadsDirectory() => Path.Combine(FileSystem.AppDataDirectory, "AdhanDownloads");
+
+    private static string DownloadPath(BuiltinSound sound) => Path.Combine(GetDownloadsDirectory(), sound.FileName);
+
+    /// <summary>True for the shipped recording and for downloaded ones.</summary>
+    public static bool IsBuiltinOnDevice(string key) =>
+        Builtin(key) is { } sound && (IsBundled(sound) || File.Exists(DownloadPath(sound)));
+
+    /// <summary>Downloads a built-in recording from the website (<c>adhan/&lt;file&gt;</c> next to the web app).</summary>
+    public static async Task DownloadAsync(string key, Uri websiteBase, HttpClient http, CancellationToken cancellationToken = default) {
+        var sound = Builtin(key) ?? throw new ArgumentException($"Unknown adhan {key}.", nameof(key));
+        if (IsBuiltinOnDevice(sound.Key)) return;
+        Directory.CreateDirectory(GetDownloadsDirectory());
+        var target = DownloadPath(sound);
+        var partial = target + ".part";
+        try {
+            using (var response = await http.GetAsync(new Uri(websiteBase, $"adhan/{sound.FileName}"), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false)) {
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await using var file = File.Create(partial);
+                await source.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+            }
+            var expected = PrayAdFree.Core.Services.PrayerAlertPlatform.SharedBuiltinCatalog.First(item => item.Key == sound.Key).Bytes;
+            var length = new FileInfo(partial).Length;
+            if (length != expected) throw new InvalidDataException($"Downloaded adhan has {length} bytes, expected {expected}.");
+            File.Move(partial, target, overwrite: true);
+        } finally {
+            if (File.Exists(partial)) File.Delete(partial);
+        }
+    }
+
+    public static void RemoveDownload(string key) {
+        if (Builtin(key) is { } sound && !IsBundled(sound) && File.Exists(DownloadPath(sound))) File.Delete(DownloadPath(sound));
+    }
 
     public static IReadOnlyList<OptionItem<string>> BuildOptions(NotificationSettings settings, bool includeUseGlobal) {
         var list = new List<OptionItem<string>>();
@@ -24,7 +63,7 @@ public static class AdhanSoundLibrary {
         list.Add(new OptionItem<string>("adhan_default", LocalizationManager.Translate("Sound_Default")));
         list.Add(new OptionItem<string>("adhan_silent", LocalizationManager.Translate("Sound_Silent")));
 
-        foreach (var builtin in BuiltinSounds) {
+        foreach (var builtin in BuiltinSounds.Where(item => IsBuiltinOnDevice(item.Key))) {
             list.Add(new OptionItem<string>(builtin.Key, LocalizationManager.Translate(builtin.LabelKey)));
         }
 
@@ -54,9 +93,9 @@ public static class AdhanSoundLibrary {
             return fallback?.FileName;
         }
 
-        var builtin = BuiltinSounds.FirstOrDefault(item => item.Key.Equals(soundKey, StringComparison.OrdinalIgnoreCase));
+        var builtin = Builtin(soundKey);
         if (builtin != null) {
-            return builtin.FileName;
+            return IsBundled(builtin) ? builtin.FileName : DownloadPath(builtin);
         }
 
         if (settings.CustomSounds == null) {
@@ -85,8 +124,7 @@ public static class AdhanSoundLibrary {
         }
 
         var key = soundKey.Trim();
-        if (key.StartsWith("adhan_builtin_", StringComparison.OrdinalIgnoreCase) &&
-            !BuiltinSounds.Any(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase))) {
+        if (key.StartsWith("adhan_builtin_", StringComparison.OrdinalIgnoreCase) && !IsBuiltinOnDevice(key)) {
             return DefaultBuiltinKey;
         }
 
@@ -108,9 +146,11 @@ public static class AdhanSoundLibrary {
             return null;
         }
 
-        var builtin = BuiltinSounds.FirstOrDefault(item => item.Key.Equals(resolvedKey, StringComparison.OrdinalIgnoreCase));
+        var builtin = Builtin(resolvedKey);
         if (builtin != null) {
-            return new AdhanPlaybackSource(Path.Combine("AdhanBuiltIn", builtin.FileName), IsPackageAsset: true);
+            return IsBundled(builtin)
+                ? new AdhanPlaybackSource(Path.Combine("AdhanBuiltIn", builtin.FileName), IsPackageAsset: true)
+                : new AdhanPlaybackSource(DownloadPath(builtin), IsPackageAsset: false);
         }
 
         if (settings.CustomSounds == null) {
@@ -170,9 +210,9 @@ public static class AdhanSoundLibrary {
         return Path.Combine(FileSystem.AppDataDirectory, "AdhanSounds");
     }
 
-    /// <summary>The recordings bundled with the native app, for the shared Core sound list.</summary>
-    public static IReadOnlyList<PrayAdFree.Core.Services.BuiltinAdhanSound> BuiltinCatalog { get; } =
-        BuiltinSounds.Select(sound => new PrayAdFree.Core.Services.BuiltinAdhanSound(sound.Key, sound.LabelKey)).ToArray();
+    /// <summary>All built-in recordings, for the shared Core sound list (see <see cref="IsBuiltinOnDevice"/>).</summary>
+    public static IReadOnlyList<PrayAdFree.Core.Services.BuiltinAdhanSound> BuiltinCatalog =>
+        PrayAdFree.Core.Services.PrayerAlertPlatform.SharedBuiltinCatalog;
 
     public static bool IsPlayableCustomSound(CustomAdhanSound item) => IsValidCustomSound(item);
 

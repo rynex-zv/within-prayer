@@ -3,6 +3,14 @@ namespace PrayAdFree.Core.Services;
 public static class AudioFileTypeDetector {
     private const int MaxSafeExtensionLength = 10;
 
+    /// <summary>Audio files the import pickers offer where a picker needs extensions (Windows, and the browser next to
+    /// audio/*). Android and iOS pick by type (audio/*, public.audio), so every audio file is offered there.</summary>
+    public static string[] PickerExtensions { get; } = [
+        ".mp3", ".m4a", ".aac", ".wav", ".wave", ".ogg", ".oga", ".opus", ".flac", ".wma", ".amr", ".awb", ".3gp", ".3g2",
+        ".mp4", ".m4b", ".m4r", ".aiff", ".aif", ".aifc", ".caf", ".alac", ".webm", ".weba", ".mka", ".mp2", ".mpga",
+        ".ac3", ".ec3", ".mid", ".midi", ".au", ".snd"
+    ];
+
     public static string ResolveExtension(string? fileName, ReadOnlySpan<byte> header) {
         var fromName = NormalizeExtension(Path.GetExtension(fileName ?? string.Empty));
         if (!string.IsNullOrWhiteSpace(fromName)) {

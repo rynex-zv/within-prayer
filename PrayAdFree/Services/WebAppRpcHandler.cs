@@ -78,7 +78,7 @@ public sealed class NativeAppBackend {
         _schedule = new PrayerScheduleService(settingsService, () => _shell.Language(), () => DateTime.UtcNow,
             () => _calendarMonth, month => _calendarMonth = month);
         _alerts = new PrayerAlertSettingsService(settingsService, new PrayerAlertPlatform(
-            NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound));
+            NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound, AdhanSoundLibrary.IsBuiltinOnDevice));
         _location = new LocationService(settingsService, () => geoLookupService.GetKnownPlaces()
             .Select(place => new WebPlaceOption(place.Country, place.CountryCode, place.City, place.Latitude, place.Longitude)));
         _dataService = dataService;
@@ -234,6 +234,8 @@ public sealed class NativeAppBackend {
             "adhan.sound.stopPreview" => QueuePlatformOperation(method, "adhan", payload, StopAdhanSoundPreviewAsync),
             "adhan.sound.addCustom" => QueuePlatformOperation(method, "adhan", payload, ImportCustomAdhanSoundAsync),
             "adhan.sound.removeCustom" => await RemoveCustomAdhanSoundAsync(payload).ConfigureAwait(false),
+            "adhan.sound.download" => QueuePlatformOperation(method, "adhan", payload, () => DownloadAdhanSoundAsync(payload)),
+            "adhan.sound.removeDownload" => await RemoveDownloadedAdhanSoundAsync(payload).ConfigureAwait(false),
             "external.openEmail" => QueuePlatformOperation(method, "external", payload, () => OpenEmailAsync(payload)),
             "external.call" => QueuePlatformOperation(method, "external", payload, () => OpenPhoneAsync(payload)),
             "external.openUrl" => QueuePlatformOperation(method, "external", payload, () => OpenUrlAsync(payload)),
@@ -618,6 +620,22 @@ public sealed class NativeAppBackend {
         return new PlatformOperationCompletion(await BuildPermissionsSettingsAsync().ConfigureAwait(false), "settings.permissions");
     }
 
+    private static readonly HttpClient AdhanDownloadClient = new() { Timeout = TimeSpan.FromMinutes(3) };
+
+    // A built-in adhan from the website the web app comes from, stored in the app's own folder.
+    private async Task<PlatformOperationCompletion> DownloadAdhanSoundAsync(JsonElement payload) {
+        var id = ReadString(payload, "id") ?? throw new ArgumentException("Adhan id is required.", nameof(payload));
+        await AdhanSoundLibrary.DownloadAsync(id, _webUpdater.RemoteBaseUrl, AdhanDownloadClient).ConfigureAwait(false);
+        return new PlatformOperationCompletion(_alerts.Snapshot("adhan", _shell.Language()), "settings.adhan");
+    }
+
+    private async Task<object> RemoveDownloadedAdhanSoundAsync(JsonElement payload) {
+        var id = ReadString(payload, "id") ?? throw new ArgumentException("Adhan id is required.", nameof(payload));
+        await _adhanPlaybackService.StopAsync().ConfigureAwait(false);
+        AdhanSoundLibrary.RemoveDownload(id);
+        return _alerts.Snapshot("adhan", _shell.Language());
+    }
+
     private async Task<PlatformOperationCompletion> PreviewAdhanSoundAsync(JsonElement payload) {
         var id = ReadString(payload, "id") ?? _settingsService.Load().Notifications.SoundKey;
         var started = AutomationRuntimeEnabled() || await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false);
@@ -703,7 +721,7 @@ public sealed class NativeAppBackend {
                 { DevicePlatform.Android, new[] { "audio/*" } },
                 { DevicePlatform.iOS, new[] { "public.audio" } },
                 { DevicePlatform.MacCatalyst, new[] { "public.audio" } },
-                { DevicePlatform.WinUI, new[] { ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".wma", ".opus", ".amr", ".3gp", ".mp4", ".aiff", ".aif", ".caf" } }
+                { DevicePlatform.WinUI, PrayAdFree.Core.Services.AudioFileTypeDetector.PickerExtensions }
             })
         });
         if (pick == null) {
