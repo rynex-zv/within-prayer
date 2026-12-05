@@ -520,7 +520,6 @@ public sealed class NativeAppBackend {
         maintainer = WebCatalog.AboutInfo.Maintainer,
         contact = T("contact"),
         email = WebCatalog.AboutInfo.Email,
-        phone = WebCatalog.AboutInfo.Phone,
         website = WebCatalog.AboutInfo.Website,
         websiteNote = T("websiteNote"),
         report = T("report"),
@@ -818,7 +817,7 @@ public sealed class NativeAppBackend {
         var target = WebCatalog.AboutInfo.Email;
         if (!AutomationRuntimeEnabled()) {
             await Email.Default.ComposeAsync(new EmailMessage {
-                Subject = "Pray Ad Free issue report",
+                Subject = "Prayer Companion issue report",
                 To = new List<string> { target }
             });
         }
@@ -1065,6 +1064,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayTitle",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmTitle",
             AppPermissionKind.Location => "PermissionsLocationTitle",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationTitle",
             _ => "PermissionsTitle"
         };
     }
@@ -1076,6 +1076,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayDescription",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmDescription",
             AppPermissionKind.Location => "PermissionsLocationDescription",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationDescription",
             _ => "PermissionsSubtitle"
         };
     }
@@ -1087,6 +1088,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayFallback",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmFallback",
             AppPermissionKind.Location => "PermissionsLocationFallback",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationFallback",
             _ => "PermissionsSubtitle"
         };
     }

@@ -22,8 +22,8 @@ namespace Pray_Ad_Free.Platforms.Android;
 [IntentFilterAttribute([AppWidgetManager.ActionAppwidgetUpdate, ActionPinned])]
 [MetaData("android.appwidget.provider", Resource = "@xml/hw_custom_info")]
 public sealed class CustomWidgetProvider : AppWidgetProvider {
-    internal const string ActionPinned = "com.rynex.prayer.widget.CUSTOM_PINNED";
-    internal const string ProfileExtra = "com.rynex.prayer.widget.PROFILE";
+    internal const string ActionPinned = "com.rynex.prayercompanion.widget.CUSTOM_PINNED";
+    internal const string ProfileExtra = "com.rynex.prayercompanion.widget.PROFILE";
 
     internal static string InstanceId(int appWidgetId) => $"android:custom:{appWidgetId}";
 
@@ -45,11 +45,11 @@ public sealed class CustomWidgetProvider : AppWidgetProvider {
     }
 
     public override void OnUpdate(Context? context, AppWidgetManager? appWidgetManager, int[]? appWidgetIds) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, "CustomWidgetUpdate");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, "CustomWidgetUpdate");
     }
 
     public override void OnAppWidgetOptionsChanged(Context? context, AppWidgetManager? appWidgetManager, int appWidgetId, Bundle? newOptions) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, "CustomWidgetResize");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, "CustomWidgetResize");
     }
 
     public override void OnDeleted(Context? context, int[]? appWidgetIds) {
@@ -165,7 +165,7 @@ internal static class CustomWidgetPinning {
 
 /// <summary>Opens when "My widget" is placed (or reconfigured): pick which of your widgets it shows.</summary>
 [Activity(
-    Name = "com.rynex.prayer.CustomWidgetConfigureActivity",
+    Name = "com.rynex.prayercompanion.CustomWidgetConfigureActivity",
     Exported = true,
     ExcludeFromRecents = true,
     TaskAffinity = "",
@@ -209,7 +209,7 @@ public sealed class CustomWidgetConfigureActivity : Activity {
 
     private void OpenEditor() {
         var intent = new Intent(this, typeof(MainActivity));
-        intent.SetAction("com.rynex.prayer.widget.OPEN:/settings/widgets");
+        intent.SetAction("com.rynex.prayercompanion.widget.OPEN:/settings/widgets");
         intent.PutExtra(AndroidHomeWidgetRenderer.RouteExtra, "/settings/widgets");
         intent.AddFlags(ActivityFlags.NewTask);
         StartActivity(intent);

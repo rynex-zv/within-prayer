@@ -9,7 +9,7 @@ import {chromium} from 'playwright-core';
 const out=resolve('../artifacts/android-web-update-2026-12-02/android-regression');
 await mkdir(out,{recursive:true});
 const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8'}).trim();
-const packageName='com.rynex.prayer',port='9945';
+const packageName='com.rynex.prayercompanion',port='9945';
 const metadata=()=>adb('shell','dumpsys','package',packageName).match(/versionName=([^\s]+)/)?.[1];
 const installed=metadata();
 let browser,page;const result={installed,applied:false,restarted:false,errors:[]};

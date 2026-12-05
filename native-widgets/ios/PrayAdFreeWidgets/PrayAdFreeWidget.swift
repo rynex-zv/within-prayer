@@ -102,8 +102,8 @@ struct PrayAdFreeWidget: Widget {
                 entry.tree.map { Color(argb: $0.style.backgroundColor).opacity(Double($0.style.backgroundOpacity) / 100) } ?? Color.clear,
                 for: .widget)
         }
-        .configurationDisplayName("Pray Ad Free")
-        .description("Shows a profile calculated by Pray Ad Free.")
+        .configurationDisplayName("Prayer Companion")
+        .description("Shows a profile calculated by Prayer Companion.")
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular, .systemSmall, .systemMedium, .systemLarge])
     }
 }

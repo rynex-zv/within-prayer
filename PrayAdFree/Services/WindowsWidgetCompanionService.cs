@@ -51,7 +51,7 @@ public sealed class WindowsWidgetCompanionService(
                     return GetState();
                 }
                 var page = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<Pages.WidgetCompanionPage>(services);
-                var window = new Window(page) { Title = "Pray Ad Free Widget" };
+                var window = new Window(page) { Title = "Prayer Companion Widget" };
                 window.HandlerChanged += OnWindowHandlerChanged;
                 window.Destroying += OnWindowDestroying;
                 _window = window;

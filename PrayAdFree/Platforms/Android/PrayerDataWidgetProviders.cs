@@ -15,19 +15,19 @@ public abstract class PrayerDataWidgetProvider : AppWidgetProvider {
     internal abstract string Key { get; }
 
     public override void OnUpdate(Context? context, AppWidgetManager? appWidgetManager, int[]? appWidgetIds) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, $"{Kind}WidgetUpdate");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, $"{Kind}WidgetUpdate");
     }
 
     public override void OnAppWidgetOptionsChanged(Context? context, AppWidgetManager? appWidgetManager, int appWidgetId, global::Android.OS.Bundle? newOptions) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, $"{Kind}WidgetResize");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, $"{Kind}WidgetResize");
     }
 
     public override void OnEnabled(Context? context) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, $"{Kind}WidgetEnabled");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, $"{Kind}WidgetEnabled");
     }
 
     public override void OnDisabled(Context? context) {
-        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(context, $"{Kind}WidgetDisabled");
+        if (context != null) WidgetUpdateCoordinator.RequestImmediateRefresh(this, context, $"{Kind}WidgetDisabled");
     }
 
     public override void OnDeleted(Context? context, int[]? appWidgetIds) {

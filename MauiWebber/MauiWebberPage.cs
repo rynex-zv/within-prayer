@@ -196,7 +196,7 @@ public class MauiWebberPage : ContentPage {
             windowsWebView.Opacity = 1;
             windowsWebView.IsHitTestVisible = true;
             windowsWebView.IsTabStop = true;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(windowsWebView, "Pray Ad Free web content");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(windowsWebView, "Prayer Companion web content");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(
                 windowsWebView,
                 Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);

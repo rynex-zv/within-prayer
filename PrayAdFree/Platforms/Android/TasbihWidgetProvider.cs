@@ -18,10 +18,10 @@ namespace Pray_Ad_Free.Platforms.Android;
 [MetaData("android.appwidget.provider", Resource = "@xml/hw_tasbih_info")]
 [MetaData("samsung.appwidget.monotone.info", Resource = "@xml/hw_tasbih_lock_info")]
 public class TasbihWidgetProvider : AppWidgetProvider {
-    internal const string ActionIncrement = "com.rynex.prayer.widget.TASBIH_INCREMENT";
-    internal const string ActionReset = "com.rynex.prayer.widget.TASBIH_RESET";
-    internal const string ActionPresetPrevious = "com.rynex.prayer.widget.TASBIH_PRESET_PREVIOUS";
-    internal const string ActionPresetNext = "com.rynex.prayer.widget.TASBIH_PRESET_NEXT";
+    internal const string ActionIncrement = "com.rynex.prayercompanion.widget.TASBIH_INCREMENT";
+    internal const string ActionReset = "com.rynex.prayercompanion.widget.TASBIH_RESET";
+    internal const string ActionPresetPrevious = "com.rynex.prayercompanion.widget.TASBIH_PRESET_PREVIOUS";
+    internal const string ActionPresetNext = "com.rynex.prayercompanion.widget.TASBIH_PRESET_NEXT";
     private const string ExtraAppWidgetId = "appWidgetId";
     private static readonly TasbihProgressCalculator ProgressCalculator = new();
     // Taps arrive as separate broadcasts; one at a time so two fast taps cannot both read the same count.
