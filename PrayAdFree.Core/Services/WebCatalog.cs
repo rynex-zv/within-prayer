@@ -121,7 +121,22 @@ public static class WebCatalog {
         "AdhanShahada",
         "IstighfarSalam",
         "Tawhid",
-        "HelpDhikr"
+        "HelpDhikr",
+        "TasbihAfterPrayer",
+        "SayyidIstighfar",
+        "EnterMosque",
+        "LeaveMosque",
+        "AfterWudu",
+        "RabbanaAtina",
+        "MuqallibQulub",
+        "SubhanAllahBihamdihi",
+        "LaHawla",
+        "SalawatIbrahimiyya",
+        "MuqimSalah",
+        "ZalamtuNafsi",
+        "Hasbiyallah",
+        "LaTuzigh",
+        "AfwAfiyah"
     };
 
     public static string AlarmReminderText(string language, string id) => Translate(language, $"AlarmReminder_{id}");
