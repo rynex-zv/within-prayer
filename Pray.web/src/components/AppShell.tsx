@@ -313,7 +313,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [navigate, pathname, shell.bootstrapStatus, shell.direction, shell.language]);
 
-  const showTabs = TAB_ROUTES.includes(pathname);
+  // No page renders before the program says whether onboarding is finished: on a fresh install Today used to render
+  // for a moment without a location (an error screen) before moving to onboarding. Onboarding itself is only due when
+  // the program's settings say it was never finished, so an update never shows it again.
+  const passThrough = pathname === "/onboarding" || pathname === "/alarm" || pathname === "/test";
+  const onboardingDue = shell.bootstrapStatus === "ready" && !shell.onboardingCompleted && shell.startupIntent !== "alarm" && window.__prayAutomationActive !== true;
+  const holdPage = !passThrough && (onboardingDue || (shell.bootstrapStatus !== "ready" && shell.bootstrapStatus !== "error"));
+  const showTabs = TAB_ROUTES.includes(pathname) && !holdPage;
 
   if (pathname === "/widget-companion") {
     return <>{shell.bootstrapStatus === "error" ? <div role="alert">{shell.bootstrapError}</div> : children}</>;
@@ -350,7 +356,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {languageProxy.errorTryAgain}
               </button>
             </div>
-          ) : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
+          ) : holdPage ? null : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
           </div>
         </main>
         <ShakeDataResetButton />
