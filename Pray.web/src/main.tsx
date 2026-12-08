@@ -9,7 +9,7 @@ import "@fontsource/inter/700.css";
 import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 import "./styles.css";
-import "@/state/appStore";
+import { interfaceLabelsPayload } from "@/state/appStore";
 
 import { getRouter } from "./router";
 import { automationEnabled, latchAutomationRuntime } from "./automation/config";
@@ -25,7 +25,7 @@ if (!root) {
 async function startApplication() {
   if (!window.mauiWebber && window.location.protocol !== "file:" && window.location.hostname !== "app.prayadfree.local") {
     reportWebBoot("loading", undefined, "Initializing shared calculation engine");
-    await preloadBrowserBackend();
+    await preloadBrowserBackend(interfaceLabelsPayload());
   }
 
   const shouldRunAutomation = import.meta.env.VITE_PRAY_AUTOMATION === "true" && automationEnabled();
