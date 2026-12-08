@@ -29,6 +29,7 @@ import { Route as SettingsNotificationsRouteImport } from './routes/settings.not
 import { Route as SettingsLocationsRouteImport } from './routes/settings.locations'
 import { Route as SettingsHomeRouteImport } from './routes/settings.home'
 import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
+import { Route as SettingsAlertsRouteImport } from './routes/settings.alerts'
 import { Route as SettingsAlarmsRouteImport } from './routes/settings.alarms'
 import { Route as SettingsAdhanRouteImport } from './routes/settings.adhan'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
@@ -135,6 +136,11 @@ const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
   path: '/credits',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsAlertsRoute = SettingsAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsAlarmsRoute = SettingsAlarmsRouteImport.update({
   id: '/alarms',
   path: '/alarms',
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/alerts': typeof SettingsAlertsRoute
   '/settings/credits': typeof SettingsCreditsRoute
   '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/alerts': typeof SettingsAlertsRoute
   '/settings/credits': typeof SettingsCreditsRoute
   '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
+  '/settings/alerts': typeof SettingsAlertsRoute
   '/settings/credits': typeof SettingsCreditsRoute
   '/settings/home': typeof SettingsHomeRoute
   '/settings/locations': typeof SettingsLocationsRoute
@@ -261,6 +270,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/alerts'
     | '/settings/credits'
     | '/settings/home'
     | '/settings/locations'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/alerts'
     | '/settings/credits'
     | '/settings/home'
     | '/settings/locations'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
+    | '/settings/alerts'
     | '/settings/credits'
     | '/settings/home'
     | '/settings/locations'
@@ -485,6 +497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsCreditsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/alerts': {
+      id: '/settings/alerts'
+      path: '/alerts'
+      fullPath: '/settings/alerts'
+      preLoaderRoute: typeof SettingsAlertsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/alarms': {
       id: '/settings/alarms'
       path: '/alarms'
@@ -527,6 +546,7 @@ interface SettingsRouteChildren {
   SettingsAboutRoute: typeof SettingsAboutRoute
   SettingsAdhanRoute: typeof SettingsAdhanRoute
   SettingsAlarmsRoute: typeof SettingsAlarmsRoute
+  SettingsAlertsRoute: typeof SettingsAlertsRoute
   SettingsCreditsRoute: typeof SettingsCreditsRoute
   SettingsHomeRoute: typeof SettingsHomeRoute
   SettingsLocationsRoute: typeof SettingsLocationsRoute
@@ -542,6 +562,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAboutRoute: SettingsAboutRoute,
   SettingsAdhanRoute: SettingsAdhanRoute,
   SettingsAlarmsRoute: SettingsAlarmsRoute,
+  SettingsAlertsRoute: SettingsAlertsRoute,
   SettingsCreditsRoute: SettingsCreditsRoute,
   SettingsHomeRoute: SettingsHomeRoute,
   SettingsLocationsRoute: SettingsLocationsRoute,

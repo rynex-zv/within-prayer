@@ -34,6 +34,7 @@ const INSPECTABLE_ROUTES = [
   "/settings/adhan",
   "/settings/notifications",
   "/settings/permissions",
+  "/settings/alerts",
   "/tasbih/edit",
   "/alarm/adhkar",
   "/settings/about",

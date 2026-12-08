@@ -30,7 +30,7 @@ import {
   type QadaSnapshot,
 } from "@/domains/qada/qadaClient";
 import { Num, fill } from "@/domains/qada/qadaText";
-import { nativeBackendReady } from "@/client/applicationClient";
+import { nativeBackendReady, platformIntents } from "@/client/applicationClient";
 
 export const Route = createFileRoute("/qada")({
   head: () => ({ meta: [] }),
@@ -1175,6 +1175,7 @@ function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada
   const [eachMinutes, setEachMinutes] = useState(() => String(saved.eachPrayerMinutes ?? 15));
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [testStatus, setTestStatus] = useState("");
   const once = useSingleFlight();
   const browser = !nativeBackendReady();
   const eachMinutesValue = Math.min(240, Math.max(0, Math.round(Number(eachMinutes) || 0)));
@@ -1282,6 +1283,18 @@ function RemindersCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada
             {done && !changed ? <span className="text-sm text-muted-foreground" role="status">{t("qadaRemindersSaved")}</span> : null}
           </div>
           {browser ? <p className="text-xs text-muted-foreground">{t("qadaRemindersBrowserNote")}</p> : null}
+          {/* A real reminder, as it will arrive (moved here from Settings → Notifications). */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-selector-name="qada:reminders-test"
+              onClick={() => { setTestStatus(""); void platformIntents.testQadaNotification().then((response) => setTestStatus(response.ok ? t("status_testQadaNotification") : t("status_error"))); }}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+            >
+              {t("testQadaNotification")}
+            </button>
+            {testStatus ? <span role="status" className="text-sm text-muted-foreground">{testStatus}</span> : null}
+          </div>
         </>
       ) : null}
       <CardError message={failed ? qada.error : null} />
