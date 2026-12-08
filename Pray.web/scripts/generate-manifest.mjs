@@ -134,21 +134,11 @@ self.addEventListener("activate", (event) => {
     await Promise.all(windows.map(client => client.navigate(client.url).catch(() => undefined)));
   })());
 });
-// The tab where Update was pressed reloads itself; every other open tab is reloaded here, so no tab keeps running
-// the old version (an old tab would, for example, still ring the adhan on its own next to the new ones).
-let updatingClientId = "";
-self.addEventListener("activate", (event) => event.waitUntil((async () => {
-  await self.clients.claim();
-  if (fullReleaseUpgrade || !updatingClientId) return;
-  const windows = await self.clients.matchAll({ type: "window" });
-  await Promise.all(windows.filter((client) => client.id !== updatingClientId)
-    .map((client) => client.navigate(client.url).catch(() => undefined)));
-})()));
+// Other open tabs are not reloaded on an update: a reload would take away the tap that lets a tab play the adhan.
+// Tabs of different versions still ring only once, because they share the alert leader lock (browserPrayerAlerts).
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") {
-    updatingClientId = event.source?.id || "";
-    self.skipWaiting();
-  }
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   if (event.data?.type === "COMMIT_VERSION" && event.data.version === VERSION) {
     event.waitUntil(caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))
