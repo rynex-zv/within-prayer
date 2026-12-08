@@ -22,8 +22,8 @@ const applicationRoutes = [
   "/settings/adhan",
   "/settings/notifications",
   "/settings/permissions",
-  "/settings/alarms",
-  "/settings/tasbih",
+  "/tasbih/edit",
+  "/alarm/adhkar",
   "/settings/about",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets"] : []),
 ];
@@ -181,7 +181,11 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User creates, edits, orders, uses, and removes a Tasbih preset",
     documentation: "05-tasbih-workflow.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/tasbih");
+      // The presets are edited from the Edit button on the Tasbih page.
+      await ctx.navigate("/tasbih");
+      await ctx.waitForSelector("tasbih:edit");
+      await ctx.click("tasbih:edit", 200);
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/tasbih/edit", "Tasbih Edit did not open /tasbih/edit");
       await ctx.setValue("settings-tasbih:new-preset-name", "Automation preset");
       await ctx.click("settings-tasbih:add-preset-from-input", 350);
       const removeSelector = ctx.findSelector("settings-tasbih:remove-preset:");
@@ -201,7 +205,10 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.click("tasbih:increment");
       await ctx.click("tasbih:increment");
       await ctx.click("tasbih:reset");
+      // The old Settings address still leads to the editor.
       await ctx.navigate("/settings/tasbih");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/tasbih/edit", "/settings/tasbih did not lead to /tasbih/edit");
+      await ctx.waitForSelector(`settings-tasbih:remove-preset:${id}`);
       await ctx.click(`settings-tasbih:remove-preset:${id}`, 300);
       ctx.assert(!document.body.innerText.includes("Automation renamed"), "Temporary Tasbih preset was not removed");
     },
@@ -231,7 +238,14 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User creates, edits, toggles, and removes an alarm reminder",
     documentation: "07-alarm-reminder.md",
     run: async (ctx) => {
+      // The adhkar are edited from the adhan screen; the old Settings address leads there too.
+      await ctx.navigate("/alarm");
+      await ctx.waitForSelector("alarm:edit-adhkar");
+      await ctx.click("alarm:edit-adhkar", 200);
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "Edit adhkar did not open /alarm/adhkar");
       await ctx.navigate("/settings/alarms");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "/settings/alarms did not lead to /alarm/adhkar");
+      await ctx.waitForSelector("alarms:preview");
       const builtIn = ctx.findSelector("alarms:built-in:");
       await ctx.click(builtIn, 220);
       await ctx.click(builtIn, 220);
@@ -327,8 +341,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     run: async (ctx) => {
       const rows: [string, string][] = [
         ["themeDiagnostics", "/settings/theme"], ["adhanSounds", "/settings/adhan"],
-        ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["alarmReminders", "/settings/alarms"],
-        ["tasbihSettings", "/settings/tasbih"], ["about", "/settings/about"],
+        ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["about", "/settings/about"],
       ];
       for (const [key, route] of rows) {
         await ctx.navigate("/settings");
