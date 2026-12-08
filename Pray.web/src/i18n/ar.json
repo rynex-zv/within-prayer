@@ -1184,5 +1184,18 @@
   "prayerSoundAppDefault": "صوت التطبيق",
   "status_testNotification": "أُرسل الاختبار، سيصل خلال ثوانٍ.",
   "status_testAlarm": "أُرسل اختبار المنبّه، سيصل خلال ثوانٍ.",
-  "status_testQadaNotification": "أُرسل اختبار تذكير القضاء، سيصل خلال ثوانٍ."
+  "status_testQadaNotification": "أُرسل اختبار تذكير القضاء، سيصل خلال ثوانٍ.",
+  "calculationMethodTitle": "طريقة الحساب",
+  "calculationMethodHint": "كيف تُحسب أوقات الصلاة اليوم.",
+  "madhhabHint": "يغيّر وقت العصر فقط.",
+  "calculationAnglesHint": "زوايا الشمس للفجر والعشاء. غيّرها فقط إذا كان مسجدك يستخدم غيرها.",
+  "fastingTitle": "الإمساك والإفطار",
+  "imsakAdvanceHint": "عدد الدقائق قبل الفجر للتوقف عن الأكل.",
+  "iftarDelayHint": "عدد الدقائق بعد المغرب للإفطار.",
+  "imsakOffsetHint": "يحرّك وقت الإمساك نفسه، قبل الدقائق أعلاه.",
+  "manageAdhanSounds": "إدارة أصوات الأذان",
+  "changeCalculation": "تغيير طريقة الحساب",
+  "adhanSounds": "أصوات الأذان",
+  "adhanSoundsSub": "صوت التطبيق والتنزيلات وأصواتك",
+  "adhanSoundsIntro": "الصوت المختار هنا يُرفع لكل صلاة ليس لها صوت خاص. اضغط على صلاة في صفحة اليوم لتختار لها صوتاً."
 }

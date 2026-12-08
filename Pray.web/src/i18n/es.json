@@ -1184,5 +1184,18 @@
   "prayerSoundAppDefault": "Sonido de la app",
   "status_testNotification": "Prueba enviada, llegará en unos segundos.",
   "status_testAlarm": "Prueba de alarma enviada, llegará en unos segundos.",
-  "status_testQadaNotification": "Prueba del recordatorio de qada enviada, llegará en unos segundos."
+  "status_testQadaNotification": "Prueba del recordatorio de qada enviada, llegará en unos segundos.",
+  "calculationMethodTitle": "Método de cálculo",
+  "calculationMethodHint": "Cómo se calculan los horarios de hoy.",
+  "madhhabHint": "Solo cambia la hora de Asr.",
+  "calculationAnglesHint": "Ángulos del sol para Fajr e Isha. Cámbialos solo si tu mezquita usa otros.",
+  "fastingTitle": "Imsak e Iftar",
+  "imsakAdvanceHint": "Minutos antes de Fajr para dejar de comer.",
+  "iftarDelayHint": "Minutos después de Maghrib para romper el ayuno.",
+  "imsakOffsetHint": "Mueve la hora de Imsak en sí, antes de los minutos de arriba.",
+  "manageAdhanSounds": "Gestionar sonidos del adhan",
+  "changeCalculation": "Cambiar cálculo",
+  "adhanSounds": "Sonidos del adhan",
+  "adhanSoundsSub": "Sonido de la app, descargas y los tuyos",
+  "adhanSoundsIntro": "El sonido elegido aquí suena en cada oración que no tiene uno propio. Toca una oración en Hoy para darle uno."
 }

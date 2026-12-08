@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Minus, Play, Plus, Square, Vibrate } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Bell, BellOff, ChevronRight, Play, Square, Vibrate } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { Picker } from "@/components/Picker";
+import { MinuteStepper } from "@/components/MinuteStepper";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { platformIntents } from "@/client/applicationClient";
 import { cn } from "@/lib/utils";
 import { PRAYER_ALERT_MODES, type PrayerAlertMode, type PrayerAlerts } from "@/domains/today/prayerAlerts";
 
 const MODE_ICON = { adhan: Bell, vibrate: Vibrate, off: BellOff } as const;
-const MAX_OFFSET = 60;
 
 /** The bell next to a prayer: one tap moves adhan → vibrate → off. */
 export function PrayerBell({ prayer, name, alerts, className }: { prayer: string; name: string; alerts: PrayerAlerts; className?: string }) {
@@ -73,6 +74,15 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
     setTestStatus(response.ok ? t("status_testNotification") : t("status_error"));
   };
 
+  // Sunrise has no adhan, but its time can still be moved.
+  const timeAdjust = (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{t("prayerTimeAdjust")}</h3>
+      <p className="text-xs text-muted-foreground">{t("prayerTimeAdjustHint")}</p>
+      <MinuteStepper label={t("prayerTimeAdjust")} selectorName="prayer:offset" value={offset} onChange={(minutes) => { void alerts.setOffset(prayer, minutes); }} />
+    </section>
+  );
+
   return (
     <Sheet
       title={name}
@@ -80,7 +90,12 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
       onClose={onClose}
       selectorName="prayer"
     >
-      {!item ? <p className="text-sm text-muted-foreground">{t("prayerAlertNoAdhan")}</p> : (
+      {!item ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">{t("prayerAlertNoAdhan")}</p>
+          {alerts.data ? timeAdjust : null}
+        </div>
+      ) : (
         <div className="flex flex-col gap-4">
           {alerts.error ? <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{alerts.error}</div> : null}
 
@@ -133,6 +148,10 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
                   {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                 </button>
               </div>
+              <Link to="/settings/adhan" data-selector-name="prayer:manage-sounds" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+                {t("manageAdhanSounds")}
+                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
+              </Link>
               <label className="text-sm">
                 <span className="mb-1 block text-xs text-muted-foreground">{t("vibration")}</span>
                 <Picker value={item.vibration || "default"} onChange={(vibration) => { void alerts.updateOverride(prayer, { vibration }); }} selectorName="prayer:vibration" ariaLabel={t("vibration")}>
@@ -142,17 +161,7 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
             </section>
           ) : null}
 
-          <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{t("prayerTimeAdjust")}</h3>
-            <p className="text-xs text-muted-foreground">{t("prayerTimeAdjustHint")}</p>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={() => { void alerts.setOffset(prayer, Math.max(-MAX_OFFSET, offset - 1)); }} aria-label={`${t("prayerTimeAdjust")} −1`} data-selector-name="prayer:offset-decrease" className="rounded-full bg-muted p-2.5"><Minus className="h-4 w-4" /></button>
-              <div className="min-w-24 flex-1 text-center text-lg font-semibold tabular-nums" data-selector-name="prayer:offset">
-                <bdi dir="ltr">{offset > 0 ? `+${offset}` : offset}</bdi> {t("minutes")}
-              </div>
-              <button type="button" onClick={() => { void alerts.setOffset(prayer, Math.min(MAX_OFFSET, offset + 1)); }} aria-label={`${t("prayerTimeAdjust")} +1`} data-selector-name="prayer:offset-increase" className="rounded-full bg-muted p-2.5"><Plus className="h-4 w-4" /></button>
-            </div>
-          </section>
+          {timeAdjust}
 
           <section className="flex flex-col gap-1">
             <button type="button" onClick={() => { void runTest(); }} data-selector-name="prayer:test" className="rounded-md border border-border bg-card px-3 py-2 text-sm font-medium">
