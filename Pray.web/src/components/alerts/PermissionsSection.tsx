@@ -4,6 +4,7 @@ import { useProjection } from "@/hooks/useProjection";
 import { platformIntents } from "@/client/applicationClient";
 import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { useEffect } from "react";
+import { Check } from "lucide-react";
 
 type PermissionsSnapshot = {
   alarmMode: { title: string; status: string; description: string };
@@ -40,19 +41,25 @@ export function PermissionsSection() {
                 <div className="font-semibold">{permission.title}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{permission.description}</div>
                 {permission.fallback ? <div className="mt-1 text-xs text-muted-foreground">{permission.fallback}</div> : null}
-                <div data-selector-name={`permissions:status:${permission.id}`} className="mt-2 text-xs font-medium text-primary">
+                {permission.isGranted ? null : <div data-selector-name={`permissions:status:${permission.id}`} className="mt-2 text-xs font-medium text-primary">
                   {permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}
-                </div>
+                </div>}
               </div>
-              <button
-                type="button"
-                disabled={permission.isGranted || permission.permissionState === "unsupported"}
-                onClick={() => request(permission.id)}
-                data-selector-name={`permissions:request:${permission.id}`}
-                className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50"
-              >
-                {permission.isGranted ? t("permissionGranted") : permission.action}
-              </button>
+              {/* Granted: nothing left to do here, so no button (it used to open the system page of a permission already given). */}
+              {permission.isGranted ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary" data-selector-name={`permissions:granted:${permission.id}`}>
+                  <Check className="h-4 w-4" aria-hidden />{t("permissionGranted")}
+                </span>
+              ) : permission.permissionState === "unsupported" ? null : (
+                <button
+                  type="button"
+                  onClick={() => request(permission.id)}
+                  data-selector-name={`permissions:request:${permission.id}`}
+                  className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"
+                >
+                  {permission.action}
+                </button>
+              )}
             </div>
           </div>
         ))}

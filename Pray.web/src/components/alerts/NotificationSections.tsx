@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EditableSetting, OptionButtons, SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { patchSettingsSection } from "@/client/applicationClient";
+import { patchSettingsSection, platformIntents } from "@/client/applicationClient";
 
 type NotificationSettings = {
   showWindowsControls?: boolean;
@@ -58,6 +58,11 @@ export function NotificationSections() {
   };
 
 
+  const invoke = (action: "testAlarm" | "testNotification") => {
+    setStatus(action);
+    const command = action === "testAlarm" ? platformIntents.testAlarm() : platformIntents.testNotification();
+    void command.then((res) => setStatus(res.ok ? "ready" : "error"));
+  };
   return (
     <div data-selector-name="notifications:page" className="flex flex-col gap-3">
       {status !== "ready" ? <StatusLine selectorName="notifications:status" value={t(`status_${status}`)} /> : null}
@@ -87,6 +92,15 @@ export function NotificationSections() {
           onChange={(vibrationPattern) => patch({ ...data, vibrationPattern })}
         />
         </> : null}
+        {/* Real alerts, the way they will arrive: the quickest answer to "will I hear it?". */}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => invoke("testNotification")} data-selector-name="notifications:test-notification" className="rounded-md border border-border bg-card px-3 py-2 text-sm">
+            {t("testNotification")}
+          </button>
+          <button type="button" onClick={() => invoke("testAlarm")} data-selector-name="notifications:test-alarm" className="rounded-md border border-border bg-card px-3 py-2 text-sm">
+            {t("testAlarm")}
+          </button>
+        </div>
       </SectionBlock>
 
       {data.showLockScreenStatus === true ? <SectionBlock title={t("lockScreenStatusTitle")}>

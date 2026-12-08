@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageLog } from "@/components/PageLog";
@@ -8,6 +8,9 @@ import { useAppStore } from "@/state/appStore";
 /** Page header with a back button: to Settings, or to the page an editor belongs to (Tasbih, the adhan screen). */
 export function SettingsHeader({ title, logPage, children, backTo = "/settings" }: { title: string; logPage?: string; children?: ReactNode; backTo?: "/" | "/settings" | "/tasbih" | "/alarm" | "/qada" }) {
   const navigate = useNavigate();
+  const router = useRouter();
+  // Back returns to the page this one was opened from (Today, a prayer sheet, Settings); backTo is for a page opened directly.
+  const canGoBack = useCanGoBack();
   const direction = useAppStore((state) => state.direction);
   const t = useAppLabels();
   const BackIcon = direction === "rtl" ? ChevronRight : ChevronLeft;
@@ -16,7 +19,8 @@ export function SettingsHeader({ title, logPage, children, backTo = "/settings" 
       <button
         type="button"
         onClick={() => {
-          void navigate({ to: backTo });
+          if (canGoBack) router.history.back();
+          else void navigate({ to: backTo });
         }}
         data-selector-name="settings:back"
         className="rounded-full p-2 hover:bg-muted"

@@ -338,6 +338,7 @@
   "PermissionCategory_Optional": "Istege bagli",
   "permissionMissing": "Konum izni gerekli",
   "permissions": "İzinler",
+  "permissionsSub": "Uygulamanın izinleri ve ezan için eksik olanlar",
   "PermissionsAlarmMode_ApproximateFallback": "Sadece yaklasik",
   "PermissionsAlarmMode_ControlNotificationOnly": "3 dugmeli bildirim",
   "PermissionsAlarmMode_FullSupport": "Tam destek",

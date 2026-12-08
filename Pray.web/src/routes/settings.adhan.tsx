@@ -12,7 +12,7 @@ function AdhanSoundsPage() {
   const t = useAppLabels();
   return (
     <div className="flex flex-col gap-3">
-      <SettingsHeader title={t("adhanSounds")} logPage="settings.adhan" backTo="/" />
+      <SettingsHeader title={t("adhanSounds")} logPage="settings.adhan" />
       <AdhanSoundLibrary />
     </div>
   );
