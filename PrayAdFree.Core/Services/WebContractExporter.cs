@@ -27,6 +27,7 @@ public static class WebContractExporter {
         "app.getLocalization",
         "app.getLanguageObject",
         "app.setLanguage",
+        "app.setLabels",
         "app.setTheme",
         "today.getSnapshot",
         "today.refresh",
@@ -56,6 +57,26 @@ public static class WebContractExporter {
         "tasbih.updateItem",
         "tasbih.moveItem",
         "tasbih.removeItem",
+        "qada.getSnapshot",
+        "qada.getHistory",
+        "qada.preview",
+        "qada.addSegment",
+        "qada.updateSegment",
+        "qada.removeSegment",
+        "qada.addManual",
+        "qada.importBalance",
+        "qada.setMargin",
+        "qada.setOwed",
+        "qada.pray",
+        "qada.prayFullDay",
+        "qada.undo",
+        "qada.revert",
+        "qada.setPreferences",
+        "qada.setPlan",
+        "qada.export",
+        "qada.previewBackup",
+        "qada.importBackup",
+        "qada.setReminders",
         "home.getSnapshot",
         "home.export",
         "home.import",
@@ -73,6 +94,7 @@ public static class WebContractExporter {
         "alarm.stop",
         "alarm.test",
         "notification.test",
+        "notification.testQada",
         "permissions.request",
         "permissions.requestAll",
         "location.refresh",
@@ -87,6 +109,8 @@ public static class WebContractExporter {
         "adhan.sound.preview",
         "adhan.sound.stopPreview",
         "adhan.sound.removeCustom",
+        "adhan.sound.download",
+        "adhan.sound.removeDownload",
         "external.openEmail",
         "external.call",
         "external.openUrl",
@@ -102,6 +126,7 @@ public static class WebContractExporter {
         "widgets.getPreview",
         "widgets.getInstalledInstances",
         "widgets.assignProfile",
+        "widgets.pin",
         "widgets.companion.getState",
         "widgets.companion.updateSettings",
         "widgets.companion.open",
@@ -128,14 +153,15 @@ public static class WebContractExporter {
         // Sensor lifecycle changes no saved state. As commands they emitted "qibla changed" events that invalidated
         // the Qibla projection, which stopped and restarted the sensor in an endless loop on native hosts.
         "qibla.startSensor" or "qibla.stopSensor" or
-        "tasbih.getSnapshot" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
+        "tasbih.getSnapshot" or "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.export" or "qada.previewBackup" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
         "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
-        "alarm.test" or "notification.test" or
+        "alarm.test" or "notification.test" or "notification.testQada" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or
         "adhan.sound.addCustom" or "adhan.sound.preview" or "adhan.sound.stopPreview" or "adhan.sound.removeCustom" or
+        "adhan.sound.download" or "adhan.sound.removeDownload" or
         "external.openEmail" or "external.call" or "external.openUrl" or "external.reportIssue" or
         "automation.writeReports" or "mauiWebber.trace" or "mauiWebber.pullRemote" or "mauiWebber.useEmbedded" or "mauiWebber.clearSiteData" => RpcOperationKind.PlatformOperation,
         _ => RpcOperationKind.Command

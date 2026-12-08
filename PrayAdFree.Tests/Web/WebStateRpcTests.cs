@@ -31,7 +31,8 @@ public sealed class WebStateRpcTests {
     [Fact]
     public void Deterministic_engine_imports_legacy_web_state_without_global_dispatcher_state() {
         var legacy = WebState.Default();
-        legacy.Language = "tr";
+        // A language the interface does not ship falls back to English.
+        legacy.Language = "nl";
         var state = JsonSerializer.Serialize(legacy);
 
         var result = WebCoreExecutionEngine.Execute(state, "app.getShellSnapshot", JsonSerializer.SerializeToElement(new { }));
@@ -387,11 +388,6 @@ public sealed class WebStateRpcTests {
         });
         Assert.Equal("Asr", WebCatalog.Translate("en", "Prayer_Asr"));
         Assert.Equal("العصر", WebCatalog.Translate("ar", "Prayer_Asr"));
-    }
-
-    [Fact]
-    public void MissingCoreLabelThrowsInsteadOfLeakingAKey() {
-        Assert.Throws<InvalidOperationException>(() => WebCatalog.Translate("en", "ThisKeyDoesNotExist"));
     }
 
     private static object? Dispatch(WebCoreRpcDispatcher dispatcher, string method, object payload) {

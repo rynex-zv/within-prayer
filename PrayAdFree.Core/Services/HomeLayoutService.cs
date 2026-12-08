@@ -41,6 +41,13 @@ public sealed class HomeLayoutService {
         new("hijriDate", [new(1, 1), new(2, 1)]),
         new("fasting", [new(1, 1), new(2, 1)]),
         new("tasbihCounter", [new(1, 1), new(1, 2)]),
+        new("qada", [new(1, 1), new(2, 1)]),
+        // The qada tracker's cards: record taps (with Undo), remaining, per prayer, today's plan, activity.
+        new("qadaTap", [new(2, 1), new(2, 2), new(3, 1), new(4, 1)]),
+        new("qadaRemaining", [new(1, 1), new(2, 1)]),
+        new("qadaByPrayer", [new(1, 2), new(2, 2)]),
+        new("qadaPlan", [new(1, 2), new(2, 1), new(2, 2)]),
+        new("qadaActivity", [new(2, 1), new(3, 1), new(4, 1), new(2, 2)]),
         new("qibla", [new(1, 1), new(2, 2)]),
         new("calendarMonth", [new(2, 2), new(3, 2)]),
         new("moonPhase", [new(1, 1), new(2, 1), new(2, 2)])

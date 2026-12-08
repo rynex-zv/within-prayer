@@ -1,259 +1,450 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card } from "@/components/Card";
 import { Field } from "@/components/Field";
 import { Picker } from "@/components/Picker";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { SettingsHeader } from "@/components/SettingsHeader";
+import { Toggle } from "@/components/Toggle";
+import { HOME_WIDGETS, HOME_WIDGET_FOR_TEMPLATE } from "@/components/home/HomeWidgets";
+import { WidgetLookProvider, argbToRgb, rgbToArgb } from "@/components/home/widgetLook";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
-import { assignWidgetProfile, closeWidgetCompanion, createWidgetProfile, deleteWidgetProfile, duplicateWidgetProfile, getWidgetCompanionState, getWidgetPreview, openWidgetCompanion, patchWidgetProfile, updateWidgetCompanionSettings } from "@/domains/widgets/widgetClient";
-import type { WidgetCatalogEntry, WidgetCompanionState, WidgetDensity, WidgetFamily, WidgetHostCapabilities, WidgetPlatform, WidgetPreview, WidgetProfile, WidgetProfileDocument, WidgetSurface, WidgetTextScale, WidgetTemplate } from "@/domains/widgets/types";
+import {
+  closeWidgetCompanion, createCustomWidget, deleteWidgetProfile, getWidgetCompanionState, openWidgetCompanion,
+  pinWidget, updateCustomWidget, updateWidgetCompanionSettings,
+} from "@/domains/widgets/widgetClient";
+import type { WidgetCompanionState, WidgetProfile, WidgetProfileDocument, WidgetStyle, WidgetTemplate } from "@/domains/widgets/types";
+import { useAppStore } from "@/state/appStore";
+import { cn } from "@/lib/utils";
+
+type Search = { step?: "choose" | "edit"; id?: string; base?: WidgetTemplate };
+
+const TEMPLATES: WidgetTemplate[] = [
+  "NextPrayer", "DailyPrayer", "Ruler", "SunPath", "DateAndPrayer", "CalendarMonth", "MoonPhase", "Fasting", "Tasbih", "QiblaBearing",
+  "Qada", "QadaTap", "QadaRemaining", "QadaByPrayer", "QadaPlan", "QadaActivity",
+];
 
 export const Route = createFileRoute("/settings/widgets")({
   beforeLoad: () => { if (!WIDGET_EDITOR_ENABLED) throw redirect({ to: "/settings" }); },
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    step: search.step === "choose" || search.step === "edit" ? search.step : undefined,
+    id: typeof search.id === "string" ? search.id : undefined,
+    base: TEMPLATES.includes(search.base as WidgetTemplate) ? (search.base as WidgetTemplate) : undefined,
+  }),
   component: WidgetsPage,
 });
 
-const platforms: { id: WidgetPlatform; surface: WidgetSurface; families: WidgetFamily[] }[] = [
-  { id: "Android", surface: "Home", families: ["Tiny", "Compact", "Medium", "Large"] },
-  { id: "Ios", surface: "LockScreen", families: ["Inline", "Circular", "Rectangular", "Small", "Medium", "Large"] },
-  { id: "WindowsSystem", surface: "Board", families: ["Small", "Medium", "Large"] },
-  { id: "WindowsCompanion", surface: "Desktop", families: ["Compact", "Medium", "Large", "Schedule"] },
-];
+/** What each Home card lets you switch off (Core: WidgetPieces). */
+const PIECES: Record<WidgetTemplate, string[]> = {
+  NextPrayer: ["label", "countdown", "time", "progress"],
+  DailyPrayer: ["sunrise", "highlight"],
+  DateAndPrayer: ["gregorian", "location"],
+  Fasting: ["imsak", "iftar"],
+  Tasbih: ["phrase", "progress"],
+  Qada: ["label", "caption", "button"],
+  QiblaBearing: ["dial", "degrees", "direction", "sun", "moon", "shadow"],
+  QadaTap: ["header", "counts", "fullDay"],
+  QadaRemaining: ["label", "summary"],
+  QadaByPrayer: ["label", "bars"],
+  QadaPlan: ["label", "total"],
+  QadaActivity: ["label", "week"],
+  Ruler: ["prayer", "countdown"],
+  SunPath: ["next", "countdown"],
+  CalendarMonth: ["hijri", "weekdays"],
+  MoonPhase: ["illumination", "upcoming"],
+};
 
-const defaultStyle = {
-  textScale: "Auto" as WidgetTextScale,
-  primaryTextColor: "#FFFFFFFF",
-  secondaryTextColor: "#B8FFFFFF",
-  backgroundColor: "#FF06252B",
-  accentColor: "#FF2EC4A6",
-  backgroundOpacity: 92,
+/** Home grid size (columns × rows) each widget is previewed at; the rest are 2 × 2. */
+const PREVIEW_SIZE: Partial<Record<WidgetTemplate, [number, number]>> = {
+  NextPrayer: [4, 2], DailyPrayer: [1, 1], Ruler: [4, 2], SunPath: [4, 2], QadaTap: [4, 2], QadaActivity: [4, 2],
+};
+/** Widgets twice as wide as tall: they span both columns of the lists. */
+const WIDE = new Set<WidgetTemplate>(["NextPrayer", "Ruler", "SunPath", "QadaTap", "QadaActivity"]);
+/** Cards that would be empty with all of these off. */
+const KEEP_ONE: Partial<Record<WidgetTemplate, string[]>> = {
+  Fasting: ["imsak", "iftar"],
+  QiblaBearing: ["dial", "degrees", "direction"],
+};
+
+const DEFAULT_STYLE: WidgetStyle = {
+  textScale: "Auto",
+  primaryTextColor: "#FFF4F2EA",
+  secondaryTextColor: "#FF91A2A7",
+  backgroundColor: "#FF062128",
+  accentColor: "#FF27B892",
+  backgroundOpacity: 100,
   followAppTheme: true,
 };
 
-const semanticLabel = (t: (key: string) => string, value: string) => t(`widgetValue_${value}`);
+type Device = "android" | "ios" | "windows" | "other";
+
+function detectDevice(companion: WidgetCompanionState | null): Device {
+  if (companion?.supported) return "windows";
+  if (!(window as { mauiWebber?: unknown }).mauiWebber) return "other";
+  const agent = navigator.userAgent;
+  if (/Android/i.test(agent)) return "android";
+  if (/iPhone|iPad|iPod/i.test(agent)) return "ios";
+  if (/Windows/i.test(agent)) return "windows";
+  return "other";
+}
+
+/** A widget exactly as it will look: the Home card with its pieces and colors, at its home-screen size. */
+function WidgetPreview({ template, hidden, style, className }: { template: WidgetTemplate; hidden: readonly string[]; style: WidgetStyle | null; className?: string }) {
+  const Widget = HOME_WIDGETS[HOME_WIDGET_FOR_TEMPLATE[template]];
+  const wide = WIDE.has(template);
+  const [width, height] = PREVIEW_SIZE[template] ?? [2, 2];
+  return (
+    <div className={cn("pointer-events-none", wide ? "aspect-[2/1] w-full" : "aspect-square w-full", className)} aria-hidden="true" inert>
+      <WidgetLookProvider look={{ hidden, style }}>
+        {/* Home grid units. Today's times without the "in 2h" lines, like the phone widget. */}
+        <Widget width={width} height={height} />
+      </WidgetLookProvider>
+    </div>
+  );
+}
+
+/**
+ * A widget preview with its name, opened by a tap. The preview stays outside the button: some cards are buttons
+ * themselves (the tasbih counter), and a button inside a button is not allowed.
+ */
+function PickCard({ preview, title, subtitle, wide, onPick, selector }: { preview: ReactNode; title: string; subtitle: string; wide: boolean; onPick: () => void; selector: string }) {
+  return (
+    <div className={cn("relative space-y-1.5 text-start", wide && "col-span-2")}>
+      {preview}
+      <div className="px-1">
+        <div className="truncate text-sm font-semibold">{title}</div>
+        <div className="text-xs text-muted-foreground">{subtitle}</div>
+      </div>
+      <button type="button" onClick={onPick} aria-label={title} className="absolute inset-0 rounded-3xl" data-selector-name={selector} />
+    </div>
+  );
+}
 
 function WidgetsPage() {
+  const search = Route.useSearch();
+  const profiles = useProjection<WidgetProfileDocument>("widgets.getProfiles", undefined, "widgets.profiles");
+  const [companion, setCompanion] = useState<WidgetCompanionState | null>(null);
+  useEffect(() => { void getWidgetCompanionState().then((result) => { if (result.ok) setCompanion(result.data); }); }, []);
+  const device = detectDevice(companion);
+  const document = profiles.data;
+
+  if (search.step === "choose") return <ChooseBase />;
+  if (search.step === "edit" && document) {
+    const existing = search.id ? document.profiles.find((item) => item.id === search.id && !item.isBuiltIn) : undefined;
+    const base = existing?.template ?? search.base;
+    if (base) return <Editor key={existing?.id ?? base} template={base} existing={existing} device={device} />;
+  }
+  return <MyWidgets document={document} device={device} companion={companion} setCompanion={setCompanion} />;
+}
+
+function SubHeader({ title }: { title: string }) {
   const t = useAppLabels();
-  const catalogQuery = useProjection<WidgetCatalogEntry[]>("widgets.getCatalog", undefined, "widgets.catalog");
-  const profilesQuery = useProjection<WidgetProfileDocument>("widgets.getProfiles", undefined, "widgets.profiles");
-  const [selectedId, setSelectedId] = useState("");
-  const [draft, setDraft] = useState<WidgetProfile | null>(null);
-  const [platform, setPlatform] = useState<WidgetPlatform>("Android");
-  const [family, setFamily] = useState<WidgetFamily>("Medium");
-  const [language, setLanguage] = useState<"en" | "ar">("en");
-  const [preview, setPreview] = useState<WidgetPreview | null>(null);
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
-  const suppressPreviewUntilRef = useRef(0);
-  const profiles = profilesQuery.data?.profiles ?? [];
-  const catalog = catalogQuery.data ?? [];
-  const platformConfig = platforms.find((item) => item.id === platform) ?? platforms[0];
-  const template = catalog.find((item) => item.template === draft?.template);
+  const direction = useAppStore((state) => state.direction);
+  const BackIcon = direction === "rtl" ? ChevronRight : ChevronLeft;
+  return (
+    <div className="mb-3 flex items-center gap-2" dir={direction}>
+      <button type="button" onClick={() => window.history.back()} className="rounded-full p-2 hover:bg-muted" aria-label={t("back")} data-selector-name="widgets:back">
+        <BackIcon className="h-5 w-5" />
+      </button>
+      <h1 className="flex-1 text-lg font-bold">{title}</h1>
+    </div>
+  );
+}
 
-  useEffect(() => {
-    const nextId = selectedId && profiles.some((item) => item.id === selectedId) ? selectedId : profiles[0]?.id ?? "";
-    if (nextId !== selectedId) setSelectedId(nextId);
-    const source = profiles.find((item) => item.id === nextId);
-    if (source) setDraft(structuredClone(source));
-  }, [profilesQuery.data?.revision, selectedId]);
-
-  useEffect(() => {
-    if (!platformConfig.families.includes(family)) setFamily(platformConfig.families[0]);
-  }, [platform, family, platformConfig]);
-
-  const capabilities = useMemo<WidgetHostCapabilities>(() => ({
-    platform,
-    surface: platformConfig.surface,
-    family,
-    widthDp: family === "Large" || family === "Schedule" ? 360 : family === "Medium" || family === "Rectangular" ? 300 : 170,
-    heightDp: family === "Large" || family === "Schedule" ? 300 : family === "Medium" || family === "Rectangular" ? 180 : 80,
-    maxTextItems: family === "Large" || family === "Schedule" ? 12 : family === "Medium" || family === "Rectangular" ? 7 : 4,
-    maxActions: platform === "WindowsSystem" ? 1 : 2,
-    supportsBackgroundColor: !(platform === "Ios" && platformConfig.surface === "LockScreen"),
-    supportsBackgroundOpacity: platform !== "WindowsSystem",
-    supportsFullColor: !(platform === "Ios" && platformConfig.surface === "LockScreen"),
-    supportsLiveCountdown: platform !== "WindowsSystem",
-    isAuthenticated: true,
-  }), [platform, platformConfig.surface, family]);
-
-  const previewInputKey = draft ? JSON.stringify({
-    template: draft.template,
-    density: draft.density,
-    projection: draft.projection,
-    style: draft.style,
-    privacy: draft.privacy,
-    capabilities,
-    language,
-  }) : "";
-
-  useEffect(() => {
-    if (!draft) return;
-    const timer = window.setTimeout(() => {
-      if (busyRef.current || performance.now() < suppressPreviewUntilRef.current) return;
-      void getWidgetPreview(draft, capabilities, language).then((result) => {
-        if (result.ok) { setPreview(result.data); setStatus(""); }
-        else { setPreview(null); setStatus(result.error.message); }
-      });
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [previewInputKey]);
-
-  const mutate = async (operation: () => ReturnType<typeof patchWidgetProfile>) => {
-    if (busy) return;
-    busyRef.current = true;
-    setBusy(true);
-    const result = await operation();
-    busyRef.current = false;
-    setBusy(false);
-    if (!result.ok) { setStatus(result.error.message); return; }
-    profilesQuery.setData(result.data.document);
-    if (result.data.preview) {
-      setPreview(result.data.preview);
-      suppressPreviewUntilRef.current = performance.now() + 300;
-    }
-    setStatus(t("widgetSaved"));
-  };
-
-  const create = async () => {
-    if (busy) return;
-    busyRef.current = true;
-    setBusy(true);
-    const result = await createWidgetProfile((catalog[0]?.template ?? "NextPrayer") as WidgetTemplate, t("widgetNextPrayer"), capabilities, language);
-    busyRef.current = false;
-    setBusy(false);
-    if (!result.ok) { setStatus(result.error.message); return; }
-    profilesQuery.setData(result.data.document);
-    const id = (result.data.profile as WidgetProfile).id;
-    setSelectedId(id);
-    if (result.data.preview) {
-      setPreview(result.data.preview);
-      suppressPreviewUntilRef.current = performance.now() + 300;
-    }
-  };
-
-  const save = () => draft && mutate(() => patchWidgetProfile(draft.id, {
-    expectedRevision: draft.revision,
-    name: draft.name,
-    density: draft.density,
-    projection: draft.projection,
-    style: draft.style,
-    privacy: draft.privacy,
-  }, capabilities, language));
-
-  const restore = () => {
-    if (!draft || !template) return;
-    const reset = { ...draft, density: "Auto" as WidgetDensity, projection: [...template.defaultProjection], style: defaultStyle, privacy: { hideLocationOnLockScreen: true, hideLocationSourceOnLockScreen: true } };
-    setDraft(reset);
-    void mutate(() => patchWidgetProfile(draft.id, { expectedRevision: draft.revision, density: reset.density, projection: reset.projection, style: reset.style, privacy: reset.privacy }, capabilities, language));
-  };
-
-  if (!draft || !template) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
-  const tree = preview?.renderTree;
-  const saveBlocked = !tree || tree.status !== "ready" || tree.omittedProjection.length > 0;
+function MyWidgets({ document, device, companion, setCompanion }: {
+  document: WidgetProfileDocument | null | undefined; device: Device; companion: WidgetCompanionState | null; setCompanion: (value: WidgetCompanionState) => void;
+}) {
+  const L = useAppLabels();
+  const navigate = useNavigate();
+  const mine = document?.profiles.filter((profile) => !profile.isBuiltIn) ?? [];
+  const newWidget = () => void navigate({ to: "/settings/widgets", search: { step: "choose" } });
 
   return (
-    <div data-selector-name="widgets:page">
-      <SettingsHeader title={t("widgets")} />
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-        <div className="space-y-3">
-          <Card className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void create()} disabled={busy} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" data-selector-name="widgets:create">{t("widgetCreate")}</button>
-              <button type="button" onClick={() => void duplicateWidgetProfile(draft.id).then((result) => { if (result.ok) profilesQuery.setData(result.data.document); else setStatus(result.error.message); })} disabled={busy} className="rounded-md border border-border px-3 py-2 text-sm" data-selector-name="widgets:duplicate">{t("widgetDuplicate")}</button>
-              {!draft.isBuiltIn ? <button type="button" onClick={() => void deleteWidgetProfile(draft.id).then((result) => { if (result.ok) profilesQuery.setData(result.data.document); else setStatus(result.error.message); })} disabled={busy} className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive" data-selector-name="widgets:delete">{t("widgetDelete")}</button> : null}
-            </div>
-            <Field label={t("widgetProfiles")}><Picker value={draft.id} onChange={setSelectedId} selectorName="widgets:profile">{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.isBuiltIn ? t(profile.name) : profile.name}</option>)}</Picker></Field>
-            <Field label={t("widgetProfileName")}><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="w-full rounded-md border border-border bg-background px-3 py-2" data-selector-name="widgets:name" /></Field>
-            <Field label={t("widgetDensity")}><Picker value={draft.density} onChange={(value) => setDraft({ ...draft, density: value as WidgetDensity })} selectorName="widgets:density">{["Auto", "Compact", "Standard", "Detailed"].map((value) => <option key={value} value={value}>{semanticLabel(t, value)}</option>)}</Picker></Field>
-          </Card>
+    <div className="space-y-4" data-selector-name="widgets:page">
+      <SettingsHeader title={L("widgets")} />
+      <p className="text-sm text-muted-foreground">{L("widgetsIntro")}</p>
 
-          <Card className="space-y-2">
-            <div className="text-sm font-semibold">{t("widgetInstalledInstances")}</div>
-            {(profilesQuery.data?.assignments.length ?? 0) === 0 ? <p className="text-sm text-muted-foreground">{t("widgetNoInstances")}</p> : profilesQuery.data?.assignments.map((assignment) => (
-              <Field key={assignment.instanceId} label={`${assignment.platform} · ${assignment.family}`}>
-                <Picker value={assignment.profileId} onChange={(profileId) => void assignWidgetProfile({ ...assignment, profileId }).then((result) => { if (result.ok) profilesQuery.setData(result.data.document); else setStatus(result.error.message); })} selectorName={`widgets:instance:${assignment.instanceId}`}>
-                  {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.isBuiltIn ? t(profile.name) : profile.name}</option>)}
-                </Picker>
-              </Field>
-            ))}
-          </Card>
-
-          <CompanionControls document={profilesQuery.data} setDocument={profilesQuery.setData} profiles={profiles} setStatus={setStatus} t={t} />
-
-          <Card className="space-y-3">
-            <div className="text-sm font-semibold">{t("widgetProjection")}</div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {template.allowedProjection.map((field) => {
-                const required = template.requiredProjection.includes(field);
-                return <label key={field} className="flex items-center gap-2 rounded-md border border-border p-2 text-sm"><input type="checkbox" checked={draft.projection.includes(field)} disabled={required} onChange={(event) => setDraft({ ...draft, projection: event.target.checked ? [...draft.projection, field] : draft.projection.filter((item) => item !== field) })} data-selector-name={`widgets:projection:${field}`} />{t(`widgetField_${field}`)}</label>;
-              })}
-            </div>
-          </Card>
-
-          <Card className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("widgetTextScale")}><Picker value={draft.style.textScale} onChange={(value) => setDraft({ ...draft, style: { ...draft.style, textScale: value as WidgetTextScale } })} selectorName="widgets:text-scale">{["Auto", "Small", "Normal", "Large", "ExtraLarge"].map((value) => <option key={value} value={value}>{semanticLabel(t, value)}</option>)}</Picker></Field>
-            {(["primaryTextColor", "secondaryTextColor", "backgroundColor", "accentColor"] as const).map((key) => <Field key={key} label={t(key === "primaryTextColor" ? "widgetPrimaryText" : key === "secondaryTextColor" ? "widgetSecondaryText" : key === "backgroundColor" ? "widgetBackground" : "widgetAccent")}><input type="color" value={`#${draft.style[key].slice(-6)}`} onChange={(event) => setDraft({ ...draft, style: { ...draft.style, [key]: `#FF${event.target.value.slice(1).toUpperCase()}` } })} className="h-10 w-full" data-selector-name={`widgets:${key}`} /></Field>)}
-            <Field label={`${t("widgetOpacity")}: ${draft.style.backgroundOpacity}%`}><input type="range" min="0" max="100" value={draft.style.backgroundOpacity} onChange={(event) => setDraft({ ...draft, style: { ...draft.style, backgroundOpacity: Number(event.target.value) } })} className="w-full" data-selector-name="widgets:opacity" /></Field>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.style.followAppTheme} onChange={(event) => setDraft({ ...draft, style: { ...draft.style, followAppTheme: event.target.checked } })} data-selector-name="widgets:follow-theme" />{t("widgetFollowTheme")}</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.privacy.hideLocationOnLockScreen} onChange={(event) => setDraft({ ...draft, privacy: { ...draft.privacy, hideLocationOnLockScreen: event.target.checked } })} data-selector-name="widgets:privacy-location" />{t("widgetHideLocation")}</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.privacy.hideLocationSourceOnLockScreen} onChange={(event) => setDraft({ ...draft, privacy: { ...draft.privacy, hideLocationSourceOnLockScreen: event.target.checked } })} data-selector-name="widgets:privacy-source" />{t("widgetHideSource")}</label>
-            <button type="button" onClick={() => setDraft({ ...draft, style: { ...draft.style, primaryTextColor: "#FFFFFFFF", secondaryTextColor: "#D9FFFFFF", backgroundColor: "#FF06252B" } })} className="rounded-md border border-border px-3 py-2 text-sm" data-selector-name="widgets:auto-contrast">{t("widgetAutoContrast")}</button>
-          </Card>
-
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void save()} disabled={busy || saveBlocked} className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" data-selector-name="widgets:save">{t("widgetSave")}</button><button type="button" onClick={restore} disabled={busy} className="rounded-md border border-border px-4 py-2" data-selector-name="widgets:restore">{t("widgetRestore")}</button></div>
-          {status ? <p role="status" className="text-sm text-destructive" data-selector-name="widgets:status">{status}</p> : null}
+      <section className="space-y-2">
+        <h2 className="px-1 text-sm font-semibold">{L("widgetsMine")}</h2>
+        <div className="grid grid-cols-2 gap-3" data-selector-name="widgets:mine">
+          {mine.map((profile) => (
+            <PickCard
+              key={profile.id}
+              preview={<WidgetPreview template={profile.template} hidden={profile.hidden ?? []} style={profile.style} />}
+              title={profile.name}
+              subtitle={L("widgetsTapToEdit")}
+              wide={WIDE.has(profile.template)}
+              onPick={() => void navigate({ to: "/settings/widgets", search: { step: "edit", id: profile.id } })}
+              selector={`widgets:mine:${profile.id}`}
+            />
+          ))}
+          <button
+            type="button"
+            onClick={newWidget}
+            className={cn("flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-border p-6 text-sm font-semibold text-primary", mine.length === 0 ? "col-span-2 py-10" : "aspect-square")}
+            data-selector-name="widgets:new"
+          >
+            <Plus className="h-8 w-8" />
+            {L("widgetsNew")}
+            {mine.length === 0 ? <span className="max-w-64 text-center text-xs font-normal text-muted-foreground">{L("widgetsEmpty")}</span> : null}
+          </button>
         </div>
+      </section>
 
-        <Card className="h-fit space-y-3 xl:sticky xl:top-4">
-          <div className="text-sm font-semibold">{t("widgetPreview")}</div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t("widgetPlatform")}><Picker value={platform} onChange={(value) => setPlatform(value as WidgetPlatform)} selectorName="widgets:platform">{platforms.map((item) => <option key={item.id} value={item.id}>{semanticLabel(t, item.id)}</option>)}</Picker></Field>
-            <Field label={t("widgetDimension")}><Picker value={family} onChange={(value) => setFamily(value as WidgetFamily)} selectorName="widgets:family">{platformConfig.families.map((item) => <option key={item} value={item}>{semanticLabel(t, item)}</option>)}</Picker></Field>
-            <Field label={t("widgetPreviewLanguage")}><Picker value={language} onChange={(value) => setLanguage(value as "en" | "ar")} selectorName="widgets:language"><option value="en">English</option><option value="ar">العربية</option></Picker></Field>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("widgetSimulationNotice")}</p>
-          <div className="overflow-hidden rounded-2xl border border-border p-4" dir={tree?.isRtl ? "rtl" : "ltr"} style={{ color: `#${draft.style.primaryTextColor.slice(-6)}`, backgroundColor: `#${draft.style.backgroundColor.slice(-6)}`, opacity: draft.style.backgroundOpacity / 100 }} data-selector-name="widgets:preview-canvas">
-            {tree?.status === "error" ? <p role="alert">{tree.error}</p> : <div className="space-y-2">{tree?.texts.map((item) => <div key={item.key} aria-label={item.accessibilityLabel} className={item.role === "title" || item.role === "time" || item.role === "bearing" ? "text-xl font-bold" : "text-sm"}>{item.text}</div>)}{tree?.rows.map((row) => <div key={row.key} aria-label={row.accessibilityLabel} className="flex justify-between gap-3 text-sm"><span>{row.label}</span><span dir="ltr">{row.value}</span></div>)}{tree?.progress !== undefined ? <progress value={tree.progress} max={1} className="w-full" /> : null}<div className="flex gap-2">{tree?.actions.map((action) => <button key={action.id} type="button" aria-label={action.accessibilityLabel} className="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground">{action.label}</button>)}</div></div>}
-          </div>
-          {tree?.warnings.map((warning) => <p key={warning} className="text-xs text-amber-500">{warning}</p>)}
-          {tree?.omittedProjection.length ? <p className="text-xs text-destructive" role="alert" data-selector-name="widgets:overflow">{t("widgetOverflow")}: {tree.omittedProjection.map((item) => t(`widgetField_${item}`)).join(", ")}</p> : null}
-        </Card>
+      <Card className="space-y-1" data-selector-name="widgets:how-to">
+        <div className="text-sm font-semibold">{L("widgetsHowToTitle")}</div>
+        <p className="text-sm text-muted-foreground">
+          {L(device === "android" ? "widgetsHowToAndroid" : device === "ios" ? "widgetsHowToIos" : device === "windows" ? "widgetsHowToWindows" : "widgetsHowToOther")}
+        </p>
+      </Card>
+
+      {device === "windows" && companion?.supported && document ? <DesktopWidget document={document} companion={companion} setCompanion={setCompanion} /> : null}
+    </div>
+  );
+}
+
+function ChooseBase() {
+  const L = useAppLabels();
+  const navigate = useNavigate();
+  return (
+    <div className="space-y-4" data-selector-name="widgets:choose">
+      <SubHeader title={L("widgetsNew")} />
+      <p className="text-sm text-muted-foreground">{L("widgetsChooseBase")}</p>
+      <div className="grid grid-cols-2 gap-3">
+        {TEMPLATES.map((template) => (
+          <PickCard
+            key={template}
+            preview={<WidgetPreview template={template} hidden={[]} style={null} />}
+            title={L(`homeWidget_${HOME_WIDGET_FOR_TEMPLATE[template]}`)}
+            subtitle={L(`homeWidgetDescription_${HOME_WIDGET_FOR_TEMPLATE[template]}`)}
+            wide={WIDE.has(template)}
+            onPick={() => void navigate({ to: "/settings/widgets", search: { step: "edit", base: template }, replace: true })}
+            selector={`widgets:base:${template}`}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-function CompanionControls({ document, setDocument, profiles, setStatus, t }: {
-  document: WidgetProfileDocument | null;
-  setDocument: (value: WidgetProfileDocument) => void;
-  profiles: WidgetProfile[];
-  setStatus: (value: string) => void;
-  t: (key: string) => string;
-}) {
-  const [state, setState] = useState<WidgetCompanionState | null>(null);
-  useEffect(() => { void getWidgetCompanionState().then((result) => { if (result.ok) setState(result.data); }); }, []);
-  const settings = document?.companion;
-  if (!settings) return null;
-  const update = async (patch: Parameters<typeof updateWidgetCompanionSettings>[0]) => {
-    const result = await updateWidgetCompanionSettings({ ...patch, expectedRevision: document.revision });
-    if (!result.ok) { setStatus(result.error.message); return; }
-    setDocument(result.data.document);
-    setState(result.data.state);
+function contrast(a: string, b: string) {
+  const lum = (argb: string) => {
+    const hex = argb.replace("#", "").slice(-6);
+    const [r, g, bl] = [0, 2, 4].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
   };
-  const toggleWindow = async () => {
-    const result = state?.isOpen ? await closeWidgetCompanion() : await openWidgetCompanion();
-    if (!result.ok) { setStatus(result.error.message); return; }
-    setState(result.data);
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+function Editor({ template, existing, device }: { template: WidgetTemplate; existing?: WidgetProfile; device: Device }) {
+  const L = useAppLabels();
+  const navigate = useNavigate();
+  const baseName = L(`homeWidget_${HOME_WIDGET_FOR_TEMPLATE[template]}`);
+  const [name, setName] = useState(existing?.name ?? baseName);
+  const [hidden, setHidden] = useState<string[]>(existing?.hidden ?? []);
+  const [style, setStyle] = useState<WidgetStyle>(existing?.style ?? DEFAULT_STYLE);
+  const [saved, setSaved] = useState<WidgetProfile | null>(existing ?? null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const keepOne = KEEP_ONE[template] ?? [];
+  const readable = style.followAppTheme || contrast(style.primaryTextColor, style.backgroundColor) >= 4.5;
+  const changed = useMemo(() => !saved
+    || saved.name !== name.trim()
+    || JSON.stringify([...(saved.hidden ?? [])].sort()) !== JSON.stringify([...hidden].sort())
+    || JSON.stringify(saved.style) !== JSON.stringify(style), [saved, name, hidden, style]);
+
+  const toggle = (piece: string, on: boolean) => {
+    const next = on ? hidden.filter((item) => item !== piece) : [...hidden, piece];
+    if (keepOne.length > 0 && keepOne.every((item) => next.includes(item))) { setMessage(L("widgetsKeepOne")); return; }
+    setMessage("");
+    setHidden(next);
   };
-  return <Card className="space-y-3" data-selector-name="widgets:companion-settings">
-    <div className="text-sm font-semibold">Windows 10/11 Companion</div>
-    <Field label={t("widgetProfiles")}><Picker value={settings.profileId} onChange={(profileId) => void update({ profileId })} selectorName="widgets:companion-profile">{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.isBuiltIn ? t(profile.name) : profile.name}</option>)}</Picker></Field>
-    <Field label={t("widgetDimension")}><Picker value={settings.family} onChange={(family) => void update({ family: family as "Compact" | "Medium" | "Large" | "Schedule" })} selectorName="widgets:companion-family">{["Compact", "Medium", "Large", "Schedule"].map((family) => <option key={family} value={family}>{semanticLabel(t, family)}</option>)}</Picker></Field>
-    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.startWithWindows} onChange={(event) => void update({ startWithWindows: event.target.checked })} data-selector-name="widgets:companion-startup" />{t("widgetStartWithWindows")}</label>
-    <button type="button" disabled={!state?.supported} onClick={() => void toggleWindow()} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" data-selector-name="widgets:companion-toggle">{state?.isOpen ? t("widgetCloseCompanion") : t("widgetOpenCompanion")}</button>
-    {!state?.supported ? <p className="text-xs text-muted-foreground" role="status">{state?.error ?? "Windows Companion is unavailable on this platform."}</p> : null}
-  </Card>;
+
+  const save = async () => {
+    if (!name.trim() || !readable) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      let profile = saved;
+      if (!profile) {
+        const created = await createCustomWidget(template, name.trim());
+        if (!created.ok) { setMessage(created.error.message); return; }
+        profile = created.data.profile;
+      }
+      const updated = await updateCustomWidget(profile.id, { name: name.trim(), hidden, style, expectedRevision: profile.revision });
+      if (!updated.ok) { setMessage(updated.error.message); return; }
+      setSaved(updated.data.profile);
+      if (!existing) void navigate({ to: "/settings/widgets", search: { step: "edit", id: updated.data.profile.id }, replace: true });
+      setMessage(L("widgetsSaved"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!saved) return;
+    if (!confirmDelete) { setConfirmDelete(true); return; }
+    const result = await deleteWidgetProfile(saved.id);
+    if (!result.ok) { setMessage(L("widgetsDeleteInUse")); setConfirmDelete(false); return; }
+    window.history.back();
+  };
+
+  const pin = async () => {
+    if (!saved) return;
+    const result = await pinWidget(saved.id);
+    setMessage(result.ok && result.data.requested ? L("widgetsPinAsked") : L("widgetsHowToAndroid"));
+  };
+
+  return (
+    <div className="space-y-4" data-selector-name="widgets:editor">
+      <SubHeader title={existing ? existing.name : L("widgetsNew")} />
+
+      <div className={cn("mx-auto", WIDE.has(template) ? "w-full" : "w-1/2 min-w-40")} data-selector-name="widgets:preview">
+        <WidgetPreview template={template} hidden={hidden} style={style} />
+      </div>
+
+      <Field label={L("widgetsName")}>
+        <input
+          value={name}
+          maxLength={80}
+          onChange={(event) => setName(event.target.value)}
+          className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
+          data-selector-name="widgets:name"
+        />
+      </Field>
+
+      <Card className="space-y-3" data-selector-name="widgets:pieces">
+        <div className="text-sm font-semibold">{L("widgetsShow")}</div>
+        {PIECES[template].map((piece) => (
+          <Toggle
+            key={piece}
+            checked={!hidden.includes(piece)}
+            onChange={(on) => toggle(piece, on)}
+            label={L(`widgetPiece_${template}_${piece}`)}
+            className="w-full justify-between flex-row-reverse"
+            selectorName={`widgets:piece:${piece}`}
+          />
+        ))}
+      </Card>
+
+      <Card className="space-y-3" data-selector-name="widgets:look">
+        <div className="text-sm font-semibold">{L("widgetsLook")}</div>
+        <SegmentedControl
+          value={style.followAppTheme ? "app" : "custom"}
+          onChange={(value) => setStyle({ ...style, followAppTheme: value === "app" })}
+          options={[{ id: "app", label: L("widgetsColorsApp") }, { id: "custom", label: L("widgetsColorsCustom") }]}
+          selectorPrefix="widgets:colors"
+        />
+        {!style.followAppTheme ? (
+          <div className="grid grid-cols-3 gap-3">
+            {([["backgroundColor", "widgetsBackground"], ["primaryTextColor", "widgetsText"], ["accentColor", "widgetsAccent"]] as const).map(([key, label]) => (
+              <label key={key} className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
+                <input
+                  type="color"
+                  value={argbToRgb(style[key])}
+                  onChange={(event) => setStyle({ ...style, [key]: rgbToArgb(event.target.value) })}
+                  className="h-11 w-full cursor-pointer rounded-md border border-border bg-transparent"
+                  data-selector-name={`widgets:color:${key}`}
+                />
+                {L(label)}
+              </label>
+            ))}
+          </div>
+        ) : null}
+        <label className="block text-sm">
+          <span className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span>{L("widgetsSolid")}</span>
+            <span dir="ltr">{style.backgroundOpacity}%</span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={style.backgroundOpacity}
+            onChange={(event) => setStyle({ ...style, backgroundOpacity: Number(event.target.value) })}
+            className="w-full accent-[var(--primary)]"
+            data-selector-name="widgets:opacity"
+          />
+        </label>
+        {!readable ? <p role="alert" className="text-xs text-destructive">{L("widgetsContrast")}</p> : null}
+      </Card>
+
+      {message ? <p role="status" className="text-center text-sm text-muted-foreground" data-selector-name="widgets:message">{message}</p> : null}
+
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          disabled={busy || !changed || !name.trim() || !readable}
+          onClick={() => void save()}
+          className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          data-selector-name="widgets:save"
+        >
+          {L("save")}
+        </button>
+        {saved && device === "android" ? (
+          <button type="button" onClick={() => void pin()} className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold" data-selector-name="widgets:pin">
+            {L("widgetsPin")}
+          </button>
+        ) : null}
+        {saved ? (
+          <button type="button" onClick={() => void remove()} className="rounded-full px-4 py-2.5 text-sm font-semibold text-destructive" data-selector-name="widgets:delete">
+            {L(confirmDelete ? "widgetsDeleteConfirm" : "widgetsDelete")}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Windows: one floating desktop widget showing any Home card or one of your widgets. */
+function DesktopWidget({ document, companion, setCompanion }: { document: WidgetProfileDocument; companion: WidgetCompanionState; setCompanion: (value: WidgetCompanionState) => void }) {
+  const L = useAppLabels();
+  const [error, setError] = useState("");
+  const choices = [
+    ...TEMPLATES.map((template) => document.profiles.find((item) => item.isBuiltIn && item.template === template)).filter((item): item is WidgetProfile => !!item)
+      .map((profile) => ({ id: profile.id, label: L(`homeWidget_${HOME_WIDGET_FOR_TEMPLATE[profile.template]}`) })),
+    ...document.profiles.filter((item) => !item.isBuiltIn).map((profile) => ({ id: profile.id, label: profile.name })),
+  ];
+
+  const run = async (work: Promise<{ ok: true; data: { state: WidgetCompanionState } } | { ok: false; error: { message: string } }>) => {
+    const result = await work;
+    if (!result.ok) { setError(result.error.message); return; }
+    setCompanion(result.data.state);
+  };
+  const toggle = async () => {
+    const result = companion.isOpen ? await closeWidgetCompanion() : await openWidgetCompanion();
+    if (!result.ok) { setError(result.error.message); return; }
+    setCompanion(result.data);
+  };
+
+  return (
+    <Card className="space-y-3" data-selector-name="widgets:desktop">
+      <div className="text-sm font-semibold">{L("widgetsDesktopTitle")}</div>
+      <Field label={L("widgetsDesktopShows")}>
+        <Picker value={companion.settings.profileId} onChange={(value) => void run(updateWidgetCompanionSettings({ profileId: value, expectedRevision: document.revision }))} selectorName="widgets:desktop-widget">
+          {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+        </Picker>
+      </Field>
+      <Toggle
+        checked={companion.settings.startWithWindows}
+        onChange={(value) => void run(updateWidgetCompanionSettings({ startWithWindows: value, expectedRevision: document.revision }))}
+        label={L("widgetStartWithWindows")}
+        selectorName="widgets:desktop-startup"
+      />
+      <button type="button" onClick={() => void toggle()} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" data-selector-name="widgets:desktop-toggle">
+        {companion.isOpen ? L("widgetCloseCompanion") : L("widgetOpenCompanion")}
+      </button>
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+    </Card>
+  );
 }

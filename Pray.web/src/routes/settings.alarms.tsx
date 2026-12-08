@@ -4,7 +4,7 @@ import { SettingsHeader } from "@/components/SettingsHeader";
 import { EditableSetting, SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { syncField } from "@/state/appStore";
+import { syncField, useAppStore } from "@/state/appStore";
 
 export const Route = createFileRoute("/settings/alarms")({
   component: AlarmsPage,
@@ -19,10 +19,20 @@ type AlarmRemindersSettings = {
 
 function AlarmsPage() {
   const t = useAppLabels();
+  const labels = useAppStore((state) => state.languageObject.labels);
   const { data, setData } = useProjection<AlarmRemindersSettings>("settings.getSnapshot", { section: "alarmReminders" }, "settings.alarmReminders");
   const [status, setStatus] = useState("ready");
   const [newReminderText, setNewReminderText] = useState("");
   if (!data) return null;
+
+  // The interface's language file is the only list of adhkar: every AlarmReminder_<id> key is one entry.
+  // The program only remembers which ids are switched off.
+  const builtIn = Object.keys(labels)
+    .filter((key) => key.startsWith("AlarmReminder_"))
+    .map((key) => {
+      const id = key.slice("AlarmReminder_".length);
+      return { id, text: labels[key], enabled: data.builtIn.find((entry) => entry.id === id)?.enabled ?? true };
+    });
 
   const patch = (next: AlarmRemindersSettings) => {
     setData(next);
@@ -35,13 +45,13 @@ function AlarmsPage() {
       <SettingsHeader title={t("alarmReminders")} />
       <StatusLine selectorName="alarms:status" value={t(`status_${status}`)} />
 
-      <SectionBlock title={t("builtIn")}>
-        {data.builtIn.map((item) => (
+      <SectionBlock title={t("alarmAdhkarSection")}>
+        {builtIn.map((item) => (
           <ToggleSetting
             key={item.id}
             label={item.text}
             checked={item.enabled}
-            onChange={(enabled) => patch({ ...data, builtIn: data.builtIn.map((entry) => entry.id === item.id ? { ...entry, enabled } : entry) })}
+            onChange={(enabled) => patch({ ...data, builtIn: builtIn.map((entry) => entry.id === item.id ? { ...entry, enabled } : entry) })}
             selectorName={`alarms:built-in:${item.id}`}
             onLabel={t("enabled")}
             offLabel={t("disabled")}

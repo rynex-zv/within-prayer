@@ -88,8 +88,11 @@ for (const file of await walk(rootPath)) {
 }
 
 files.sort((a, b) => a.path.localeCompare(b.path));
-// Downloads and the adhan recordings (28 MB) are fetched on demand, never precached or part of an app update.
-const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/') && !file.path.startsWith('adhan/'));
+// Downloads and the adhan recordings (17 MB) are fetched on demand, never precached or part of an app update.
+// The one exception is the web app's own adhan (2.9 MB): Default, and the fallback for any adhan not downloaded.
+const BUNDLED_WEB_ADHAN = 'adhan/adhan_builtin_01.m4a';
+const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/') &&
+  (!file.path.startsWith('adhan/') || file.path === BUNDLED_WEB_ADHAN));
 
 await writeFile(
   join(rootPath, 'webber-manifest.json'),
@@ -141,11 +144,39 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// Stop / Snooze on a ringing alert (and closing it) are handled by the open app, which plays the adhan.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(notifyAlertAction(event.notification, event.action || "open"));
+});
+self.addEventListener("notificationclose", (event) => {
+  event.waitUntil(notifyAlertAction(event.notification, "close"));
+});
+
+async function notifyAlertAction(notification, action) {
+  const ring = notification.data;
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  // Only one open window records "Prayed it", so two tabs never count it twice.
+  const targets = action === "prayed" ? windows.slice(0, 1) : windows;
+  for (const client of targets) client.postMessage({ type: "pray-alert-action", action, ring });
+  // With no window open the app cannot record it here: open the tracker instead.
+  if (action === "prayed" && !windows.length) {
+    await self.clients.openWindow("/qada").catch(() => undefined);
+    return;
+  }
+  if (action !== "open") return;
+  const focused = windows.find((client) => "focus" in client);
+  if (focused) await focused.focus().catch(() => undefined);
+  else await self.clients.openWindow("/").catch(() => undefined);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The standalone policy must open directly even in a browser controlled by the app's service worker.
+  if (url.pathname === "/privacy.html") return;
   if (url.pathname === "/version.web.info" || url.pathname === "/version.web.json" || url.pathname === "/pray-sw.js" || url.pathname === "/webber-manifest.json") {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;

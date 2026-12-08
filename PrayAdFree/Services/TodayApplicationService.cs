@@ -359,7 +359,9 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
             string.Join(',', reminderOffsets.OrderBy(item => item)),
             string.Join(',', reminderItems.OrderBy(item => item.OffsetMinutes).ThenBy(item => item.AlertType).Select(item => $"{item.OffsetMinutes}:{(int)item.AlertType}")),
             string.Join(',', imsakReminders.OrderBy(item => item)),
-            string.Join(',', iftarReminders.OrderBy(item => item))
+            string.Join(',', iftarReminders.OrderBy(item => item)),
+            // Qada reminders: moves only when reminders, rest days, "today's plan done" or "all made up" change.
+            QadaService.ReminderScheduleKey(settings, DateTime.UtcNow)
         );
 
         if (string.Equals(_lastScheduleKey, key, StringComparison.Ordinal)) {

@@ -86,7 +86,21 @@ public sealed class WidgetProfileService {
         Entry(WidgetTemplateKind.QiblaBearing, "widgetQiblaBearing",
             ["qiblaBearing"],
             ["qiblaBearing", "location", "openQibla"],
-            ["qiblaBearing", "location", "openQibla"])
+            ["qiblaBearing", "location", "openQibla"]),
+        Entry(WidgetTemplateKind.Qada, "widgetQada",
+            ["qadaToday"],
+            ["qadaToday", "qadaPlanRows", "qadaPrayNext"],
+            ["qadaToday", "qadaRemaining", "qadaPlanRows", "qadaPrayNext", "openQada"]),
+        // The other Home cards: drawn from their own data (WidgetProjection.Qada/Calendar/Moon, prayer rows).
+        Card(WidgetTemplateKind.QadaTap, "homeWidget_qadaTap"),
+        Card(WidgetTemplateKind.QadaRemaining, "homeWidget_qadaRemaining"),
+        Card(WidgetTemplateKind.QadaByPrayer, "homeWidget_qadaByPrayer"),
+        Card(WidgetTemplateKind.QadaPlan, "homeWidget_qadaPlan"),
+        Card(WidgetTemplateKind.QadaActivity, "homeWidget_qadaActivity"),
+        Card(WidgetTemplateKind.Ruler, "homeWidget_ruler"),
+        Card(WidgetTemplateKind.SunPath, "homeWidget_sunPath"),
+        Card(WidgetTemplateKind.CalendarMonth, "homeWidget_calendarMonth"),
+        Card(WidgetTemplateKind.MoonPhase, "homeWidget_moonPhase")
     ];
 
     public WidgetProfileDocument Snapshot() { lock (_sync) return _document; }
@@ -129,6 +143,7 @@ public sealed class WidgetProfileService {
             Name = patch.Name is null ? current.Name : NormalizeName(patch.Name, current.Name),
             Density = patch.Density ?? current.Density,
             Projection = patch.Projection ?? current.Projection,
+            Hidden = patch.Hidden ?? current.Hidden,
             Style = patch.Style ?? current.Style,
             Privacy = patch.Privacy ?? current.Privacy,
             Revision = current.Revision + 1
@@ -166,6 +181,7 @@ public sealed class WidgetProfileService {
             ExpectedRevision = current.Revision,
             Density = WidgetDensity.Auto,
             Projection = catalog.DefaultProjection,
+            Hidden = [],
             Style = new WidgetStyle(),
             Privacy = new WidgetPrivacy()
         });
@@ -256,6 +272,9 @@ public sealed class WidgetProfileService {
         if (document is null) return new WidgetProfileDocument { Profiles = defaults };
         var storedProfiles = document.Profiles?.Where(item => item is not null).ToArray() ?? [];
         var profiles = storedProfiles.Length == 0 ? defaults : storedProfiles.Select(Validate).ToArray();
+        // Templates added in a later version (e.g. Qada) get their built-in profile next to the stored ones.
+        var missing = defaults.Where(item => !profiles.Any(profile => profile.IsBuiltIn && profile.Template == item.Template)).ToArray();
+        if (missing.Length > 0) profiles = [.. profiles, .. missing];
         var companion = document.Companion ?? new WidgetCompanionSettings();
         if (!profiles.Any(item => item.Id == companion.ProfileId)) companion = companion with { ProfileId = profiles[0].Id };
         if (companion.Family is not (WidgetFamily.Compact or WidgetFamily.Medium or WidgetFamily.Large or WidgetFamily.Schedule)) companion = companion with { Family = WidgetFamily.Medium };
@@ -280,6 +299,8 @@ public sealed class WidgetProfileService {
         var projection = profile.Projection.Distinct(StringComparer.Ordinal).ToArray();
         if (projection.Except(catalog.AllowedProjection, StringComparer.Ordinal).Any()) throw new ArgumentException("Widget projection contains unsupported fields.");
         if (catalog.RequiredProjection.Except(projection, StringComparer.Ordinal).Any()) throw new ArgumentException("Widget projection omits required fields.");
+        var hidden = (profile.Hidden ?? []).Distinct(StringComparer.Ordinal).ToArray();
+        WidgetPieces.Validate(profile.Template, hidden);
         ValidateColor(profile.Style.PrimaryTextColor, nameof(profile.Style.PrimaryTextColor));
         ValidateColor(profile.Style.SecondaryTextColor, nameof(profile.Style.SecondaryTextColor));
         ValidateColor(profile.Style.BackgroundColor, nameof(profile.Style.BackgroundColor));
@@ -288,7 +309,7 @@ public sealed class WidgetProfileService {
         if (!WidgetContrast.IsReadable(profile.Style.PrimaryTextColor, profile.Style.BackgroundColor)) {
             throw new ArgumentException("Primary widget text does not meet the 4.5:1 contrast requirement.");
         }
-        return profile with { Name = profile.Name.Trim(), Projection = projection };
+        return profile with { Name = profile.Name.Trim(), Projection = projection, Hidden = hidden };
     }
 
     private static void ValidateColor(string value, string name) {
@@ -300,6 +321,7 @@ public sealed class WidgetProfileService {
     private static WidgetCatalogEntry GetCatalog(WidgetTemplateKind template) => Catalog.First(item => item.Template == template);
     private static WidgetCatalogEntry Entry(WidgetTemplateKind template, string name, string[] required, string[] defaults, string[] allowed) =>
         new(template, name, required, defaults, allowed);
+    private static WidgetCatalogEntry Card(WidgetTemplateKind template, string name) => new(template, name, [], [], []);
     private static string NormalizeName(string? name, string fallback) => string.IsNullOrWhiteSpace(name) ? fallback : name.Trim();
     private static string ToKebab(string value) => string.Concat(value.Select((character, index) => char.IsUpper(character) && index > 0 ? $"-{char.ToLowerInvariant(character)}" : char.ToLowerInvariant(character).ToString()));
 }

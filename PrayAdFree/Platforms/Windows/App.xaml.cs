@@ -21,6 +21,7 @@ namespace Pray_Ad_Free.WinUI {
         private WinForms.NotifyIcon? _trayIcon;
         private WinForms.ContextMenuStrip? _trayMenu;
         private WinForms.ToolStripMenuItem? _trayExitItem;
+        private SettingsService? _settingsService;
         private WinForms.ToolStripMenuItem? _trayTestAdhanItem;
         private WinForms.ToolStripMenuItem? _trayStartWithWindowsItem;
         private Drawing.Icon? _trayIconImage;
@@ -30,6 +31,8 @@ namespace Pray_Ad_Free.WinUI {
         private bool _safeStartupMode;
         private bool _startupStabilityMarked;
         private bool _windowsNavigationAcceleratorsInstalled;
+        private FileSystemWatcher? _openRequestWatcher;
+        private static readonly string DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrayAdFree");
 
         public App() {
             Trace("WinUI.App.ctor:start");
@@ -48,7 +51,7 @@ namespace Pray_Ad_Free.WinUI {
 
         private static void RegisterNotifications() {
             Trace("WinUI.RegisterNotifications:start");
-            SetCurrentProcessExplicitAppUserModelID("com.rynex.prayer");
+            SetCurrentProcessExplicitAppUserModelID("Rynex.WithinPrayer");
             AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             Trace("WinUI.RegisterNotifications:end");
@@ -56,6 +59,13 @@ namespace Pray_Ad_Free.WinUI {
 
         private static void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args) {
             try {
+                if (args.Arguments is System.Collections.IDictionary arguments &&
+                    arguments["action"]?.ToString() == "qadaPrayed" &&
+                    arguments["prayer"]?.ToString() is { } prayer) {
+                    _ = global::Pray_Ad_Free.Services.QadaReminderActions.RecordPrayedAsync(prayer, null);
+                    return;
+                }
+
                 if (!IsControlNotificationInvocation(args)) {
                     return;
                 }
@@ -89,7 +99,7 @@ namespace Pray_Ad_Free.WinUI {
             RuntimeStabilityState.SetWindowsSafeStartupMode(_safeStartupMode);
             Trace($"WinUI.OnLaunched:start args='{args.Arguments ?? string.Empty}'");
             Trace($"WinUI.OnLaunched:safeStartupMode={_safeStartupMode}");
-            _hideOnLaunch = (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) && _backgroundModeService.IsEnabled()) ||
+            _hideOnLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) ||
                 WindowsWidgetStartupRegistration.IsCompanionLaunch(args.Arguments);
             Trace($"WinUI.OnLaunched:hideOnLaunch={_hideOnLaunch}");
 
@@ -104,6 +114,15 @@ namespace Pray_Ad_Free.WinUI {
             Trace("WinUI.OnLaunched:afterBase");
 
             try {
+                _settingsService = global::Pray_Ad_Free.App.Services?.GetService(typeof(SettingsService)) as SettingsService;
+                if (_settingsService is not null) {
+                    _settingsService.Committed += OnSettingsCommitted;
+                    OnSettingsCommitted(_settingsService, EventArgs.Empty);
+                    if (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) &&
+                        !_settingsService.Load().Notifications.RunBackgroundServiceOnWindows) {
+                        _hideOnLaunch = false;
+                    }
+                }
                 if (_safeStartupMode) {
                     Trace("WinUI.OnLaunched:skipHookBackgroundBehavior_safeMode");
                 } else {
@@ -114,7 +133,50 @@ namespace Pray_Ad_Free.WinUI {
                 Trace($"WinUI.OnLaunched:HookBackgroundBehavior:exception {ex}");
             }
 
-            _ = MarkStartupStableAfterDelayAsync();
+            try {
+                WatchOpenRequests();
+            } catch (Exception ex) {
+                Trace($"WinUI.OnLaunched:WatchOpenRequests:exception {ex}");
+            }
+
+            _ = MarkStartupStableAfterDelayAsync(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+        }
+
+        /// <summary>
+        /// The Widgets Board's "Customize" asks the app to open its widget settings (<see cref="WindowsOpenRequest"/>):
+        /// once at start, and whenever the request file appears while the app runs.
+        /// </summary>
+        private void WatchOpenRequests() {
+            Directory.CreateDirectory(DataRoot);
+            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            void Take() => dispatcher.TryEnqueue(() => _ = OpenRequestedRouteAsync());
+            _openRequestWatcher = new FileSystemWatcher(DataRoot, WindowsOpenRequest.FileName) {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite
+            };
+            _openRequestWatcher.Created += (_, _) => Take();
+            _openRequestWatcher.Renamed += (_, _) => Take();
+            _openRequestWatcher.Changed += (_, _) => Take();
+            _openRequestWatcher.EnableRaisingEvents = true;
+            Take();
+        }
+
+        private async Task OpenRequestedRouteAsync() {
+            var route = WindowsOpenRequest.TryTake(DataRoot);
+            if (route == null) return;
+            Trace($"WinUI.OpenRequest:{route}");
+            RestoreWindow();
+            for (var attempt = 0; attempt < 40; attempt++) {
+                var shell = Microsoft.Maui.Controls.Shell.Current;
+                var page = shell?.CurrentPage as MauiWebberPage
+                    ?? shell?.CurrentItem?.CurrentItem?.Navigation?.NavigationStack.LastOrDefault() as MauiWebberPage
+                    ?? Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page as MauiWebberPage;
+                if (page != null) {
+                    await page.NavigateToRouteAsync(route, TimeSpan.FromSeconds(12)).ConfigureAwait(true);
+                    return;
+                }
+                await Task.Delay(250).ConfigureAwait(true);
+            }
+            Trace("WinUI.OpenRequest:noWebPage");
         }
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -197,7 +259,7 @@ namespace Pray_Ad_Free.WinUI {
         }
 
         private static MauiWebberPage? TryGetCurrentMauiWebberPage() {
-            var shell = Shell.Current;
+            var shell = Microsoft.Maui.Controls.Shell.Current;
             if (shell == null) {
                 return null;
             }
@@ -252,7 +314,7 @@ namespace Pray_Ad_Free.WinUI {
 
             _trayIcon = new WinForms.NotifyIcon {
                 Icon = _trayIconImage,
-                Text = "Pray Ad Free",
+                Text = "Within Prayer",
                 Visible = true,
                 ContextMenuStrip = _trayMenu
             };
@@ -291,13 +353,22 @@ namespace Pray_Ad_Free.WinUI {
         }
 
         private void OnTrayStartWithWindowsClicked(object? sender, EventArgs e) {
-            if (_trayStartWithWindowsItem == null) {
+            if (_trayStartWithWindowsItem == null || _settingsService is null) {
                 return;
             }
 
-            var requested = _trayStartWithWindowsItem.Checked;
-            var applied = _backgroundModeService.SetEnabled(requested);
-            _trayStartWithWindowsItem.Checked = applied;
+            var settings = _settingsService.Load();
+            _settingsService.Save(settings with {
+                Notifications = settings.Notifications with { RunBackgroundServiceOnWindows = _trayStartWithWindowsItem.Checked }
+            });
+            _trayStartWithWindowsItem.Checked = _backgroundModeService.IsEnabled();
+        }
+
+        private void OnSettingsCommitted(object? sender, EventArgs e) {
+            if (_settingsService is not null &&
+                !_backgroundModeService.SetEnabled(_settingsService.Load().Notifications.RunBackgroundServiceOnWindows)) {
+                Trace("WinUI.BackgroundStartup:couldNotApplyPreference");
+            }
         }
 
         private void OnTrayExitClicked(object? sender, EventArgs e) {
@@ -394,7 +465,7 @@ namespace Pray_Ad_Free.WinUI {
             Trace("WinUI.DisposeTrayIcon:end");
         }
 
-        private async Task MarkStartupStableAfterDelayAsync() {
+        private async Task MarkStartupStableAfterDelayAsync(Microsoft.UI.Dispatching.DispatcherQueue dispatcher) {
             if (_startupStabilityMarked) {
                 return;
             }
@@ -408,6 +479,15 @@ namespace Pray_Ad_Free.WinUI {
                 _startupStabilityMarked = true;
                 WindowsStartupSafety.MarkStartupStable();
                 Trace("WinUI.StartupStable:markerCleared");
+                dispatcher.TryEnqueue(() => {
+                    if (_trayIcon is null && !_isExitRequested) {
+                        try {
+                            HookBackgroundBehavior();
+                        } catch (Exception ex) {
+                            Trace($"WinUI.StartupStable:HookBackgroundBehavior:exception {ex}");
+                        }
+                    }
+                });
             } catch (Exception ex) {
                 Trace($"WinUI.StartupStable:exception {ex}");
             }

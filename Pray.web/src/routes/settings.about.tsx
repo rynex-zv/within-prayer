@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
-import { Mail, Phone, Globe, Bug, DownloadCloud, DatabaseZap } from "lucide-react";
+import { Mail, Globe, Bug, DownloadCloud, DatabaseZap, ShieldCheck } from "lucide-react";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
@@ -143,7 +143,7 @@ function AboutPage() {
       <SettingsHeader title={t("about")} />
       <div className="flex flex-col gap-3">
         <Card className="text-center">
-          <div className="text-2xl font-bold">{info.name}</div>
+          <div className="text-2xl font-bold" dir="auto">{t("AppTitle")}</div>
           <p className="mt-1 text-sm text-muted-foreground">{info.tagline}</p>
           {webVersion ? <p className="mt-2 text-xs text-muted-foreground" data-selector-name="about:web-version" dir="ltr">{formatWebVersionLabel(t, webVersion)}</p> : null}
           {webUpdate.status === "ready" || webUpdate.status === "applying" || (webUpdate.status === "error" && webUpdate.availableVersion) ? (
@@ -163,7 +163,10 @@ function AboutPage() {
           {webUpdate.error ? <p role="status" data-selector-name="about:web-update-error" className="mt-2 text-sm text-destructive">{t('webUpdateFailed')}</p> : null}
         </Card>
         <Card className="space-y-2 text-sm">
-          <p>{info.privacy}</p>
+          <Link to="/settings/privacy" data-selector-name="about:privacy" className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
+            <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+            {t("privacyPolicy")}
+          </Link>
           <p>{info.source}</p>
           <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
@@ -172,7 +175,6 @@ function AboutPage() {
           <div className="text-sm font-semibold">{info.contact}</div>
           <div className="space-y-1 text-sm">
             <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.email}</bdi></div>
-            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.phone}</bdi></div>
             <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.website}</bdi></div>
             <p className="text-xs text-muted-foreground">{info.websiteNote}</p>
           </div>
@@ -198,7 +200,6 @@ function AboutPage() {
         </Card>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => platformIntents.openEmail(info.email)} className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Mail className="h-4 w-4" /> {t("emailRynex")}</button>
-          <button onClick={() => platformIntents.call(info.phone)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Phone className="h-4 w-4" /> {t("callRynex")} <bdi dir="ltr">{info.phone}</bdi></button>
           <button onClick={() => platformIntents.openUrl(info.website)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Globe className="h-4 w-4" /> {t("openWebsite")}</button>
           <button onClick={() => platformIntents.reportIssue()} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Bug className="h-4 w-4" /> {t("report")}</button>
           <DownloadControl state={downloadState} label={t} />
@@ -242,14 +243,11 @@ function AboutPage() {
 }
 
 type AboutSnapshot = {
-  name: string;
   tagline: string;
-  privacy: string;
   source: string;
   maintainer: string;
   contact: string;
   email: string;
-  phone: string;
   website: string;
   websiteNote: string;
   remoteWebUrl: string;

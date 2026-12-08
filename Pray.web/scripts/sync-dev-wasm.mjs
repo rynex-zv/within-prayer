@@ -9,11 +9,9 @@ const webRoot = process.cwd();
 const repoRoot = resolve(webRoot, '..');
 const publishFramework = resolve(repoRoot, 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
 const devFramework = resolve(webRoot, 'wasm', '_framework');
-// Core also embeds the i18n files that live in the MAUI project (see PrayAdFree.Core.csproj).
 const sourceRoots = [
   resolve(repoRoot, 'PrayAdFree.Core'),
   resolve(repoRoot, 'PrayAdFree.WebBridge'),
-  resolve(repoRoot, 'PrayAdFree', 'Resources', 'Raw', 'i18n'),
 ];
 
 if (String(process.env.PRAY_WEB_SKIP_DOTNET ?? '') === '1') {

@@ -12,7 +12,19 @@ public sealed partial class WidgetParityTests {
 
     // Profile IDs are random GUIDs and previews contain the ticking clock; neither differs by platform.
     private static string Stable(object? value) {
-        var text = JsonSerializer.SerializeToNode(value)?.ToJsonString() ?? "null";
+        var node = JsonSerializer.SerializeToNode(value);
+        // The moon and the sky guides are worked out for the exact instant, so two calls a moment apart differ slightly (like the clocks).
+        static void DropMoon(System.Text.Json.Nodes.JsonNode? item) {
+            if (item is System.Text.Json.Nodes.JsonObject obj) {
+                obj.Remove("Moon");
+                obj.Remove("Sky");
+                foreach (var (_, child) in obj.ToList()) DropMoon(child);
+            } else if (item is System.Text.Json.Nodes.JsonArray array) {
+                foreach (var child in array) DropMoon(child);
+            }
+        }
+        DropMoon(node);
+        var text = node?.ToJsonString() ?? "null";
         text = Guid32().Replace(text, "<id>");
         return Clock().Replace(text, "<clock>");
     }

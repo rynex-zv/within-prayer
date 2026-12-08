@@ -55,7 +55,8 @@ if (wasmClient.includes("localStorage") || wasmClient.includes("persistState")) 
 const browserBackend = fs.readFileSync(path.join(src, "native/browserAppBackend.ts"), "utf8");
 const calendarRoute = fs.readFileSync(path.join(src, "routes/calendar.tsx"), "utf8");
 const cacheReset = fs.readFileSync(path.join(src, "lib/siteDataReset.ts"), "utf8");
-if (browserBackend.includes("localStorage.setItem")) {
+// The crash journal (per-tab keys) is the only localStorage write; the legacy state keys are read-only inputs.
+if (/localStorage\.setItem\(\s*["'`](pray\.web\.core\.state|prayer-companion:app-state:v1)/.test(browserBackend) || (browserBackend.match(/localStorage\.setItem\(/g) ?? []).length > 1) {
   console.error("Legacy localStorage keys are migration inputs only and must never be written.");
   process.exit(1);
 }

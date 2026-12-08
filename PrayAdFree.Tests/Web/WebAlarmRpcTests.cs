@@ -22,7 +22,7 @@ public sealed class WebAlarmRpcTests {
 
         Assert.False(snapshot.GetProperty("isActive").GetBoolean());
         Assert.False(snapshot.GetProperty("canSnooze").GetBoolean());
-        Assert.False(string.IsNullOrWhiteSpace(
-            snapshot.GetProperty("labels").GetProperty("noActiveAlarm").GetString()));
+        // The alarm page's texts come from the interface's own language file, not from the snapshot.
+        Assert.False(snapshot.TryGetProperty("labels", out _));
     }
 }
