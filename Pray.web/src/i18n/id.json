@@ -1153,5 +1153,8 @@
   "adhanSoundAutoplayHint": "Agar berbunyi tanpa ketukan, izinkan putar otomatis (suara) untuk situs ini di pengaturan situs browser Anda.",
   "adhanSoundAllowButton": "Izinkan suara",
   "advanced": "Lanjutan",
-  "advancedHint": "Alat perawatan dan pengembang. Biasanya Anda tidak memerlukannya."
+  "advancedHint": "Alat perawatan dan pengembang. Biasanya Anda tidak memerlukannya.",
+  "yourLocation": "Lokasi Anda",
+  "changeLocation": "Ubah lokasi",
+  "chooseCity": "Pilih kota"
 }
