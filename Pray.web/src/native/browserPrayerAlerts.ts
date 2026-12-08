@@ -30,7 +30,7 @@ type TabMessage =
   | { t: "state"; from: string; active: boolean }
   | { t: "active"; from: string }
   | { t: "bye"; from: string }
-  | { t: "play"; from: string; to: string; id: string; ring: BrowserAlertRing }
+  | { t: "play"; from: string; to: string; id: string; sentAt: number; ring: BrowserAlertRing }
   | { t: "played"; to: string; id: string; ok: boolean }
   | { t: "pending"; ring: BrowserAlertRing; until: number }
   | { t: "heard"; tag: string }
@@ -47,7 +47,8 @@ const SNOOZE_MINUTES = 10; // the native apps' "Remind me after 10 minutes"
 const RELOAD_MS = 30 * 60 * 1000; // re-read the plan: midnight rollover, DST, missed changes
 const LATE_TOLERANCE_MS = 2 * 60 * 1000; // a throttled background timer may wake late; older alerts are skipped
 const MAX_TIMER_MS = 10 * 60 * 1000; // browsers clamp long timers in background tabs; re-arm in short hops
-const PLAY_ANSWER_MS = 2000; // how long the leader waits for another tab to say it started the sound
+const PLAY_ANSWER_MS = 2000; // how long the leader waits for another tab to take the sound
+const PLAY_ACCEPT_MS = 1500; // a request older than this is refused: the leader may already have given up and played
 const PENDING_MS = 15 * 60 * 1000; // a blocked adhan still starts on a tap within this time (or until Stop)
 
 const CHANNEL_NAME = "pray-alerts:v1";
@@ -277,7 +278,7 @@ function askTabToPlay(tab: string, ring: BrowserAlertRing): Promise<boolean> {
     };
     const timeout = window.setTimeout(() => done(false), PLAY_ANSWER_MS);
     playAnswers.set(id, done);
-    post({ t: "play", from: TAB_ID, to: tab, id, ring });
+    post({ t: "play", from: TAB_ID, to: tab, id, sentAt: Date.now(), ring });
   });
 }
 
@@ -340,7 +341,14 @@ function onTabMessage(message: TabMessage): void {
       break;
     case "play":
       if (message.to !== TAB_ID) break;
-      void playHere(message.ring).then((ok) => post({ t: "played", to: message.from, id: message.id, ok }));
+      // Answer before loading the sound (a background tab can take seconds to read the file), so the leader never
+      // gives up and plays too; a late request is refused for the same reason. This tab owns the sound from here.
+      if (!hasBeenActive() || Date.now() - message.sentAt > PLAY_ACCEPT_MS) {
+        post({ t: "played", to: message.from, id: message.id, ok: false });
+        break;
+      }
+      post({ t: "played", to: message.from, id: message.id, ok: true });
+      void playHere(message.ring).then((ok) => { if (!ok) holdUntilTap(message.ring); });
       break;
     case "played":
       if (message.to === TAB_ID) playAnswers.get(message.id)?.(message.ok);
