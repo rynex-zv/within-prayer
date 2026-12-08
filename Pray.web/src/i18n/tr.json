@@ -1197,5 +1197,13 @@
   "changeCalculation": "Hesaplamayı değiştir",
   "adhanSounds": "Ezan sesleri",
   "adhanSoundsSub": "Uygulama sesi, indirmeler ve sizinkiler",
-  "adhanSoundsIntro": "Burada seçilen ses, kendi sesi olmayan her namazda çalınır. Ona bir ses vermek için Bugün'de bir namaza dokunun."
+  "adhanSoundsIntro": "Burada seçilen ses, kendi sesi olmayan her namazda çalınır. Ona bir ses vermek için Bugün'de bir namaza dokunun.",
+  "edit": "Düzenle",
+  "tasbihEditTitle": "Tesbihi düzenle",
+  "tasbihRemovePreset": "Bu grubu sil",
+  "tasbihAddPhrase": "Zikir ekle",
+  "tasbihNewPreset": "Yeni grup",
+  "alarmAdhkarEdit": "Ezan ekranındaki zikirler",
+  "alarmAdhkarNoneOn": "Açık zikir yok.",
+  "alarmAdhkarPreviewHint": "Ezan okunduğunda aşağıda açık olan zikirlerden biri burada görünür."
 }

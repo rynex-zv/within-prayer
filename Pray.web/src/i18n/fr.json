@@ -1197,5 +1197,13 @@
   "changeCalculation": "Changer le calcul",
   "adhanSounds": "Sons de l'adhan",
   "adhanSoundsSub": "Son de l'app, téléchargements et les vôtres",
-  "adhanSoundsIntro": "Le son choisi ici est joué pour chaque prière qui n'a pas le sien. Touchez une prière dans Aujourd'hui pour lui en donner un."
+  "adhanSoundsIntro": "Le son choisi ici est joué pour chaque prière qui n'a pas le sien. Touchez une prière dans Aujourd'hui pour lui en donner un.",
+  "edit": "Modifier",
+  "tasbihEditTitle": "Modifier le tasbih",
+  "tasbihRemovePreset": "Supprimer ce groupe",
+  "tasbihAddPhrase": "Ajouter une phrase",
+  "tasbihNewPreset": "Nouveau groupe",
+  "alarmAdhkarEdit": "Adhkar sur l'écran de l'adhan",
+  "alarmAdhkarNoneOn": "Aucun adhkar n'est activé.",
+  "alarmAdhkarPreviewHint": "Quand l'adhan retentit, l'un des adhkar activés ci-dessous s'affiche ici."
 }

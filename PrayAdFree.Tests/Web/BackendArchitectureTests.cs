@@ -340,7 +340,7 @@ public sealed class BackendArchitectureTests {
         var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
         var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
         var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.notifications.tsx"));
-        var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.tasbih.tsx"));
+        var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "tasbih_.edit.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
 
         Assert.Contains("Array.isArray(data.countries)", locations, StringComparison.Ordinal);
