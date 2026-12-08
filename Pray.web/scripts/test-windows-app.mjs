@@ -140,7 +140,7 @@ try {
     ["/settings/locations", /Country|Locations/],
     ["/settings/theme", /Theme|Language/],
     ["/settings/alerts", /Alerts|Adhan|Notification/],
-    ["/alarm/adhkar", /Adhkar|Adhan screen|Alarm/i],
+    ["/settings/adhkar", /Adhkar|Adhan screen|Alarm/i],
   ]) {
     await go(page, route);
     const text = await page.locator("body").innerText();

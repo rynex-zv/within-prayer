@@ -72,6 +72,7 @@
   "AlarmReminderEnable": "Activer",
   "AlarmReminderNewPlaceholder": "Ajouter un rappel ou invocation",
   "alarmReminders": "Adhkar de l'écran de l'adhan",
+  "alarmRemindersSub": "Ce qu’affiche l’écran de l’adhan pendant qu’il retentit",
   "AlarmRemindersBuiltIn": "Rappels integres",
   "AlarmRemindersTitle": "Rappels et invocations",
   "AlarmRemindersUser": "Vos rappels et invocations",

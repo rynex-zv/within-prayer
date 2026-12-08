@@ -152,7 +152,7 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
                 {t("manageAdhanSounds")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
               </Link>
-              <Link to="/alarm/adhkar" data-selector-name="prayer:adhkar" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+              <Link to="/settings/adhkar" data-selector-name="prayer:adhkar" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
                 {t("alarmAdhkarEdit")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
               </Link>

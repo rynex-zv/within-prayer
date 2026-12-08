@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { AlarmClock, Minus, Plus } from "lucide-react";
 
 import { PageLog } from "@/components/PageLog";
@@ -85,21 +85,9 @@ function AlarmPage() {
     );
   }
 
-  if (!data.isActive) {
-    return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-5 text-center" data-selector-name="alarm:inactive">
-        <div className="flex w-full items-center justify-end"><PageLog page="alarm" /></div>
-        <AlarmClock className="h-20 w-20 text-primary" aria-hidden="true" />
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
-          <h1 className="mt-2 text-2xl font-bold">{labels.noActiveAlarm}</h1>
-        </div>
-        <Link to="/alarm/adhkar" data-selector-name="alarm:edit-adhkar" className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
-          {L.alarmAdhkarEdit}
-        </Link>
-      </div>
-    );
-  }
+  // The adhan screen exists only while an adhan rings: with nothing ringing (opened by hand, or just stopped) it
+  // hands the app back to Today instead of showing an empty alarm page.
+  if (!data.isActive) return <Navigate to="/" replace />;
 
   const delayLabel = labels.delayTemplate.replace("{0}", String(delayMinutes));
   const canDecrease = data.canSnooze && delayMinutes > data.minDelayMinutes && !submitting;
