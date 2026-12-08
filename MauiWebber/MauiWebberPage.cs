@@ -101,12 +101,26 @@ public class MauiWebberPage : ContentPage {
         _ = DrainSensorSamplesAsync();
     }
 
+    // A script whose page reloads before it answers never completes. Without a limit the single-flight flag stayed
+    // set for the life of the process, every later sample was dropped and the Qibla page reported "no compass".
+    private static readonly TimeSpan SensorDispatchTimeout = TimeSpan.FromSeconds(1);
+    private bool _sensorTimeoutLogged;
+
     private async Task DrainSensorSamplesAsync() {
         try {
             while (Interlocked.Exchange(ref _pendingSensorSample, null) is { } sample) {
                 var json = JsonSerializer.Serialize(sample, JsonOptions);
                 var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:sensor',{{detail:{json}}}));";
-                await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
+                try {
+                    await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script))
+                        .WaitAsync(SensorDispatchTimeout).ConfigureAwait(false);
+                } catch (TimeoutException) {
+                    // Abandon this sample and keep going with the newest one; log once, not at sensor rate.
+                    if (!_sensorTimeoutLogged) {
+                        _sensorTimeoutLogged = true;
+                        _logger.Log("MauiWebber.SensorDispatch", "timeout; sample abandoned");
+                    }
+                }
             }
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.SensorDispatch");
