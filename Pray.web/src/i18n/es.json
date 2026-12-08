@@ -1210,10 +1210,14 @@
   "homeEditTitle": "Editar inicio",
   "homeMoreOptions": "Más opciones",
   "homeEditingOtherDevice": "Estás editando el diseño de {0}, no el de este dispositivo.",
-  "alertsAndSystem": "Alertas y sistema",
-  "alertsAndSystemSub": "Permisos, sonidos del adhan, recordatorios y vibración",
+  "alertsAndSystem": "Alertas",
+  "alertsAndSystemSub": "Tipo de alerta, vibración, recordatorios, pantalla de bloqueo",
   "alertsIntro": "Ajustes de alertas de toda la app. Para cambiar la alerta de una oración, toca su campana o su nombre en Hoy.",
-  "alertsAdhanSection": "Adhan y vibración",
+  "alertsAdhanSection": "Tipo de alerta y vibración",
   "alertsWindowsSection": "Windows",
-  "imsakExtraOffset": "Imsak está movido {0} minutos extra por un ajuste anterior."
+  "imsakExtraOffset": "Imsak está movido {0} minutos extra por un ajuste anterior.",
+  "durationMinutes": "{0} min",
+  "durationHoursMinutes": "{0} h {1} min",
+  "permissionWarning": "Puede que el adhan no suene: {0} no permitido.",
+  "permissionWarningFix": "Arreglar"
 }

@@ -1210,10 +1210,14 @@
   "homeEditTitle": "Edit Home",
   "homeMoreOptions": "More options",
   "homeEditingOtherDevice": "You are editing the {0} layout, not this device's.",
-  "alertsAndSystem": "Alerts & system",
-  "alertsAndSystemSub": "Permissions, adhan sounds, reminders and vibration",
+  "alertsAndSystem": "Alerts",
+  "alertsAndSystemSub": "Alert kind, vibration, reminders, lock screen",
   "alertsIntro": "App-wide alert settings. To change one prayer's alert, tap its bell or its name on Today.",
-  "alertsAdhanSection": "Adhan and vibration",
+  "alertsAdhanSection": "Alert kind and vibration",
   "alertsWindowsSection": "Windows",
-  "imsakExtraOffset": "Imsak is moved {0} extra minutes by an earlier setting."
+  "imsakExtraOffset": "Imsak is moved {0} extra minutes by an earlier setting.",
+  "durationMinutes": "{0}m",
+  "durationHoursMinutes": "{0}h {1}m",
+  "permissionWarning": "The adhan may not sound: {0} not allowed.",
+  "permissionWarningFix": "Fix"
 }
