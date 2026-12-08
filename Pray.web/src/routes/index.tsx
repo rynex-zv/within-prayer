@@ -5,7 +5,7 @@ import { Card, CardTitle } from "@/components/Card";
 import { RefreshCw, MapPin, Share2, ChevronDown } from "lucide-react";
 import { LocationSheet } from "@/components/LocationSheet";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -54,8 +54,8 @@ function HomePage() {
 }
 
 /** The place name: one tap opens the location sheet, so where the times are for is changed where it is shown. */
-function LocationButton({ title, className, iconClassName, children }: {
-  title: string; className?: string; iconClassName?: string; children?: ReactNode;
+function LocationButton({ title, className, iconClassName, textClassName }: {
+  title: string; className?: string; iconClassName?: string; textClassName?: string;
 }) {
   const L = useAppLabels();
   return (
@@ -64,11 +64,14 @@ function LocationButton({ title, className, iconClassName, children }: {
       search={{ location: true }}
       aria-label={`${L("changeLocation")}: ${title}`}
       data-selector-name="today:location"
-      className={cn("group -mx-1.5 flex min-w-0 max-w-full items-center gap-2 rounded-xl px-1.5 py-0.5 text-start hover:bg-muted/60", className)}
+      className={cn("group -mx-1.5 flex min-w-0 max-w-full items-start gap-2 rounded-xl px-1.5 py-0.5 text-start hover:bg-muted/60", className)}
     >
-      <MapPin aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-primary", iconClassName)} />
-      <span className="min-w-0 break-words">{children}</span>
-      <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+      <MapPin aria-hidden="true" className={cn("mt-[0.2em] h-4 w-4 shrink-0 text-primary", iconClassName)} />
+      {/* The arrow sits inline after the last word, so a name that wraps keeps it at its end instead of floating beside it. */}
+      <span className={cn("min-w-0 break-words", textClassName)}>
+        <bdi>{title}</bdi>
+        <ChevronDown aria-hidden="true" className="ms-1 inline-block h-4 w-4 align-middle text-muted-foreground group-hover:text-foreground" />
+      </span>
     </Link>
   );
 }
@@ -87,7 +90,7 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
         <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
         <p className="text-sm text-muted-foreground md:text-base">{today?.hijriDate}</p>
         {today?.locationTitle ? (
-          <LocationButton title={today.locationTitle} className="self-start text-sm text-muted-foreground">{today.locationTitle}</LocationButton>
+          <LocationButton title={today.locationTitle} className="self-start" textClassName="text-sm text-muted-foreground" />
         ) : null}
       </header>
       {layout.items.length ? (
@@ -219,9 +222,7 @@ function TodayPage() {
 
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-6 py-4">
           <div className="min-w-0">
-            <LocationButton title={data.locationTitle} iconClassName="h-5 w-5">
-              <h1 className="text-2xl font-bold">{data.locationTitle}</h1>
-            </LocationButton>
+            <h1><LocationButton title={data.locationTitle} iconClassName="h-5 w-5" textClassName="text-2xl font-bold" /></h1>
             <div className="ps-7">
               <p className="text-base text-muted-foreground">{data.gregorianDate} · {data.hijriDate}</p>
               {locationRuntime.source ? (
@@ -308,9 +309,7 @@ function TodayPage() {
 
       <Card className="flex items-center justify-between">
         <div className="min-w-0">
-          <LocationButton title={data.locationTitle}>
-            <span className="font-semibold">{data.locationTitle}</span>
-          </LocationButton>
+          <LocationButton title={data.locationTitle} textClassName="font-semibold" />
           <div className="ps-6">
             <div className="text-xs text-muted-foreground">{data.gregorianDate}</div>
             <div className="text-xs text-muted-foreground">{data.hijriDate}</div>

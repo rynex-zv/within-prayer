@@ -76,10 +76,11 @@ public static class WebCatalog {
         .OrderBy(item => item.Name)
         .ToArray();
 
+    /// <summary>Texts are language-file keys (Pray.web/src/i18n), translated when the projection is built.</summary>
     public static IReadOnlyList<WebPermissionItem> BrowserPermissionItems { get; } = new[] {
-        new WebPermissionItem("location", "Location", "critical", "Browser geolocation can be requested here.", "Manual entry", "Available", "Grant"),
-        new WebPermissionItem("notifications", "Notifications", "critical", "Browser notifications can be requested here.", "In-app messages", "Available", "Grant"),
-        new WebPermissionItem("background", "Background activity", "optional", "Background native alarms are not available in browser web.", "Foreground only", "Not available", "Unavailable")
+        new WebPermissionItem("location", "webPermLocation", "critical", "webPermLocationDescription", "webPermLocationFallback", "webPermAvailable", "webPermGrant"),
+        new WebPermissionItem("notifications", "webPermNotifications", "critical", "webPermNotificationsDescription", "webPermNotificationsFallback", "webPermAvailable", "webPermGrant"),
+        new WebPermissionItem("background", "webPermBackground", "optional", "webPermBackgroundDescription", "webPermBackgroundFallback", "webPermNotAvailable", "webPermUnavailable")
     };
 
     public static WebAboutInfo AboutInfo { get; } = new(

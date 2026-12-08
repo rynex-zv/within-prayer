@@ -1156,5 +1156,18 @@
   "advancedHint": "Alat perawatan dan pengembang. Biasanya Anda tidak memerlukannya.",
   "yourLocation": "Lokasi Anda",
   "changeLocation": "Ubah lokasi",
-  "chooseCity": "Pilih kota"
+  "chooseCity": "Pilih kota",
+  "webPermLocation": "Lokasi",
+  "webPermLocationDescription": "Mengizinkan browser memakai lokasi Anda untuk waktu salat dan kiblat.",
+  "webPermLocationFallback": "Tanpa ini Anda bisa memilih kota secara manual.",
+  "webPermNotifications": "Notifikasi",
+  "webPermNotificationsDescription": "Mengizinkan browser memberi tahu waktu salat selama situs ini terbuka.",
+  "webPermNotificationsFallback": "Tanpa ini, pesan hanya muncul di dalam aplikasi.",
+  "webPermBackground": "Aktivitas latar belakang",
+  "webPermBackgroundDescription": "Browser tidak bisa membunyikan azan saat situs ditutup. Pasang aplikasinya untuk itu.",
+  "webPermBackgroundFallback": "Hanya berjalan saat situs terbuka.",
+  "webPermAvailable": "Tersedia",
+  "webPermNotAvailable": "Tidak tersedia",
+  "webPermGrant": "Izinkan",
+  "webPermUnavailable": "Tidak tersedia"
 }

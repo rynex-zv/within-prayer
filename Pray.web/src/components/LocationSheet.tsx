@@ -134,7 +134,8 @@ function LocationForm() {
 
   return (
     <div className="flex flex-col gap-3">
-      <StatusLine selectorName="locations:status" value={t(`status_${status}`)} />
+      {/* Only says something when there is news (saving, saved, an error): an idle "ready" box was noise. */}
+      {status !== "ready" ? <StatusLine selectorName="locations:status" value={t(`status_${status}`)} /> : null}
       {data.vpnWarning ? (
         <div data-selector-name="locations:vpn-warning" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {t("vpnWarning")}
