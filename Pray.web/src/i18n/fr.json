@@ -338,6 +338,7 @@
   "PermissionCategory_Optional": "Optionnel",
   "permissionMissing": "Autorisation de localisation requise",
   "permissions": "Autorisations",
+  "permissionsSub": "Ce que l’app peut faire, et ce qu’il manque à l’adhan",
   "PermissionsAlarmMode_ApproximateFallback": "Approximation seulement",
   "PermissionsAlarmMode_ControlNotificationOnly": "Notification a 3 boutons",
   "PermissionsAlarmMode_FullSupport": "Prise en charge complete",

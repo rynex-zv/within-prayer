@@ -12,7 +12,7 @@ function PermissionsPage() {
   const t = useAppLabels();
   return (
     <div className="flex flex-col gap-3">
-      <SettingsHeader title={t("permissions")} logPage="settings.permissions" backTo="/" />
+      <SettingsHeader title={t("permissions")} logPage="settings.permissions" />
       <PermissionsSection />
     </div>
   );

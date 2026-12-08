@@ -338,6 +338,7 @@
   "PermissionCategory_Optional": "تحسينية",
   "permissionMissing": "إذن الموقع مطلوب",
   "permissions": "الأذونات",
+  "permissionsSub": "ما سمحت به للتطبيق، وما ينقص الأذان",
   "PermissionsAlarmMode_ApproximateFallback": "تقريبي فقط",
   "PermissionsAlarmMode_ControlNotificationOnly": "إشعار بثلاثة أزرار",
   "PermissionsAlarmMode_FullSupport": "دعم كامل",

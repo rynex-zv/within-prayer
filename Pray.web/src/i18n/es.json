@@ -338,6 +338,7 @@
   "PermissionCategory_Optional": "Opcional",
   "permissionMissing": "Se necesita permiso de ubicación",
   "permissions": "Permisos",
+  "permissionsSub": "Lo que la app puede hacer y lo que aún necesita el adhan",
   "PermissionsAlarmMode_ApproximateFallback": "Solo aproximado",
   "PermissionsAlarmMode_ControlNotificationOnly": "Notificacion de 3 botones",
   "PermissionsAlarmMode_FullSupport": "Soporte completo",
