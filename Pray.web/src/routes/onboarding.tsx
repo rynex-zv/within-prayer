@@ -239,6 +239,7 @@ function OnboardingPage() {
                       </div>
                       {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}</span> : null}
                     </div>
+                    {isPermissionGranted(permission) || permission.permissionState === "unsupported" ? null : (
                     <button
                       type="button"
                       disabled={requestingPermission !== null || permission.action?.toLowerCase() === "unavailable" || permission.permissionState === "unsupported"}
@@ -264,6 +265,7 @@ function OnboardingPage() {
                     >
                       {t("grantPermissions")}
                     </button>
+                    )}
                   </div>
                 ))}
               </div>

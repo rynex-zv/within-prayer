@@ -338,6 +338,7 @@
   "PermissionCategory_Optional": "Opsional",
   "permissionMissing": "Izin lokasi diperlukan",
   "permissions": "Izin",
+  "permissionsSub": "Yang boleh dilakukan aplikasi, dan yang masih dibutuhkan azan",
   "PermissionsAlarmMode_ApproximateFallback": "Hanya perkiraan",
   "PermissionsAlarmMode_ControlNotificationOnly": "Notifikasi 3 tombol",
   "PermissionsAlarmMode_FullSupport": "Dukungan penuh",
