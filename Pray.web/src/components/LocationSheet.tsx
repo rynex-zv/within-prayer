@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Sheet } from "@/components/Sheet";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { PlacePicker, type PickerPlace } from "@/components/PlacePicker";
 import { CoordinateInput } from "@/components/CoordinateInput";
@@ -7,7 +8,7 @@ import { SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFo
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { platformIntents, updateSettingsSection } from "@/client/applicationClient";
-import { confirmAppLocation, useAppStore } from "@/state/appStore";
+import { confirmAppLocation } from "@/state/appStore";
 
 type Country = { code: string; name: string; cities: string[] };
 type LocationSettings = {
@@ -35,38 +36,10 @@ type LocationConfirmation = { value: LocationSettings; calculated?: LocationSett
  */
 export function LocationSheet({ onClose }: { onClose: () => void }) {
   const t = useAppLabels();
-  const direction = useAppStore((state) => state.direction);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-background/60 backdrop-blur-sm md:items-stretch md:justify-end"
-      onClick={onClose}
-      data-selector-name="locations:sheet"
-      dir={direction}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="location-sheet-title"
-        className="safe-bottom flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl md:h-full md:max-h-none md:w-[28rem] md:max-w-none md:rounded-none md:border-y-0 md:border-e-0"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 id="location-sheet-title" className="text-lg font-bold">{t("yourLocation")}</h2>
-          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-muted" aria-label={t("close")} data-selector-name="locations:close">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4" data-selector-name="locations:page">
-          <LocationForm />
-        </div>
-      </div>
-    </div>
+    <Sheet title={t("yourLocation")} onClose={onClose} selectorName="locations">
+      <LocationForm />
+    </Sheet>
   );
 }
 

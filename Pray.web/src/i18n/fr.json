@@ -1169,5 +1169,20 @@
   "webPermAvailable": "Disponible",
   "webPermNotAvailable": "Non disponible",
   "webPermGrant": "Autoriser",
-  "webPermUnavailable": "Indisponible"
+  "webPermUnavailable": "Indisponible",
+  "prayerAlert_adhan": "Adhan",
+  "prayerAlert_vibrate": "Vibreur",
+  "prayerAlert_off": "Aucune alerte",
+  "prayerAlertTapToChange": "Touchez pour changer",
+  "prayerAlertWhenItsTime": "À l'heure de la prière",
+  "prayerAlertHint_adhan": "L'adhan retentit au début de cette prière.",
+  "prayerAlertHint_vibrate": "Une notification silencieuse qui vibre seulement.",
+  "prayerAlertHint_off": "Vous ne recevrez aucune alerte pour cette prière.",
+  "prayerAlertNoAdhan": "Il n'y a pas d'adhan à cette heure.",
+  "prayerTimeAdjust": "Ajuster l'heure",
+  "prayerTimeAdjustHint": "Avancez ou retardez cette prière de quelques minutes pour suivre votre mosquée.",
+  "prayerSoundAppDefault": "Son de l'application",
+  "status_testNotification": "Test envoyé, il arrive dans quelques secondes.",
+  "status_testAlarm": "Test d'alarme envoyé, il arrive dans quelques secondes.",
+  "status_testQadaNotification": "Test du rappel de qada envoyé, il arrive dans quelques secondes."
 }

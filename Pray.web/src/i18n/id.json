@@ -1169,5 +1169,20 @@
   "webPermAvailable": "Tersedia",
   "webPermNotAvailable": "Tidak tersedia",
   "webPermGrant": "Izinkan",
-  "webPermUnavailable": "Tidak tersedia"
+  "webPermUnavailable": "Tidak tersedia",
+  "prayerAlert_adhan": "Azan",
+  "prayerAlert_vibrate": "Getar",
+  "prayerAlert_off": "Tanpa peringatan",
+  "prayerAlertTapToChange": "Ketuk untuk mengubah",
+  "prayerAlertWhenItsTime": "Saat waktunya tiba",
+  "prayerAlertHint_adhan": "Azan berbunyi saat waktu salat ini masuk.",
+  "prayerAlertHint_vibrate": "Notifikasi senyap yang hanya bergetar.",
+  "prayerAlertHint_off": "Anda tidak akan mendapat peringatan untuk salat ini.",
+  "prayerAlertNoAdhan": "Tidak ada azan untuk waktu ini.",
+  "prayerTimeAdjust": "Sesuaikan waktu",
+  "prayerTimeAdjustHint": "Majukan atau mundurkan salat ini beberapa menit agar sama dengan masjid Anda.",
+  "prayerSoundAppDefault": "Suara aplikasi",
+  "status_testNotification": "Tes terkirim, akan tiba dalam beberapa detik.",
+  "status_testAlarm": "Tes alarm terkirim, akan tiba dalam beberapa detik.",
+  "status_testQadaNotification": "Tes pengingat qada terkirim, akan tiba dalam beberapa detik."
 }

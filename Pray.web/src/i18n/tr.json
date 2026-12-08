@@ -1169,5 +1169,20 @@
   "webPermAvailable": "Kullanılabilir",
   "webPermNotAvailable": "Kullanılamaz",
   "webPermGrant": "İzin ver",
-  "webPermUnavailable": "Kullanılamaz"
+  "webPermUnavailable": "Kullanılamaz",
+  "prayerAlert_adhan": "Ezan",
+  "prayerAlert_vibrate": "Titreşim",
+  "prayerAlert_off": "Uyarı yok",
+  "prayerAlertTapToChange": "Değiştirmek için dokunun",
+  "prayerAlertWhenItsTime": "Vakit girince",
+  "prayerAlertHint_adhan": "Bu namazın vakti girince ezan okunur.",
+  "prayerAlertHint_vibrate": "Yalnızca titreyen sessiz bir bildirim.",
+  "prayerAlertHint_off": "Bu namaz için hiçbir uyarı almazsınız.",
+  "prayerAlertNoAdhan": "Bu vakit için ezan yok.",
+  "prayerTimeAdjust": "Vakti ayarla",
+  "prayerTimeAdjustHint": "Bu namazı camiinize uyması için birkaç dakika öne veya geriye alın.",
+  "prayerSoundAppDefault": "Uygulama sesi",
+  "status_testNotification": "Test gönderildi, birkaç saniye içinde gelir.",
+  "status_testAlarm": "Alarm testi gönderildi, birkaç saniye içinde gelir.",
+  "status_testQadaNotification": "Kaza hatırlatıcısı testi gönderildi, birkaç saniye içinde gelir."
 }

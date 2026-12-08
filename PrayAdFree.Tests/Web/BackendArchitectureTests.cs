@@ -434,7 +434,7 @@ public sealed class BackendArchitectureTests {
         var normalizedPlayback = playback.ReplaceLineEndings("\n");
 
         Assert.Contains("ResolvePrayerEffectiveSoundKey", sounds, StringComparison.Ordinal);
-        Assert.Contains("ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings?.SoundKey)", scheduling, StringComparison.Ordinal);
+        Assert.Contains("ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings.AlertSoundKey())", scheduling, StringComparison.Ordinal);
         Assert.Contains("ReturningData = openAlarmScreen", scheduling, StringComparison.Ordinal);
         Assert.Contains("AdhanAlarmPayload.Build(item.Prayer, effectiveSoundKey, item.Time, item.Time)", scheduling, StringComparison.Ordinal);
         Assert.DoesNotContain("ReturningData = isSilent", scheduling, StringComparison.Ordinal);

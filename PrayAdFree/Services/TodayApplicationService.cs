@@ -326,7 +326,7 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
 
         var overrideKey = string.Join(',', overrides
             .OrderBy(item => item.Prayer)
-            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? ""}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : "")}"));
+            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? ""}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : "")}:{(int)item.Mode}"));
 
         var key = string.Join('|',
             DateOnly.FromDateTime(DateTime.Today).ToString("yyyyMMdd"),
