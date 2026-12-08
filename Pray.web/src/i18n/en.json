@@ -1197,5 +1197,13 @@
   "changeCalculation": "Change calculation",
   "adhanSounds": "Adhan sounds",
   "adhanSoundsSub": "App sound, downloads and your own",
-  "adhanSoundsIntro": "The sound chosen here plays for every prayer that has no sound of its own. Tap a prayer on Today to give it one."
+  "adhanSoundsIntro": "The sound chosen here plays for every prayer that has no sound of its own. Tap a prayer on Today to give it one.",
+  "edit": "Edit",
+  "tasbihEditTitle": "Edit tasbih",
+  "tasbihRemovePreset": "Delete this set",
+  "tasbihAddPhrase": "Add phrase",
+  "tasbihNewPreset": "New set",
+  "alarmAdhkarEdit": "Adhkar on the adhan screen",
+  "alarmAdhkarNoneOn": "No adhkar are switched on.",
+  "alarmAdhkarPreviewHint": "When the adhan sounds, one of the adhkar switched on below appears here."
 }

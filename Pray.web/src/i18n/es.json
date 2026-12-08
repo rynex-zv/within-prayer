@@ -1197,5 +1197,13 @@
   "changeCalculation": "Cambiar cálculo",
   "adhanSounds": "Sonidos del adhan",
   "adhanSoundsSub": "Sonido de la app, descargas y los tuyos",
-  "adhanSoundsIntro": "El sonido elegido aquí suena en cada oración que no tiene uno propio. Toca una oración en Hoy para darle uno."
+  "adhanSoundsIntro": "El sonido elegido aquí suena en cada oración que no tiene uno propio. Toca una oración en Hoy para darle uno.",
+  "edit": "Editar",
+  "tasbihEditTitle": "Editar tasbih",
+  "tasbihRemovePreset": "Eliminar este grupo",
+  "tasbihAddPhrase": "Añadir frase",
+  "tasbihNewPreset": "Nuevo grupo",
+  "alarmAdhkarEdit": "Adhkar en la pantalla del adhan",
+  "alarmAdhkarNoneOn": "No hay adhkar activados.",
+  "alarmAdhkarPreviewHint": "Cuando suena el adhan, aparece aquí uno de los adhkar activados abajo."
 }

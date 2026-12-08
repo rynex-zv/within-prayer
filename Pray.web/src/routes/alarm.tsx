@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlarmClock, Minus, Plus } from "lucide-react";
 
 import { PageLog } from "@/components/PageLog";
@@ -94,6 +94,9 @@ function AlarmPage() {
           <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
           <h1 className="mt-2 text-2xl font-bold">{labels.noActiveAlarm}</h1>
         </div>
+        <Link to="/alarm/adhkar" data-selector-name="alarm:edit-adhkar" className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
+          {L.alarmAdhkarEdit}
+        </Link>
       </div>
     );
   }

@@ -1,7 +1,7 @@
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { LayoutGrid, Palette, Volume2, Bell, ShieldCheck, AlarmClock, Circle, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
+import { LayoutGrid, Palette, Volume2, Bell, ShieldCheck, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -46,16 +46,14 @@ const items = [
   { to: "/settings/adhan", icon: Volume2, titleKey: "adhanSounds", subtitleKey: "adhanSoundsSub" },
   { to: "/settings/notifications", icon: Bell, titleKey: "notifications", subtitleKey: "remindersAndVibration" },
   { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "systemPermissions" },
-  { to: "/settings/alarms", icon: AlarmClock, titleKey: "alarmReminders", subtitleKey: "alarmScreenReminders" },
-  { to: "/settings/tasbih", icon: Circle, titleKey: "tasbihSettings", subtitleKey: "tasbihPresets" },
   ...(WIDGET_EDITOR_ENABLED ? [{ to: "/settings/widgets" as const, icon: PanelsTopLeft, titleKey: "widgets", subtitleKey: "widgetsSubtitle" }] : []),
   { to: "/settings/about", icon: Info, titleKey: "about", subtitleKey: "appAndContactInfo" },
 ] as const;
 
 const groups: string[][] = [
   ["homeScreen", "themeDiagnostics"],
-  ["adhanSounds", "notifications", "permissions", "alarmReminders"],
-  ["tasbihSettings", "widgets", "about"],
+  ["adhanSounds", "notifications", "permissions"],
+  ["widgets", "about"],
 ];
 
 function SettingsIndex({ activePath }: { activePath?: string } = {}) {

@@ -152,6 +152,10 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
                 {t("manageAdhanSounds")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
               </Link>
+              <Link to="/alarm/adhkar" data-selector-name="prayer:adhkar" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+                {t("alarmAdhkarEdit")}
+                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
+              </Link>
               <label className="text-sm">
                 <span className="mb-1 block text-xs text-muted-foreground">{t("vibration")}</span>
                 <Picker value={item.vibration || "default"} onChange={(vibration) => { void alerts.updateOverride(prayer, { vibration }); }} selectorName="prayer:vibration" ariaLabel={t("vibration")}>

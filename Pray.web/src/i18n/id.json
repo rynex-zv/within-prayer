@@ -1197,5 +1197,13 @@
   "changeCalculation": "Ubah perhitungan",
   "adhanSounds": "Suara azan",
   "adhanSoundsSub": "Suara aplikasi, unduhan, dan milik Anda",
-  "adhanSoundsIntro": "Suara yang dipilih di sini diputar untuk setiap salat yang tidak punya suara sendiri. Ketuk salat di Hari Ini untuk memberinya suara."
+  "adhanSoundsIntro": "Suara yang dipilih di sini diputar untuk setiap salat yang tidak punya suara sendiri. Ketuk salat di Hari Ini untuk memberinya suara.",
+  "edit": "Ubah",
+  "tasbihEditTitle": "Ubah tasbih",
+  "tasbihRemovePreset": "Hapus kelompok ini",
+  "tasbihAddPhrase": "Tambah zikir",
+  "tasbihNewPreset": "Kelompok baru",
+  "alarmAdhkarEdit": "Zikir di layar azan",
+  "alarmAdhkarNoneOn": "Tidak ada zikir yang aktif.",
+  "alarmAdhkarPreviewHint": "Saat azan berbunyi, salah satu zikir yang aktif di bawah muncul di sini."
 }
