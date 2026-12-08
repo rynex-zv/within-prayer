@@ -1153,5 +1153,8 @@
   "adhanSoundAutoplayHint": "Dokunmadan çalması için tarayıcınızın site ayarlarında bu site için otomatik oynatmaya (sese) izin verin.",
   "adhanSoundAllowButton": "Sese izin ver",
   "advanced": "Gelişmiş",
-  "advancedHint": "Bakım ve geliştirici araçları. Normalde bunlara ihtiyacınız olmaz."
+  "advancedHint": "Bakım ve geliştirici araçları. Normalde bunlara ihtiyacınız olmaz.",
+  "yourLocation": "Konumunuz",
+  "changeLocation": "Konumu değiştir",
+  "chooseCity": "Şehir seçin"
 }

@@ -1153,5 +1153,8 @@
   "adhanSoundAutoplayHint": "Pour qu’il sonne sans toucher, autorisez la lecture automatique (son) pour ce site dans les paramètres du site de votre navigateur.",
   "adhanSoundAllowButton": "Autoriser le son",
   "advanced": "Avancé",
-  "advancedHint": "Outils de maintenance et de développement. Vous n'en avez normalement pas besoin."
+  "advancedHint": "Outils de maintenance et de développement. Vous n'en avez normalement pas besoin.",
+  "yourLocation": "Votre position",
+  "changeLocation": "Changer de lieu",
+  "chooseCity": "Choisir une ville"
 }

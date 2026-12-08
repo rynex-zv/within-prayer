@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
-import { RefreshCw, MapPin, Share2 } from "lucide-react";
+import { RefreshCw, MapPin, Share2, ChevronDown } from "lucide-react";
+import { LocationSheet } from "@/components/LocationSheet";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
@@ -19,9 +20,15 @@ import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNe
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
 const MAX_TIMER_MS = 2_147_000_000;
 
+/** `?location=true` opens the location sheet (the old Settings → Locations address leads here too). */
+type HomeSearch = { location?: boolean };
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [],
+  }),
+  validateSearch: (search: Record<string, unknown>): HomeSearch => ({
+    location: search.location === true || search.location === "true" || search.location === 1 || search.location === "1" ? true : undefined,
   }),
   component: HomePage,
 });
@@ -34,9 +41,36 @@ function Time({ children }: { children: string }) {
 function HomePage() {
   const device = useDeviceClass();
   const { data: home } = useHome();
+  const { location } = Route.useSearch();
+  const navigate = useNavigate();
+  const closeLocation = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
   const layout = home?.devices[device];
-  if (layout?.mode === "custom") return <CustomHome device={device} />;
-  return <TodayPage />;
+  return (
+    <>
+      {layout?.mode === "custom" ? <CustomHome device={device} /> : <TodayPage />}
+      {location ? <LocationSheet onClose={closeLocation} /> : null}
+    </>
+  );
+}
+
+/** The place name: one tap opens the location sheet, so where the times are for is changed where it is shown. */
+function LocationButton({ title, className, iconClassName, children }: {
+  title: string; className?: string; iconClassName?: string; children?: ReactNode;
+}) {
+  const L = useAppLabels();
+  return (
+    <Link
+      to="/"
+      search={{ location: true }}
+      aria-label={`${L("changeLocation")}: ${title}`}
+      data-selector-name="today:location"
+      className={cn("group -mx-1.5 flex min-w-0 max-w-full items-center gap-2 rounded-xl px-1.5 py-0.5 text-start hover:bg-muted/60", className)}
+    >
+      <MapPin aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-primary", iconClassName)} />
+      <span className="min-w-0 break-words">{children}</span>
+      <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+    </Link>
+  );
 }
 
 function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
@@ -52,7 +86,9 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
       <header className="flex flex-col gap-0.5">
         <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
         <p className="text-sm text-muted-foreground md:text-base">{today?.hijriDate}</p>
-        <p className="text-sm text-muted-foreground">{today?.locationTitle}</p>
+        {today?.locationTitle ? (
+          <LocationButton title={today.locationTitle} className="self-start text-sm text-muted-foreground">{today.locationTitle}</LocationButton>
+        ) : null}
       </header>
       {layout.items.length ? (
         <HomeGrid device={layout} />
@@ -182,10 +218,11 @@ function TodayPage() {
         </div>
 
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-6 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" />
-            <div className="min-w-0">
+          <div className="min-w-0">
+            <LocationButton title={data.locationTitle} iconClassName="h-5 w-5">
               <h1 className="text-2xl font-bold">{data.locationTitle}</h1>
+            </LocationButton>
+            <div className="ps-7">
               <p className="text-base text-muted-foreground">{data.gregorianDate} · {data.hijriDate}</p>
               {locationRuntime.source ? (
                 <p data-selector-name="today:location-source" className="text-sm text-muted-foreground">{L("locationSource")}: {L(`locationSource_${locationRuntime.source}`)}</p>
@@ -270,10 +307,11 @@ function TodayPage() {
       ) : null}
 
       <Card className="flex items-center justify-between">
-        <div className="flex items-start gap-2">
-          <MapPin className="mt-0.5 h-4 w-4 text-primary" />
-          <div>
-            <div className="font-semibold">{data.locationTitle}</div>
+        <div className="min-w-0">
+          <LocationButton title={data.locationTitle}>
+            <span className="font-semibold">{data.locationTitle}</span>
+          </LocationButton>
+          <div className="ps-6">
             <div className="text-xs text-muted-foreground">{data.gregorianDate}</div>
             <div className="text-xs text-muted-foreground">{data.hijriDate}</div>
             {locationRuntime.source ? (
@@ -443,7 +481,7 @@ function LocationRecovery({ error, compact = false }: { error?: string; compact?
           {L("useIpLocation")}
         </button>
       </div>
-      <Link to="/settings/locations" className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
+      <Link to="/" search={{ location: true }} className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
         {L("enterLocationManually")}
       </Link>
     </div>

@@ -18,7 +18,6 @@ const applicationRoutes = [
   "/qada",
   "/qada/session",
   "/settings",
-  "/settings/locations",
   "/settings/theme",
   "/settings/adhan",
   "/settings/notifications",
@@ -28,6 +27,14 @@ const applicationRoutes = [
   "/settings/about",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets"] : []),
 ];
+
+/** Today → place name → the location sheet (formerly Settings → Locations). */
+async function openLocationSheet(ctx: Parameters<ScenarioDefinition["run"]>[0]): Promise<void> {
+  await ctx.navigate("/");
+  await ctx.waitForSelector("today:location");
+  await ctx.click("today:location", 200);
+  await ctx.waitForSelector("locations:country");
+}
 
 export const automationScenarios: ScenarioDefinition[] = [
   {
@@ -55,13 +62,18 @@ export const automationScenarios: ScenarioDefinition[] = [
 
       for (const route of applicationRoutes) {
         await ctx.navigate(route);
-        if (route === "/settings/locations") {
+        ctx.validateVisibleTextAndNames(route);
+        await ctx.mutateEveryInput(route);
+        if (route === "/") {
+          // The location settings live in a sheet opened from the place name on Today.
+          await openLocationSheet(ctx);
           await ctx.setValue("locations:country", "NL");
           await ctx.waitForSelector("locations:city");
           await ctx.setValue("locations:city", "Amsterdam");
+          ctx.validateVisibleTextAndNames("/ location sheet");
+          await ctx.mutateEveryInput("/ location sheet");
+          await ctx.click("locations:close", 200);
         }
-        ctx.validateVisibleTextAndNames(route);
-        await ctx.mutateEveryInput(route);
       }
     },
   },
@@ -90,7 +102,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User changes location and verifies Qibla modes",
     documentation: "03-qibla-location.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/locations");
+      await openLocationSheet(ctx);
       await ctx.setValue("locations:country", "NL");
       await ctx.waitForSelector("locations:city");
       await ctx.setValue("locations:city", "Amsterdam");
@@ -204,7 +216,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User adjusts Adhan calculation and fasting reminder settings",
     documentation: "08-adhan-settings.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/locations");
+      await openLocationSheet(ctx);
       const country = document.querySelector<HTMLSelectElement>('[data-selector-name="locations:country"]');
       const netherlands = Array.from(country?.options ?? []).find((option) => option.value.toLowerCase() === "nl")?.value;
       if (netherlands) await ctx.setValue("locations:country", netherlands);
@@ -262,7 +274,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     documentation: "09-settings-about-navigation.md",
     run: async (ctx) => {
       const rows: [string, string][] = [
-        ["locations", "/settings/locations"], ["themeDiagnostics", "/settings/theme"], ["adhan", "/settings/adhan"],
+        ["themeDiagnostics", "/settings/theme"], ["adhan", "/settings/adhan"],
         ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["alarmReminders", "/settings/alarms"],
         ["tasbihSettings", "/settings/tasbih"], ["about", "/settings/about"],
       ];

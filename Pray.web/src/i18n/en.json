@@ -1153,5 +1153,8 @@
   "adhanSoundAutoplayHint": "To ring without a tap, allow autoplay (sound) for this site in your browser's site settings.",
   "adhanSoundAllowButton": "Allow sound",
   "advanced": "Advanced",
-  "advancedHint": "Maintenance and developer tools. You normally don't need these."
+  "advancedHint": "Maintenance and developer tools. You normally don't need these.",
+  "yourLocation": "Your location",
+  "changeLocation": "Change location",
+  "chooseCity": "Choose a city"
 }
