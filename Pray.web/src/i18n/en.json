@@ -1184,5 +1184,18 @@
   "prayerSoundAppDefault": "App sound",
   "status_testNotification": "Test sent, it arrives in a few seconds.",
   "status_testAlarm": "Alarm test sent, it arrives in a few seconds.",
-  "status_testQadaNotification": "Qada reminder test sent, it arrives in a few seconds."
+  "status_testQadaNotification": "Qada reminder test sent, it arrives in a few seconds.",
+  "calculationMethodTitle": "Calculation method",
+  "calculationMethodHint": "How today's prayer times are worked out.",
+  "madhhabHint": "Only changes the Asr time.",
+  "calculationAnglesHint": "Sun angles for Fajr and Isha. Only change these if your mosque uses different ones.",
+  "fastingTitle": "Imsak & Iftar",
+  "imsakAdvanceHint": "Minutes before Fajr to stop eating.",
+  "iftarDelayHint": "Minutes after Maghrib to break the fast.",
+  "imsakOffsetHint": "Moves the Imsak time itself, before the minutes above.",
+  "manageAdhanSounds": "Manage adhan sounds",
+  "changeCalculation": "Change calculation",
+  "adhanSounds": "Adhan sounds",
+  "adhanSoundsSub": "App sound, downloads and your own",
+  "adhanSoundsIntro": "The sound chosen here plays for every prayer that has no sound of its own. Tap a prayer on Today to give it one."
 }

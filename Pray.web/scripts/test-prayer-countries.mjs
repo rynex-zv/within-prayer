@@ -77,7 +77,7 @@ try {
     assert.equal(result.calculation.selectedMethod, "Auto");
   }
   console.log("PASS Auto through application boundary: AU, BR, ZA, SG, IR, CA");
-  await page.evaluate(() => window.prayerCompanion.navigate("/settings/adhan"));
+  await page.evaluate(() => window.prayerCompanion.navigate("/?calculation=true"));
   const select = page.locator('[data-selector-name="adhan:method"]');
   await select.waitFor();
   await select.selectOption("MuslimWorldLeague");

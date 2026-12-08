@@ -73,6 +73,15 @@ export const automationScenarios: ScenarioDefinition[] = [
           ctx.validateVisibleTextAndNames("/ location sheet");
           await ctx.mutateEveryInput("/ location sheet");
           await ctx.click("locations:close", 200);
+          // The calculation and Imsak/Iftar sheets opened from Today.
+          for (const [opener, sheet] of [["today:calculation-summary", "calculation"], ["today:fasting", "fasting"]] as const) {
+            await ctx.navigate("/");
+            await ctx.waitForSelector(opener);
+            await ctx.click(opener, 200);
+            await ctx.waitForSelector(`${sheet}:page`);
+            ctx.validateVisibleTextAndNames(`/ ${sheet} sheet`);
+            await ctx.click(`${sheet}:close`, 200);
+          }
         }
       }
     },
@@ -251,8 +260,12 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.navigate("/settings/theme");
       await ctx.waitForSelector("theme:clock-format:24h");
       await ctx.click("theme:clock-format:24h", 300);
-      await ctx.navigate("/settings/adhan");
-      ctx.assert(ctx.element("adhan:calculation-engine").innerText.trim().length > 0, "Adhan page did not identify the shared calculation engine");
+      // The calculation method lives in a sheet opened from the method summary on Today.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("today:calculation-summary");
+      await ctx.click("today:calculation-summary", 200);
+      await ctx.waitForSelector("adhan:method");
+      ctx.assert(ctx.element("adhan:calculation-engine").textContent!.trim().length > 0, "Calculation sheet did not identify the shared calculation engine");
       const before = await queryTodayProjection();
       ctx.step("Shared prayer inputs: Amsterdam NL, 52.3676, 4.9041, Auto, Shafi, MiddleOfTheNight, 24h");
       ctx.step(`Shared prayer snapshot: ${before.todayTimings.map((item) => `${item.id}=${item.time}`).join(", ")}`);
@@ -262,6 +275,10 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue("adhan:method", alternateMethod);
       const after = await queryTodayProjection();
       ctx.assert(before.todayTimings.some((item, index) => item.time !== after.todayTimings[index]?.time), `Changing calculation method ${originalMethod} -> ${alternateMethod} did not change any prayer time`);
+      await waitFor(
+        () => after.todayTimings.every((item) => document.querySelector(`[data-selector-name="today:prayer:${item.id}"]`)?.textContent?.includes(item.time) ?? true),
+        "Today behind the calculation sheet kept showing the old prayer times",
+      );
       await ctx.setValue("adhan:method", originalMethod!);
       const restored = await queryTodayProjection();
       ctx.assert(restored.calculation.selectedMethod === originalMethod, `Persisted calculation method was ${restored.calculation.selectedMethod}, expected ${originalMethod}`);
@@ -280,10 +297,19 @@ export const automationScenarios: ScenarioDefinition[] = [
         ctx.assert(projection.todayTimings.every((item) => /^\d{2}:\d{2}$/.test(item.time)), `${method} returned a blank or malformed prayer time`);
       }
       await ctx.setValue("adhan:method", originalMethod!);
+      for (const selector of ["adhan:madhhab", "adhan:high-latitude"]) await ctx.setAndRestore(selector, alternateOption(selector));
+      await ctx.click("calculation:close", 200);
+      await ctx.navigate("/settings/adhan");
       await ctx.setAndRestore("adhan:volume", alternateNumeric("adhan:volume"));
-      for (const selector of ["adhan:madhhab", "adhan:high-latitude", "adhan:override-sound:Fajr", "adhan:override-vibration:Fajr"]) {
-        if (document.querySelector(`[data-selector-name="${selector}"]`)) await ctx.setAndRestore(selector, alternateOption(selector));
-      }
+      // Imsak and Iftar open from their times on Today.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("today:fasting");
+      await ctx.click("today:fasting", 200);
+      await ctx.waitForSelector("adhan:imsak-advance-increase");
+      const advance = Number(ctx.element("adhan:imsak-advance").textContent!.match(/d+/)?.[0]);
+      await ctx.click("adhan:imsak-advance-increase", 300);
+      ctx.assert(Number(ctx.element("adhan:imsak-advance").textContent!.match(/d+/)?.[0]) === advance + 1, "Imsak advance did not go up by one minute");
+      await ctx.click("adhan:imsak-advance-decrease", 300);
       await ctx.click("adhan:imsak-reminder:add", 300);
       const value = ctx.findLastSelector("adhan:imsak-reminder:value:");
       const index = value.split(":").at(-1)!;
@@ -291,6 +317,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue(`adhan:imsak-reminder:direction:${index}`, alternateOption(`adhan:imsak-reminder:direction:${index}`));
       await ctx.click(`adhan:imsak-reminder:remove:${index}`, 300);
       ctx.assert(!document.querySelector(`[data-selector-name="${value}"]`), "Temporary Imsak reminder was not removed");
+      await ctx.click("fasting:close", 200);
     },
   },
   {
@@ -299,7 +326,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     documentation: "09-settings-about-navigation.md",
     run: async (ctx) => {
       const rows: [string, string][] = [
-        ["themeDiagnostics", "/settings/theme"], ["adhan", "/settings/adhan"],
+        ["themeDiagnostics", "/settings/theme"], ["adhanSounds", "/settings/adhan"],
         ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["alarmReminders", "/settings/alarms"],
         ["tasbihSettings", "/settings/tasbih"], ["about", "/settings/about"],
       ];

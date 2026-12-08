@@ -43,7 +43,7 @@ function SettingsLayout() {
 const items = [
   { to: "/settings/home", icon: LayoutGrid, titleKey: "homeScreen", subtitleKey: "homeScreenSub" },
   { to: "/settings/theme", icon: Palette, titleKey: "themeDiagnostics", subtitleKey: "themeLanguageAccent" },
-  { to: "/settings/adhan", icon: Volume2, titleKey: "adhan", subtitleKey: "soundAndCalculation" },
+  { to: "/settings/adhan", icon: Volume2, titleKey: "adhanSounds", subtitleKey: "adhanSoundsSub" },
   { to: "/settings/notifications", icon: Bell, titleKey: "notifications", subtitleKey: "remindersAndVibration" },
   { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "systemPermissions" },
   { to: "/settings/alarms", icon: AlarmClock, titleKey: "alarmReminders", subtitleKey: "alarmScreenReminders" },
@@ -54,7 +54,7 @@ const items = [
 
 const groups: string[][] = [
   ["homeScreen", "themeDiagnostics"],
-  ["adhan", "notifications", "permissions", "alarmReminders"],
+  ["adhanSounds", "notifications", "permissions", "alarmReminders"],
   ["tasbihSettings", "widgets", "about"],
 ];
 

@@ -28,6 +28,9 @@ export function useToday() {
   const bootstrapStatus = useAppStore((state) => state.bootstrapStatus);
   const bootstrappedLanguage = useRef<string | null>(null);
   const data = useConfirmedProjection<TodaySnapshot>(PROJECTION);
+  // A settings change drops the stored snapshot while the screen keeps showing the last one; that drop is the cue to
+  // fetch again, so a sheet open over Today (method, madhhab, a prayer's offset) updates the times behind it.
+  const dropped = useClientStore((state) => state.confirmed[PROJECTION] === undefined);
   const loading = useClientStore((state) => state.requests["command:today.refresh"]?.status === "pending" || (!data && state.requests["query:app.bootstrap||"]?.status === "pending"));
   const refresh = useCallback(async () => {
     await appClient.command<TodaySnapshot>({ name: "today.refresh", domain: "today", projectionKey: PROJECTION });
@@ -48,7 +51,7 @@ export function useToday() {
     }
   }, [bootstrapStatus, language, refresh]);
   useEffect(() => {
-    if (bootstrapStatus === "ready" && !data) void refresh();
-  }, [bootstrapStatus, data, refresh]);
+    if (bootstrapStatus === "ready" && (!data || dropped)) void refresh();
+  }, [bootstrapStatus, data, dropped, refresh]);
   return { data, loading, refresh };
 }
