@@ -24,6 +24,10 @@ const INSPECTABLE_ROUTES = [
   "/tasbih",
   "/qada",
   "/qada/session",
+  "/qada/add",
+  "/qada/plan",
+  "/qada/history",
+  "/qada/settings",
   "/settings",
   // Old addresses of pages that moved (native links and scripts still use them): each redirects to the new place.
   "/settings/home",
