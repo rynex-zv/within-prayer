@@ -72,11 +72,11 @@
   "AlarmReminderEditTitle": "Ubah pengingat",
   "AlarmReminderEnable": "Aktifkan",
   "AlarmReminderNewPlaceholder": "Tambah pengingat atau doa",
-  "alarmReminders": "Pengingat alarm",
+  "alarmReminders": "Zikir layar azan",
   "AlarmRemindersBuiltIn": "Pengingat bawaan",
   "AlarmRemindersTitle": "Pengingat dan doa",
   "AlarmRemindersUser": "Pengingat dan doa Anda",
-  "alarmScreenReminders": "Pengingat di layar alarm",
+  "alarmScreenReminders": "Zikir yang tampil saat azan berbunyi",
   "AlarmScreenTitle": "Alarm salat",
   "AlarmSnoozeButton": "Tunda",
   "AlarmStopButton": "Berhenti",
@@ -549,8 +549,8 @@
   "ThemeAuto": "Sistem",
   "ThemeColor": "Warna utama",
   "ThemeDark": "Gelap",
-  "themeDiagnostics": "Tema & Diagnostik",
-  "themeLanguageAccent": "Tema, bahasa, aksen",
+  "themeDiagnostics": "Bahasa & tampilan",
+  "themeLanguageAccent": "Bahasa, mode gelap, warna, ukuran teks, jam",
   "ThemeLight": "Terang",
   "themeMode": "Mode tema",
   "TimeLeft": "Sisa Waktu",
@@ -1151,5 +1151,7 @@
   "widgetPiece_MoonPhase_upcoming": "Fase berikutnya",
   "adhanSoundBlockedText": "Azan tidak dapat diputar di tab ini sebelum Anda mengetuknya.",
   "adhanSoundAutoplayHint": "Agar berbunyi tanpa ketukan, izinkan putar otomatis (suara) untuk situs ini di pengaturan situs browser Anda.",
-  "adhanSoundAllowButton": "Izinkan suara"
+  "adhanSoundAllowButton": "Izinkan suara",
+  "advanced": "Lanjutan",
+  "advancedHint": "Alat perawatan dan pengembang. Biasanya Anda tidak memerlukannya."
 }

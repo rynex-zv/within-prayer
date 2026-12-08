@@ -71,11 +71,11 @@
   "AlarmReminderEditTitle": "Hatirlatmayi duzenle",
   "AlarmReminderEnable": "Etkinlestir",
   "AlarmReminderNewPlaceholder": "Hatirlatma veya dua ekle",
-  "alarmReminders": "Alarm hatırlatıcıları",
+  "alarmReminders": "Ezan ekranı zikirleri",
   "AlarmRemindersBuiltIn": "Hazir hatirlatmalar",
   "AlarmRemindersTitle": "Hatirlatmalar ve dualar",
   "AlarmRemindersUser": "Hatirlatmalariniz ve dualariniz",
-  "alarmScreenReminders": "Alarm ekranı hatırlatıcıları",
+  "alarmScreenReminders": "Ezan okunduğunda gösterilen zikirler",
   "AlarmScreenTitle": "Namaz alarmi",
   "AlarmNoActive": "Etkin alarm yok",
   "AlarmSnoozeButton": "Ertele",
@@ -541,8 +541,8 @@
   "ThemeAuto": "Sistem",
   "ThemeColor": "Ana renk",
   "ThemeDark": "Karanlik",
-  "themeDiagnostics": "Tema ve tanılama",
-  "themeLanguageAccent": "Tema, dil, vurgu",
+  "themeDiagnostics": "Dil ve görünüm",
+  "themeLanguageAccent": "Dil, karanlık mod, renkler, yazı boyutu, saat",
   "ThemeLight": "Aydinlik",
   "themeMode": "Tema modu",
   "TimeLeft": "Kalan sÃƒÂ¼re",
@@ -1151,5 +1151,7 @@
   "widgetPiece_MoonPhase_upcoming": "Sonraki evreler",
   "adhanSoundBlockedText": "Ezan, bu sekmeye dokunmadan çalınamaz.",
   "adhanSoundAutoplayHint": "Dokunmadan çalması için tarayıcınızın site ayarlarında bu site için otomatik oynatmaya (sese) izin verin.",
-  "adhanSoundAllowButton": "Sese izin ver"
+  "adhanSoundAllowButton": "Sese izin ver",
+  "advanced": "Gelişmiş",
+  "advancedHint": "Bakım ve geliştirici araçları. Normalde bunlara ihtiyacınız olmaz."
 }

@@ -70,11 +70,11 @@
   "AlarmReminderEditTitle": "تعديل التذكير",
   "AlarmReminderEnable": "تفعيل",
   "AlarmReminderNewPlaceholder": "أضف تذكيرًا أو دعاءً",
-  "alarmReminders": "تذكيرات المنبه",
+  "alarmReminders": "أذكار شاشة الأذان",
   "AlarmRemindersBuiltIn": "تذكيرات جاهزة",
   "AlarmRemindersTitle": "تذكيرات وأدعية",
   "AlarmRemindersUser": "تذكيراتك وأدعيتك",
-  "alarmScreenReminders": "تذكيرات شاشة المنبّه",
+  "alarmScreenReminders": "الأذكار التي تظهر عند الأذان",
   "AlarmScreenTitle": "منبّه الصلاة",
   "AlarmNoActive": "لا يوجد منبّه نشط",
   "AlarmSnoozeButton": "تأخير",
@@ -549,8 +549,8 @@
   "ThemeAuto": "النظام",
   "ThemeColor": "اللون الأساسي",
   "ThemeDark": "داكن",
-  "themeDiagnostics": "السمة والتشخيص",
-  "themeLanguageAccent": "السمة واللغة واللون",
+  "themeDiagnostics": "اللغة والمظهر",
+  "themeLanguageAccent": "اللغة، الوضع الداكن، الألوان، حجم الخط، الساعة",
   "ThemeLight": "فاتح",
   "themeMode": "وضع السمة",
   "TimeLeft": "الوقت المتبقي",
@@ -1151,5 +1151,7 @@
   "widgetPiece_MoonPhase_upcoming": "الأطوار القادمة",
   "adhanSoundBlockedText": "لا يمكن تشغيل الأذان في هذا التبويب قبل أن تنقر عليه.",
   "adhanSoundAutoplayHint": "ليعمل دون نقر، اسمح بالتشغيل التلقائي (الصوت) لهذا الموقع من إعدادات الموقع في المتصفح.",
-  "adhanSoundAllowButton": "السماح بالصوت"
+  "adhanSoundAllowButton": "السماح بالصوت",
+  "advanced": "متقدم",
+  "advancedHint": "أدوات للصيانة والمطوّرين. لا تحتاجها عادةً."
 }
