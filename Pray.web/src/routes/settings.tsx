@@ -1,7 +1,7 @@
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { Palette, Bell, Info, ChevronRight, PanelsTopLeft, Music, ShieldCheck } from "lucide-react";
+import { Palette, Bell, Info, ChevronRight, PanelsTopLeft, Music, ShieldCheck, BookOpen } from "lucide-react";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -44,6 +44,7 @@ const items = [
   { to: "/settings/theme", icon: Palette, titleKey: "themeDiagnostics", subtitleKey: "themeLanguageAccent" },
   { to: "/settings/alerts", icon: Bell, titleKey: "alertsAndSystem", subtitleKey: "alertsAndSystemSub" },
   { to: "/settings/adhan", icon: Music, titleKey: "adhanSounds", subtitleKey: "adhanSoundsSub" },
+  { to: "/settings/adhkar", icon: BookOpen, titleKey: "alarmReminders", subtitleKey: "alarmRemindersSub" },
   { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "permissionsSub" },
   ...(WIDGET_EDITOR_ENABLED ? [{ to: "/settings/widgets" as const, icon: PanelsTopLeft, titleKey: "widgets", subtitleKey: "widgetsSubtitle" }] : []),
   { to: "/settings/about", icon: Info, titleKey: "about", subtitleKey: "appAndContactInfo" },
@@ -51,7 +52,7 @@ const items = [
 
 const groups: string[][] = [
   ["themeDiagnostics"],
-  ["alertsAndSystem", "adhanSounds", "permissions"],
+  ["alertsAndSystem", "adhanSounds", "alarmReminders", "permissions"],
   ["widgets", "about"],
 ];
 
