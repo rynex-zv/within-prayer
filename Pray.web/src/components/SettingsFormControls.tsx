@@ -57,16 +57,19 @@ export function ToggleSetting({
   offLabel: string;
 }) {
   return (
+    // A real switch, not a word on a chip: "مفعل" / "معطل" on a pill did not read as something to tap.
     <button
       type="button"
+      role="switch"
       aria-checked={checked}
+      aria-label={`${label}: ${checked ? onLabel : offLabel}`}
       onClick={() => onChange(!checked)}
       data-selector-name={selectorName}
       className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2 text-start text-sm text-card-foreground"
     >
-      <span>{label}</span>
-      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-        {checked ? onLabel : offLabel}
+      <span className="min-w-0">{label}</span>
+      <span aria-hidden className={cn("relative inline-block h-6 w-11 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-muted")}>
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-all", checked ? "left-[22px]" : "left-0.5")} />
       </span>
     </button>
   );
