@@ -16,7 +16,7 @@ const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"]
 /** Routes without app navigation (full-screen flows). */
 const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
 /** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
-const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings/home"];
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
@@ -25,7 +25,10 @@ const INSPECTABLE_ROUTES = [
   "/qada",
   "/qada/session",
   "/settings",
+  // Old addresses of pages that moved (native links and scripts still use them): each redirects to the new place.
   "/settings/home",
+  "/settings/tasbih",
+  "/settings/alarms",
   "/settings/locations",
   "/settings/theme",
   "/settings/adhan",

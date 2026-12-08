@@ -1205,5 +1205,9 @@
   "tasbihNewPreset": "مجموعة جديدة",
   "alarmAdhkarEdit": "الأذكار على شاشة الأذان",
   "alarmAdhkarNoneOn": "لا توجد أذكار مفعّلة.",
-  "alarmAdhkarPreviewHint": "عند رفع الأذان يظهر هنا أحد الأذكار المفعّلة أدناه."
+  "alarmAdhkarPreviewHint": "عند رفع الأذان يظهر هنا أحد الأذكار المفعّلة أدناه.",
+  "done": "تم",
+  "homeEditTitle": "تعديل الشاشة الرئيسية",
+  "homeMoreOptions": "خيارات أخرى",
+  "homeEditingOtherDevice": "أنت تعدّل تخطيط {0}، وليس تخطيط هذا الجهاز."
 }

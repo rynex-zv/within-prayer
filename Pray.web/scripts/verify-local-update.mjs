@@ -55,7 +55,7 @@ export async function verifyLocalUpdateBundle(dist){
     assert.deepEqual(failures,[],'Published assets must load from a downloaded file:// update');
     assert.ok(await page.locator('#app').evaluate(e=>e.childElementCount>0),'Application module must render from the local update');
     assert.ok(await page.evaluate(()=>[...document.styleSheets].some(s=>s.href?.includes('/assets/main-'))),'Lazy-loaded application CSS must load from the local update');
-    await page.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
+    await page.getByText('اللغة والمظهر',{exact:true}).waitFor();
     assert.ok(!(await page.locator('#app').innerText()).includes('Home screen'),'Old Arabic backend must not force new UI labels into English');
     const recovery=await browser.newPage();
     await recovery.addInitScript(()=>{
@@ -89,8 +89,9 @@ export async function verifyLocalUpdateBundle(dist){
     await windowsPage.waitForFunction(()=>document.documentElement.lang==='ar',null,{timeout:15000});
     assert.ok(!(await windowsPage.locator('#app').innerText()).includes('404'),'Windows cold start must select hash routing before the native bridge arrives');
     await windowsPage.locator('[data-selector-name="side-tab:settings"]').click();
-    await windowsPage.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
-    await windowsPage.getByRole('button',{name:/^الشاشة الرئيسية/}).click();
+    await windowsPage.getByText('اللغة والمظهر',{exact:true}).waitFor();
+    // Home is edited in place now (Home's Edit button); open the editor at its address.
+    await windowsPage.evaluate(()=>{location.hash='#/?edit=true';});
     await windowsPage.locator('[data-selector-name="feature:unavailable"]').waitFor();
     assert.ok((await windowsPage.locator('[data-selector-name="feature:unavailable"]').innerText()).includes('غير مدعومة'));
     assert.equal(await windowsPage.locator('.animate-pulse:visible').count(),0,'Unsupported Home backend must not leave a loading skeleton');

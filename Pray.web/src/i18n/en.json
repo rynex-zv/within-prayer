@@ -1205,5 +1205,9 @@
   "tasbihNewPreset": "New set",
   "alarmAdhkarEdit": "Adhkar on the adhan screen",
   "alarmAdhkarNoneOn": "No adhkar are switched on.",
-  "alarmAdhkarPreviewHint": "When the adhan sounds, one of the adhkar switched on below appears here."
+  "alarmAdhkarPreviewHint": "When the adhan sounds, one of the adhkar switched on below appears here.",
+  "done": "Done",
+  "homeEditTitle": "Edit Home",
+  "homeMoreOptions": "More options",
+  "homeEditingOtherDevice": "You are editing the {0} layout, not this device's."
 }
