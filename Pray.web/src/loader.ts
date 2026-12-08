@@ -228,9 +228,18 @@ async function activateInitialWorker(registration: ServiceWorkerRegistration, ve
 }
 
 async function applyStagedUpdate(): Promise<void> {
-  const targetVersion = snapshot.availableVersion || metadata?.version || "";
-  if (!targetVersion) return;
   setSnapshot({ status: "applying", error: "" });
+  // Aim at what is published now: when a newer version came out after this one was staged, waiting for the staged
+  // version's worker would never finish (the server only serves the newest worker) and Update hung on "applying".
+  try {
+    const latest = await fetchVersionMetadata();
+    if (latest.version !== metadata?.version) {
+      metadata = latest;
+      registrationPromise = undefined;
+    }
+  } catch { /* offline: apply what was staged */ }
+  const targetVersion = metadata?.version || snapshot.availableVersion || "";
+  if (!targetVersion) return;
   let registration = await registrationPromise;
   registration ??= await navigator.serviceWorker.getRegistration("/");
   if (!registration) {
