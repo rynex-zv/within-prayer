@@ -1181,7 +1181,7 @@
   "prayerAlertNoAdhan": "لا يوجد أذان لهذا الوقت.",
   "prayerTimeAdjust": "تعديل الوقت",
   "prayerTimeAdjustHint": "قدّم أو أخّر وقت هذه الصلاة بالدقائق ليطابق مسجدك.",
-  "prayerSoundAppDefault": "صوت التطبيق",
+  "prayerSoundAppDefault": "صوت التطبيق العام",
   "status_testNotification": "أُرسل الاختبار، سيصل خلال ثوانٍ.",
   "status_testAlarm": "أُرسل اختبار المنبّه، سيصل خلال ثوانٍ.",
   "status_testQadaNotification": "أُرسل اختبار تذكير القضاء، سيصل خلال ثوانٍ.",
@@ -1193,7 +1193,7 @@
   "imsakAdvanceHint": "عدد الدقائق قبل الفجر للتوقف عن الأكل.",
   "iftarDelayHint": "عدد الدقائق بعد المغرب للإفطار.",
   "imsakOffsetHint": "يحرّك وقت الإمساك نفسه، قبل الدقائق أعلاه.",
-  "manageAdhanSounds": "إدارة أصوات الأذان",
+  "manageAdhanSounds": "تنزيل أصوات أذان أو إضافة صوتك",
   "changeCalculation": "تغيير طريقة الحساب",
   "adhanSounds": "أصوات الأذان",
   "adhanSoundsSub": "صوت التطبيق والتنزيلات وأصواتك",
@@ -1214,5 +1214,6 @@
   "alertsAndSystemSub": "الأذونات، أصوات الأذان، التذكيرات والاهتزاز",
   "alertsIntro": "الإعدادات العامة للتنبيهات. لتغيير تنبيه صلاة واحدة، اضغط الجرس أو اسم الصلاة في صفحة اليوم.",
   "alertsAdhanSection": "الأذان والاهتزاز",
-  "alertsWindowsSection": "ويندوز"
+  "alertsWindowsSection": "ويندوز",
+  "imsakExtraOffset": "وقت الإمساك محرّك {0} دقائق إضافية من إعداد سابق."
 }

@@ -1193,7 +1193,7 @@
   "imsakAdvanceHint": "Menit sebelum Subuh untuk berhenti makan.",
   "iftarDelayHint": "Menit setelah Magrib untuk berbuka.",
   "imsakOffsetHint": "Menggeser waktu Imsak itu sendiri, sebelum menit di atas.",
-  "manageAdhanSounds": "Kelola suara azan",
+  "manageAdhanSounds": "Unduh suara azan atau tambahkan milik Anda",
   "changeCalculation": "Ubah perhitungan",
   "adhanSounds": "Suara azan",
   "adhanSoundsSub": "Suara aplikasi, unduhan, dan milik Anda",
@@ -1214,5 +1214,6 @@
   "alertsAndSystemSub": "Izin, suara azan, pengingat dan getaran",
   "alertsIntro": "Pengaturan peringatan untuk seluruh aplikasi. Untuk mengubah peringatan satu salat, ketuk loncengnya atau namanya di Hari ini.",
   "alertsAdhanSection": "Azan dan getaran",
-  "alertsWindowsSection": "Windows"
+  "alertsWindowsSection": "Windows",
+  "imsakExtraOffset": "Imsak digeser {0} menit tambahan oleh pengaturan sebelumnya."
 }
