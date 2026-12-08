@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
-import { RefreshCw, MapPin, Share2, ChevronDown } from "lucide-react";
+import { RefreshCw, MapPin, Share2, ChevronDown, Pencil } from "lucide-react";
+import { HomeEditor } from "@/components/home/HomeEditor";
 import { LocationSheet } from "@/components/LocationSheet";
 import { CalculationSheet } from "@/components/CalculationSheet";
 import { FastingSheet } from "@/components/FastingSheet";
@@ -26,9 +27,10 @@ const MAX_TIMER_MS = 2_147_000_000;
 
 /**
  * Sheets opened from Today: `?location=true` (the old Settings → Locations address leads here too), `?prayer=Fajr`,
- * `?calculation=true` (method, madhhab, high latitudes) and `?fasting=true` (Imsak and Iftar).
+ * `?calculation=true` (method, madhhab, high latitudes) and `?fasting=true` (Imsak and Iftar). `?edit=true` edits Home in
+ * place (the old Settings → Home screen address leads here).
  */
-type HomeSearch = { location?: boolean; prayer?: string; calculation?: boolean; fasting?: boolean };
+type HomeSearch = { location?: boolean; prayer?: string; calculation?: boolean; fasting?: boolean; edit?: boolean };
 
 const flag = (value: unknown) => value === true || value === "true" || value === 1 || value === "1" ? true : undefined;
 
@@ -40,6 +42,7 @@ export const Route = createFileRoute("/")({
     location: flag(search.location),
     calculation: flag(search.calculation),
     fasting: flag(search.fasting),
+    edit: flag(search.edit),
     prayer: typeof search.prayer === "string" && /^[A-Za-z]{3,8}$/.test(search.prayer) ? search.prayer : undefined,
   }),
   component: HomePage,
@@ -53,10 +56,11 @@ function Time({ children }: { children: string }) {
 function HomePage() {
   const device = useDeviceClass();
   const { data: home } = useHome();
-  const { location, prayer, calculation, fasting } = Route.useSearch();
+  const { location, prayer, calculation, fasting, edit } = Route.useSearch();
   const navigate = useNavigate();
   const closeSheet = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
   const layout = home?.devices[device];
+  if (edit) return <HomeEditor onDone={closeSheet} />;
   return (
     <>
       {layout?.mode === "custom" ? <CustomHome device={device} /> : <TodayPage />}
@@ -114,6 +118,16 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
   );
 }
 
+/** Opens the Home editor in place. */
+function EditHomeButton({ className }: { className?: string }) {
+  const L = useAppLabels();
+  return (
+    <Link to="/" search={{ edit: true }} aria-label={L("homeEditTitle")} title={L("homeEditTitle")} data-selector-name="home:edit" className={cn("rounded-full p-2 text-muted-foreground hover:bg-muted", className)}>
+      <Pencil className="h-4 w-4" aria-hidden="true" />
+    </Link>
+  );
+}
+
 function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
   usePageLog("home");
   const L = useAppLabels();
@@ -125,7 +139,10 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
     <div className="flex flex-col gap-4" data-selector-name="home:custom">
       <p className="text-center text-sm font-medium text-primary md:text-base" dir={today?.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
       <header className="flex flex-col gap-0.5">
-        <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
+        <div className="flex items-start justify-between gap-2">
+          <h1 className="text-xl font-bold md:text-2xl">{today?.gregorianDate ?? ""}</h1>
+          <EditHomeButton className="-mt-1 border border-border" />
+        </div>
         <p className="text-sm text-muted-foreground md:text-base">{today?.hijriDate}</p>
         {today?.locationTitle ? (
           <LocationButton title={today.locationTitle} className="self-start" textClassName="text-sm text-muted-foreground" />
@@ -134,7 +151,7 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
       {layout.items.length ? (
         <HomeGrid device={layout} />
       ) : (
-        <Link to="/settings/home" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
+        <Link to="/" search={{ edit: true }} data-selector-name="home:empty-edit" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
       )}
     </div>
   );
@@ -280,6 +297,7 @@ function TodayPage() {
             <button onClick={() => { void sharePrayerTimes(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("sharePrayerTimes")} data-selector-name="today:share-prayer-times">
               <Share2 className="h-5 w-5" />
             </button>
+            <EditHomeButton className="border border-border p-2.5 [&>svg]:h-5 [&>svg]:w-5" />
           </div>
         </header>
         {shareStatus ? <p className="text-sm text-primary" data-selector-name="today:share-status">{shareStatus}</p> : null}
@@ -389,6 +407,7 @@ function TodayPage() {
           >
             <Share2 className="h-4 w-4" />
           </button>
+          <EditHomeButton />
         </div>
       </Card>
       {shareStatus ? (

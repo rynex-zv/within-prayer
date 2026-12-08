@@ -1205,5 +1205,9 @@
   "tasbihNewPreset": "Kelompok baru",
   "alarmAdhkarEdit": "Zikir di layar azan",
   "alarmAdhkarNoneOn": "Tidak ada zikir yang aktif.",
-  "alarmAdhkarPreviewHint": "Saat azan berbunyi, salah satu zikir yang aktif di bawah muncul di sini."
+  "alarmAdhkarPreviewHint": "Saat azan berbunyi, salah satu zikir yang aktif di bawah muncul di sini.",
+  "done": "Selesai",
+  "homeEditTitle": "Ubah Beranda",
+  "homeMoreOptions": "Opsi lainnya",
+  "homeEditingOtherDevice": "Anda mengubah tata letak {0}, bukan milik perangkat ini."
 }
