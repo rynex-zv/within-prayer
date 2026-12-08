@@ -502,7 +502,7 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Alarm_uses_the_main_react_webview_and_inactive_route_stays_on_alarm_page() {
+    public void Alarm_uses_the_main_react_webview_and_inactive_route_hands_over_to_today_after_a_fresh_check() {
         var root = FindRepoRoot();
         var playback = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "AdhanPlaybackService.cs"));
         var backend = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
@@ -522,7 +522,9 @@ public sealed class BackendArchitectureTests {
         Assert.DoesNotContain("PushModalAsync", playback, StringComparison.Ordinal);
         Assert.Contains("public async Task<bool> NavigateToRouteAsync", webber, StringComparison.Ordinal);
         Assert.DoesNotContain("navigate({ to: \"/\", replace: true })", alarm, StringComparison.Ordinal);
-        Assert.Contains("data-selector-name=\"alarm:inactive\"", alarm, StringComparison.Ordinal);
+        Assert.Contains("if (!data.isActive) return <Navigate to=\"/\" replace />;", alarm, StringComparison.Ordinal);
+        // Only after the first fresh snapshot: a cached inactive one must never send a just-started adhan away.
+        Assert.True(alarm.IndexOf("!entryRefreshComplete", StringComparison.Ordinal) < alarm.IndexOf("<Navigate to=\"/\"", StringComparison.Ordinal));
         Assert.Contains("entryRefreshComplete", alarm, StringComparison.Ordinal);
         Assert.Contains("alarmActiveRef.current", alarm, StringComparison.Ordinal);
         Assert.Contains("void poll();", alarm, StringComparison.Ordinal);

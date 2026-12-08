@@ -29,6 +29,7 @@ const applicationRoutes = [
   "/settings/alerts",
   "/tasbih/edit",
   "/alarm/adhkar",
+  "/settings/adhkar",
   "/settings/about",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets"] : []),
 ];
@@ -243,13 +244,11 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User creates, edits, toggles, and removes an alarm reminder",
     documentation: "07-alarm-reminder.md",
     run: async (ctx) => {
-      // The adhkar are edited from the adhan screen; the old Settings address leads there too.
-      await ctx.navigate("/alarm");
-      await ctx.waitForSelector("alarm:edit-adhkar");
-      await ctx.click("alarm:edit-adhkar", 200);
-      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "Edit adhkar did not open /alarm/adhkar");
+      // The adhkar are a Settings page; both old addresses lead there.
+      await window.prayerCompanion?.navigate("/alarm/adhkar");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/settings/adhkar", "/alarm/adhkar did not lead to /settings/adhkar");
       await window.prayerCompanion?.navigate("/settings/alarms");
-      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "/settings/alarms did not lead to /alarm/adhkar");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/settings/adhkar", "/settings/alarms did not lead to /settings/adhkar");
       await ctx.waitForSelector("alarms:preview");
       const builtIn = ctx.findSelector("alarms:built-in:");
       await ctx.click(builtIn, 220);
@@ -418,9 +417,9 @@ export const automationScenarios: ScenarioDefinition[] = [
       }
       const api = window.prayerCompanion;
       ctx.assert(api ? await api.navigate("/alarm") : false, "Inactive alarm route navigation was rejected");
-      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm", "Inactive alarm route did not stay on the Alarm page", 4000);
-      await waitFor(() => window.prayerCompanion?.inspect().selectors.some((selector) => selector.name === "alarm:inactive") === true, "Inactive alarm page did not expose its empty state", 4000);
-      ctx.step("Inactive /alarm route stayed on the React Alarm page and exposed its empty state");
+      // The adhan screen exists only while an adhan rings: opened with nothing ringing, it hands over to Today.
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/", "Inactive alarm route did not hand over to Today", 4000);
+      ctx.step("Inactive /alarm route handed over to Today instead of showing an empty alarm page");
     },
   },
   ...(WIDGET_EDITOR_ENABLED ? [{
