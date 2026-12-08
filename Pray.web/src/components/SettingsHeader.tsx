@@ -6,7 +6,7 @@ import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 
 /** Page header with a back button: to Settings, or to the page an editor belongs to (Tasbih, the adhan screen). */
-export function SettingsHeader({ title, logPage, children, backTo = "/settings" }: { title: string; logPage?: string; children?: ReactNode; backTo?: "/" | "/settings" | "/tasbih" | "/alarm" }) {
+export function SettingsHeader({ title, logPage, children, backTo = "/settings" }: { title: string; logPage?: string; children?: ReactNode; backTo?: "/" | "/settings" | "/tasbih" | "/alarm" | "/qada" }) {
   const navigate = useNavigate();
   const direction = useAppStore((state) => state.direction);
   const t = useAppLabels();
