@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PlacePicker, type PickerPlace } from "@/components/PlacePicker";
 import { CoordinateInput } from "@/components/CoordinateInput";
 import { SettingsHeader } from "@/components/SettingsHeader";
-import { OptionButtons, SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
+import { SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { platformIntents, updateSettingsSection } from "@/client/applicationClient";
@@ -129,23 +129,6 @@ function LocationsPage() {
           <CoordinateInput label={t("latitude")} selectorName="locations:latitude" value={data.latitude} onCommit={(latitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, latitude }, true)} />
           <CoordinateInput label={t("longitude")} selectorName="locations:longitude" value={data.longitude} onCommit={(longitude) => void patch({ ...data, ...MANUAL_LOCATION_EDIT, longitude }, true)} />
         </div>
-      </SectionBlock>
-
-      <SectionBlock title={t("qiblaPreferences")}>
-        <OptionButtons
-          label={t("compassReadingMode")}
-          value={data.qiblaReadingMode}
-          selectorName="locations:qibla-reading-mode"
-          options={(data.qiblaReadingModes ?? []).map((item) => ({ id: item.id, label: item.label }))}
-          onChange={(qiblaReadingMode) => void patch({ ...data, qiblaReadingMode })}
-        />
-        <OptionButtons
-          label={t("compassFilter")}
-          value={data.qiblaFilterMode}
-          selectorName="locations:qibla-filter-mode"
-          options={(data.qiblaFilterModes ?? []).map((item) => ({ id: item.id, label: item.label }))}
-          onChange={(qiblaFilterMode) => void patch({ ...data, qiblaFilterMode })}
-        />
       </SectionBlock>
     </div>
   );

@@ -71,11 +71,11 @@
   "AlarmReminderEditTitle": "Editar recordatorio",
   "AlarmReminderEnable": "Activar",
   "AlarmReminderNewPlaceholder": "Agregar recordatorio o dua",
-  "alarmReminders": "Recordatorios de alarma",
+  "alarmReminders": "Adhkar de la pantalla del adhan",
   "AlarmRemindersBuiltIn": "Recordatorios integrados",
   "AlarmRemindersTitle": "Recordatorios y duas",
   "AlarmRemindersUser": "Tus recordatorios y duas",
-  "alarmScreenReminders": "Recordatorios en la pantalla de alarma",
+  "alarmScreenReminders": "Adhkar que se muestran cuando suena el adhan",
   "AlarmScreenTitle": "Alarma de oracion",
   "AlarmNoActive": "No hay ninguna alarma activa",
   "AlarmSnoozeButton": "Posponer",
@@ -541,8 +541,8 @@
   "ThemeAuto": "Sistema",
   "ThemeColor": "Color principal",
   "ThemeDark": "Oscuro",
-  "themeDiagnostics": "Tema y diagnóstico",
-  "themeLanguageAccent": "Tema, idioma, acento",
+  "themeDiagnostics": "Idioma y apariencia",
+  "themeLanguageAccent": "Idioma, modo oscuro, colores, tamaño de texto, reloj",
   "ThemeLight": "Claro",
   "themeMode": "Modo del tema",
   "TimeLeft": "Tiempo restante",
@@ -1151,5 +1151,7 @@
   "widgetPiece_MoonPhase_upcoming": "Próximas fases",
   "adhanSoundBlockedText": "El adhan no puede sonar en esta pestaña hasta que la toques.",
   "adhanSoundAutoplayHint": "Para que suene sin tocarla, permite la reproducción automática (sonido) para este sitio en la configuración del sitio del navegador.",
-  "adhanSoundAllowButton": "Permitir sonido"
+  "adhanSoundAllowButton": "Permitir sonido",
+  "advanced": "Avanzado",
+  "advancedHint": "Herramientas de mantenimiento y de desarrollo. Normalmente no las necesitas."
 }

@@ -98,8 +98,6 @@ export const automationScenarios: ScenarioDefinition[] = [
       const alternateCity = Array.from(city.options).find((option) => option.value !== city.value)?.value;
       ctx.assert(alternateCity, "No alternate city is available");
       await ctx.setAndRestore("locations:city", alternateCity!);
-      await ctx.setAndRestore("locations:qibla-reading-mode", alternateOption("locations:qibla-reading-mode"));
-      await ctx.setAndRestore("locations:qibla-filter-mode", alternateOption("locations:qibla-filter-mode"));
       await ctx.navigate("/qibla");
       for (const prefix of ["qibla:heading:", "qibla:reading:", "qibla:filter:"]) {
         const controls = Array.from(document.querySelectorAll<HTMLElement>(`[data-selector-name^="${prefix}"]`));
@@ -126,6 +124,8 @@ export const automationScenarios: ScenarioDefinition[] = [
       for (const selector of ["theme:mode:light", "theme:mode:dark", "theme:mode:system", "theme:accent:green", "theme:accent:teal", "theme:text-size:decrease", "theme:text-size:increase"]) {
         await ctx.click(selector, 160);
       }
+      await ctx.waitForSelector("theme:clock-format:12h");
+      for (const selector of ["theme:clock-format:12h", "theme:clock-format:24h"]) await ctx.click(selector, 300);
       ctx.assert(document.documentElement.lang.length > 0, "Document language was not applied");
       ctx.assert(["ltr", "rtl"].includes(document.documentElement.dir), "Document direction is invalid");
     },
@@ -211,9 +211,11 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue("locations:city", "Amsterdam");
       ctx.assert(readValue("locations:latitude") === "52.3676", "Amsterdam latitude did not resolve to the shared catalog value");
       ctx.assert(readValue("locations:longitude") === "4.9041", "Amsterdam longitude did not resolve to the shared catalog value");
+      await ctx.navigate("/settings/theme");
+      await ctx.waitForSelector("theme:clock-format:24h");
+      await ctx.click("theme:clock-format:24h", 300);
       await ctx.navigate("/settings/adhan");
       ctx.assert(ctx.element("adhan:calculation-engine").innerText.trim().length > 0, "Adhan page did not identify the shared calculation engine");
-      await ctx.setValue("adhan:clock-format", "24h");
       const before = await queryTodayProjection();
       ctx.step("Shared prayer inputs: Amsterdam NL, 52.3676, 4.9041, Auto, Shafi, MiddleOfTheNight, 24h");
       ctx.step(`Shared prayer snapshot: ${before.todayTimings.map((item) => `${item.id}=${item.time}`).join(", ")}`);
@@ -242,7 +244,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       }
       await ctx.setValue("adhan:method", originalMethod!);
       await ctx.setAndRestore("adhan:volume", alternateNumeric("adhan:volume"));
-      for (const selector of ["adhan:madhhab", "adhan:high-latitude", "adhan:clock-format", "adhan:override-sound:Fajr", "adhan:override-vibration:Fajr"]) {
+      for (const selector of ["adhan:madhhab", "adhan:high-latitude", "adhan:override-sound:Fajr", "adhan:override-vibration:Fajr"]) {
         if (document.querySelector(`[data-selector-name="${selector}"]`)) await ctx.setAndRestore(selector, alternateOption(selector));
       }
       await ctx.click("adhan:imsak-reminder:add", 300);
