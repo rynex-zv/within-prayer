@@ -22,6 +22,7 @@ const applicationRoutes = [
   "/settings/adhan",
   "/settings/notifications",
   "/settings/permissions",
+  "/settings/alerts",
   "/tasbih/edit",
   "/alarm/adhkar",
   "/settings/about",
@@ -218,7 +219,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User configures and removes an Adhan notification reminder",
     documentation: "06-notification-reminder.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/notifications");
+      await ctx.navigate("/settings/alerts");
       await ctx.click("notifications:vibration", 220);
       await ctx.click("notifications:vibration", 220);
       await ctx.setAndRestore("notifications:minutes-before", String(Number(readValue("notifications:minutes-before") ?? 0) + 1));
@@ -313,7 +314,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue("adhan:method", originalMethod!);
       for (const selector of ["adhan:madhhab", "adhan:high-latitude"]) await ctx.setAndRestore(selector, alternateOption(selector));
       await ctx.click("calculation:close", 200);
-      await ctx.navigate("/settings/adhan");
+      await ctx.navigate("/settings/alerts");
       await ctx.setAndRestore("adhan:volume", alternateNumeric("adhan:volume"));
       // Imsak and Iftar open from their times on Today.
       await ctx.navigate("/");
@@ -340,8 +341,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     documentation: "09-settings-about-navigation.md",
     run: async (ctx) => {
       const rows: [string, string][] = [
-        ["themeDiagnostics", "/settings/theme"], ["adhanSounds", "/settings/adhan"],
-        ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["about", "/settings/about"],
+        ["themeDiagnostics", "/settings/theme"], ["alertsAndSystem", "/settings/alerts"], ["about", "/settings/about"],
       ];
       for (const [key, route] of rows) {
         await ctx.navigate("/settings");

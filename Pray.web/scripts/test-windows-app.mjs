@@ -139,8 +139,7 @@ try {
   for (const [route, needle] of [
     ["/settings/locations", /Country|Locations/],
     ["/settings/theme", /Theme|Language/],
-    ["/settings/adhan", /Calculation|Adhan/],
-    ["/settings/notifications", /Notification|Adhan/],
+    ["/settings/alerts", /Alerts|Adhan|Notification/],
     ["/alarm/adhkar", /Adhkar|Adhan screen|Alarm/i],
   ]) {
     await go(page, route);

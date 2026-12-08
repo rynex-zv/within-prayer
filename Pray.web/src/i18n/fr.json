@@ -1209,5 +1209,10 @@
   "done": "Terminé",
   "homeEditTitle": "Modifier l'accueil",
   "homeMoreOptions": "Plus d'options",
-  "homeEditingOtherDevice": "Vous modifiez la disposition {0}, pas celle de cet appareil."
+  "homeEditingOtherDevice": "Vous modifiez la disposition {0}, pas celle de cet appareil.",
+  "alertsAndSystem": "Alertes et système",
+  "alertsAndSystemSub": "Autorisations, sons de l'adhan, rappels et vibration",
+  "alertsIntro": "Réglages d'alerte de toute l'app. Pour changer l'alerte d'une prière, touchez sa cloche ou son nom sur Aujourd'hui.",
+  "alertsAdhanSection": "Adhan et vibration",
+  "alertsWindowsSection": "Windows"
 }
