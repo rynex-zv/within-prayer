@@ -8,7 +8,9 @@ for (const file of walk(src)) {
   if (!/\.(ts|tsx)$/.test(file)) continue;
   const relative = path.relative(src, file).replaceAll("\\", "/");
   const source = fs.readFileSync(file, "utf8");
-  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts") {
+  // lib/startTheme.ts only stores a dark/light paint hint ("pray-dark") that index.html reads before any code loads,
+  // so the first frame has the right background. It is not app state; settings stay with the program.
+  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts" && relative !== "lib/startTheme.ts") {
     violations.push(`${relative} (localStorage ownership)`);
     continue;
   }

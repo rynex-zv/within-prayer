@@ -1156,5 +1156,18 @@
   "advancedHint": "Bakım ve geliştirici araçları. Normalde bunlara ihtiyacınız olmaz.",
   "yourLocation": "Konumunuz",
   "changeLocation": "Konumu değiştir",
-  "chooseCity": "Şehir seçin"
+  "chooseCity": "Şehir seçin",
+  "webPermLocation": "Konum",
+  "webPermLocationDescription": "Tarayıcının namaz vakitleri ve kıble için konumunuzu kullanmasına izin verir.",
+  "webPermLocationFallback": "Olmadan şehrinizi elle seçebilirsiniz.",
+  "webPermNotifications": "Bildirimler",
+  "webPermNotificationsDescription": "Bu site açıkken tarayıcının namaz vakitlerini bildirmesine izin verir.",
+  "webPermNotificationsFallback": "Olmadan mesajlar yalnızca uygulama içinde görünür.",
+  "webPermBackground": "Arka plan etkinliği",
+  "webPermBackgroundDescription": "Site kapalıyken tarayıcı ezanı çalamaz. Bunun için uygulamayı yükleyin.",
+  "webPermBackgroundFallback": "Yalnızca site açıkken çalışır.",
+  "webPermAvailable": "Kullanılabilir",
+  "webPermNotAvailable": "Kullanılamaz",
+  "webPermGrant": "İzin ver",
+  "webPermUnavailable": "Kullanılamaz"
 }

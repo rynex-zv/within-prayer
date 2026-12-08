@@ -315,7 +315,7 @@ public sealed class WebCoreRpcDispatcher {
     };
 
     private object PermissionItems() => WebCatalog.BrowserPermissionItems
-        .Select(item => new { id = item.Id, isGranted = false, title = item.Title, role = item.Role, description = item.Description, fallback = item.Fallback, status = item.Status, action = item.Action })
+        .Select(item => new { id = item.Id, isGranted = false, title = T(item.Title), role = item.Role, description = T(item.Description), fallback = T(item.Fallback), status = T(item.Status), action = T(item.Action) })
         .ToArray();
 
     /// <summary>Prayer calculation input: the shared settings with the effective UI language.</summary>

@@ -1156,5 +1156,18 @@
   "advancedHint": "Outils de maintenance et de développement. Vous n'en avez normalement pas besoin.",
   "yourLocation": "Votre position",
   "changeLocation": "Changer de lieu",
-  "chooseCity": "Choisir une ville"
+  "chooseCity": "Choisir une ville",
+  "webPermLocation": "Position",
+  "webPermLocationDescription": "Permet au navigateur d'utiliser votre position pour les heures de prière et la Qibla.",
+  "webPermLocationFallback": "Sans elle, vous pouvez choisir votre ville à la main.",
+  "webPermNotifications": "Notifications",
+  "webPermNotificationsDescription": "Permet au navigateur d'annoncer les prières tant que ce site est ouvert.",
+  "webPermNotificationsFallback": "Sans elles, les messages n'apparaissent que dans l'application.",
+  "webPermBackground": "Activité en arrière-plan",
+  "webPermBackgroundDescription": "Un navigateur ne peut pas faire retentir l'adhan quand le site est fermé. Installez l'application pour cela.",
+  "webPermBackgroundFallback": "Ne fonctionne que lorsque le site est ouvert.",
+  "webPermAvailable": "Disponible",
+  "webPermNotAvailable": "Non disponible",
+  "webPermGrant": "Autoriser",
+  "webPermUnavailable": "Indisponible"
 }
