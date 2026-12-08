@@ -174,7 +174,7 @@ public sealed class BackendArchitectureTests {
         var shell = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "AppShell.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
         var prayerData = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "PrayerDataService.cs"));
-        var locationSettings = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.locations.tsx"));
+        var locationSettings = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
 
         Assert.Contains("resolveAutomaticLocationSource(permissions.location", adapter, StringComparison.Ordinal);
         Assert.Contains("if (permission === \"granted\") return \"gps\"", resumePolicy, StringComparison.Ordinal);
@@ -315,7 +315,7 @@ public sealed class BackendArchitectureTests {
     [Fact]
     public void Platform_specific_settings_projections_are_total_and_mobile_safe() {
         var root = FindRepoRoot();
-        var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.locations.tsx"));
+        var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
         var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
         var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.notifications.tsx"));
         var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.tasbih.tsx"));
