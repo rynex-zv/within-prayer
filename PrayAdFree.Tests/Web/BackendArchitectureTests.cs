@@ -226,7 +226,7 @@ public sealed class BackendArchitectureTests {
         var adapter = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "webPlatformAdapter.ts"));
         var store = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "state", "appStore.ts"));
         var today = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "index.tsx"));
-        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
+        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "PermissionsSection.tsx"));
         var onboarding = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "onboarding.tsx"));
         var shell = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "AppShell.tsx"));
 
@@ -302,7 +302,7 @@ public sealed class BackendArchitectureTests {
     public void Native_custom_adhan_import_requires_a_name_and_returns_the_confirmed_projection() {
         var root = FindRepoRoot();
         var backend = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
-        var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.adhan.tsx"));
+        var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "AdhanSoundLibrary.tsx"));
 
         Assert.Contains("PromptForCustomAdhanSoundNameAsync", backend, StringComparison.Ordinal);
         Assert.Contains("CustomAdhanNamePrompt", backend, StringComparison.Ordinal);
@@ -338,8 +338,8 @@ public sealed class BackendArchitectureTests {
     public void Platform_specific_settings_projections_are_total_and_mobile_safe() {
         var root = FindRepoRoot();
         var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
-        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
-        var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.notifications.tsx"));
+        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "PermissionsSection.tsx"));
+        var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "NotificationSections.tsx"));
         var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "tasbih_.edit.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
 

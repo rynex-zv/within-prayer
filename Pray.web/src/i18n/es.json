@@ -1209,5 +1209,10 @@
   "done": "Listo",
   "homeEditTitle": "Editar inicio",
   "homeMoreOptions": "Más opciones",
-  "homeEditingOtherDevice": "Estás editando el diseño de {0}, no el de este dispositivo."
+  "homeEditingOtherDevice": "Estás editando el diseño de {0}, no el de este dispositivo.",
+  "alertsAndSystem": "Alertas y sistema",
+  "alertsAndSystemSub": "Permisos, sonidos del adhan, recordatorios y vibración",
+  "alertsIntro": "Ajustes de alertas de toda la app. Para cambiar la alerta de una oración, toca su campana o su nombre en Hoy.",
+  "alertsAdhanSection": "Adhan y vibración",
+  "alertsWindowsSection": "Windows"
 }

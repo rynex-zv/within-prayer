@@ -1209,5 +1209,10 @@
   "done": "Bitti",
   "homeEditTitle": "Ana ekranı düzenle",
   "homeMoreOptions": "Diğer seçenekler",
-  "homeEditingOtherDevice": "Bu cihazın değil, {0} düzenini düzenliyorsunuz."
+  "homeEditingOtherDevice": "Bu cihazın değil, {0} düzenini düzenliyorsunuz.",
+  "alertsAndSystem": "Uyarılar ve sistem",
+  "alertsAndSystemSub": "İzinler, ezan sesleri, hatırlatıcılar ve titreşim",
+  "alertsIntro": "Uygulama genelindeki uyarı ayarları. Tek bir namazın uyarısını değiştirmek için Bugün'de zilini veya adını dokunun.",
+  "alertsAdhanSection": "Ezan ve titreşim",
+  "alertsWindowsSection": "Windows"
 }

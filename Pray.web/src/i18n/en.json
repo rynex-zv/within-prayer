@@ -1209,5 +1209,10 @@
   "done": "Done",
   "homeEditTitle": "Edit Home",
   "homeMoreOptions": "More options",
-  "homeEditingOtherDevice": "You are editing the {0} layout, not this device's."
+  "homeEditingOtherDevice": "You are editing the {0} layout, not this device's.",
+  "alertsAndSystem": "Alerts & system",
+  "alertsAndSystemSub": "Permissions, adhan sounds, reminders and vibration",
+  "alertsIntro": "App-wide alert settings. To change one prayer's alert, tap its bell or its name on Today.",
+  "alertsAdhanSection": "Adhan and vibration",
+  "alertsWindowsSection": "Windows"
 }

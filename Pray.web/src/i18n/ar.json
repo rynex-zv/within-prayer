@@ -1209,5 +1209,10 @@
   "done": "تم",
   "homeEditTitle": "تعديل الشاشة الرئيسية",
   "homeMoreOptions": "خيارات أخرى",
-  "homeEditingOtherDevice": "أنت تعدّل تخطيط {0}، وليس تخطيط هذا الجهاز."
+  "homeEditingOtherDevice": "أنت تعدّل تخطيط {0}، وليس تخطيط هذا الجهاز.",
+  "alertsAndSystem": "التنبيهات والنظام",
+  "alertsAndSystemSub": "الأذونات، أصوات الأذان، التذكيرات والاهتزاز",
+  "alertsIntro": "الإعدادات العامة للتنبيهات. لتغيير تنبيه صلاة واحدة، اضغط الجرس أو اسم الصلاة في صفحة اليوم.",
+  "alertsAdhanSection": "الأذان والاهتزاز",
+  "alertsWindowsSection": "ويندوز"
 }
