@@ -1148,5 +1148,8 @@
   "widgetPiece_CalendarMonth_hijri": "Mois hégirien",
   "widgetPiece_CalendarMonth_weekdays": "Jours de la semaine",
   "widgetPiece_MoonPhase_illumination": "Part éclairée",
-  "widgetPiece_MoonPhase_upcoming": "Prochaines phases"
+  "widgetPiece_MoonPhase_upcoming": "Prochaines phases",
+  "adhanSoundBlockedText": "L’adhan ne peut pas être joué dans cet onglet tant que vous ne l’avez pas touché.",
+  "adhanSoundAutoplayHint": "Pour qu’il sonne sans toucher, autorisez la lecture automatique (son) pour ce site dans les paramètres du site de votre navigateur.",
+  "adhanSoundAllowButton": "Autoriser le son"
 }

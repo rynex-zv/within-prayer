@@ -1148,5 +1148,8 @@
   "widgetPiece_CalendarMonth_hijri": "Bulan Hijriah",
   "widgetPiece_CalendarMonth_weekdays": "Nama hari",
   "widgetPiece_MoonPhase_illumination": "Seberapa terang",
-  "widgetPiece_MoonPhase_upcoming": "Fase berikutnya"
+  "widgetPiece_MoonPhase_upcoming": "Fase berikutnya",
+  "adhanSoundBlockedText": "Azan tidak dapat diputar di tab ini sebelum Anda mengetuknya.",
+  "adhanSoundAutoplayHint": "Agar berbunyi tanpa ketukan, izinkan putar otomatis (suara) untuk situs ini di pengaturan situs browser Anda.",
+  "adhanSoundAllowButton": "Izinkan suara"
 }

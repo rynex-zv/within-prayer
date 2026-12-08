@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
 import { ShakeDataResetButton } from "./ShakeDataResetButton";
+import { AdhanSoundBar } from "./AdhanSoundBar";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
 
@@ -340,6 +341,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="relative flex min-h-screen w-full min-w-0 flex-1 flex-col bg-background md:min-h-0"
         data-selector-name="app-shell"
       >
+        {showSideNav ? <AdhanSoundBar /> : null}
         <main
           key={pathname}
           className={cn(

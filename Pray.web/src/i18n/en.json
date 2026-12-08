@@ -1148,5 +1148,8 @@
   "widgetPiece_CalendarMonth_hijri": "Hijri month",
   "widgetPiece_CalendarMonth_weekdays": "Weekday names",
   "widgetPiece_MoonPhase_illumination": "How much is lit",
-  "widgetPiece_MoonPhase_upcoming": "Next phases"
+  "widgetPiece_MoonPhase_upcoming": "Next phases",
+  "adhanSoundBlockedText": "The adhan can't play in this tab until you tap it.",
+  "adhanSoundAutoplayHint": "To ring without a tap, allow autoplay (sound) for this site in your browser's site settings.",
+  "adhanSoundAllowButton": "Allow sound"
 }
