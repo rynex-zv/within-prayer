@@ -1589,7 +1589,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     private static bool ResolveAndroidVibrationEnabled(NotificationSettings settings, PrayerId prayer) {
         var overrideSettings = settings.PrayerOverrides?
             .FirstOrDefault(item => item.Prayer == prayer);
-        return overrideSettings?.EnableVibration ?? settings.EnableVibration;
+        return overrideSettings.AlertVibration() ?? settings.EnableVibration;
     }
 
     private static long[] BuildAndroidAlarmVibrationTimings(NotificationSettings settings) {
