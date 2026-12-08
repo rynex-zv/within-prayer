@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "Necessaires sur Android 14+ pour que l'alarme de priere s'ouvre immediatement sur l'ecran verrouille au lieu d'afficher seulement une notification.",
   "PermissionsFullScreenIntentFallback": "Si c'est desactive, l'alarme d'ecran verrouille revient a la notification d'alarme a 3 boutons.",
   "PermissionsFullScreenIntentTitle": "Alarmes plein ecran",
-  "permissionsIntro": "Activez les autorisations du navigateur lorsqu'elles sont disponibles.",
+  "permissionsIntro": "Autorisez ce dont l’app a besoin pour que l’adhan vous parvienne à l’heure. Vous pourrez changer cela dans les Réglages.",
   "PermissionsLocationDescription": "Necessaire pour detecter votre ville et calculer les heures de priere.",
   "PermissionsLocationFallback": "Si c'est desactive, vous devrez choisir la ville ou les coordonnees manuellement.",
   "PermissionsBackgroundLocationTitle": "Position pour les widgets",

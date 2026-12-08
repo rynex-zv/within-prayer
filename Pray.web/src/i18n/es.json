@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "Necesarias en Android 14+ para que la alarma de oracion se abra de inmediato sobre la pantalla bloqueada en lugar de mostrar solo una notificacion.",
   "PermissionsFullScreenIntentFallback": "Si esta desactivado, la alarma de pantalla bloqueada volvera a la notificacion de alarma de 3 botones.",
   "PermissionsFullScreenIntentTitle": "Alarmas en pantalla completa",
-  "permissionsIntro": "Activa los permisos del navegador cuando estén disponibles.",
+  "permissionsIntro": "Permite lo que la app necesita para que el adhan te llegue a tiempo. Puedes cambiarlo luego en Ajustes.",
   "PermissionsLocationDescription": "Necesaria para detectar tu ciudad y calcular con precision los horarios de oracion.",
   "PermissionsLocationFallback": "Si esta desactivada, tendras que elegir tu ciudad o coordenadas manualmente.",
   "PermissionsBackgroundLocationTitle": "Ubicación para widgets",
