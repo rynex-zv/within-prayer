@@ -1169,5 +1169,20 @@
   "webPermAvailable": "Disponible",
   "webPermNotAvailable": "No disponible",
   "webPermGrant": "Permitir",
-  "webPermUnavailable": "No disponible"
+  "webPermUnavailable": "No disponible",
+  "prayerAlert_adhan": "Adhan",
+  "prayerAlert_vibrate": "Vibrar",
+  "prayerAlert_off": "Sin aviso",
+  "prayerAlertTapToChange": "Toca para cambiar",
+  "prayerAlertWhenItsTime": "Cuando llegue la hora",
+  "prayerAlertHint_adhan": "Suena el adhan cuando empieza esta oración.",
+  "prayerAlertHint_vibrate": "Una notificación silenciosa que solo vibra.",
+  "prayerAlertHint_off": "No recibirás ningún aviso para esta oración.",
+  "prayerAlertNoAdhan": "No hay adhan para esta hora.",
+  "prayerTimeAdjust": "Ajustar la hora",
+  "prayerTimeAdjustHint": "Adelanta o retrasa esta oración unos minutos para que coincida con tu mezquita.",
+  "prayerSoundAppDefault": "Sonido de la app",
+  "status_testNotification": "Prueba enviada, llegará en unos segundos.",
+  "status_testAlarm": "Prueba de alarma enviada, llegará en unos segundos.",
+  "status_testQadaNotification": "Prueba del recordatorio de qada enviada, llegará en unos segundos."
 }

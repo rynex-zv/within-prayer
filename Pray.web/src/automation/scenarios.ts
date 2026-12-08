@@ -88,6 +88,31 @@ export const automationScenarios: ScenarioDefinition[] = [
       ctx.assert(document.querySelectorAll('[data-selector-name^="today:timing-remaining:"]').length >= 6, "Prayer remaining times are missing");
       await ctx.click("today:refresh");
       await delay(250);
+
+      // The bell beside a prayer cycles adhan → vibrate → off; three taps bring it back to where it was.
+      const bell = await ctx.waitForSelector("today:bell:Dhuhr");
+      const startMode = bell.dataset.mode;
+      ctx.assert(startMode === "adhan" || startMode === "vibrate" || startMode === "off", `Unknown bell mode ${startMode}`);
+      if (startMode !== "off") {
+        const seen: string[] = [];
+        for (let tap = 0; tap < 3; tap++) {
+          await ctx.click("today:bell:Dhuhr", 500);
+          seen.push(ctx.element("today:bell:Dhuhr").dataset.mode ?? "");
+        }
+        ctx.assert(new Set(seen).size === 3 && seen[2] === startMode, `Bell did not cycle back: ${startMode} -> ${seen.join(" -> ")}`);
+      }
+      ctx.assert(!document.querySelector('[data-selector-name="today:bell:Sunrise"]'), "Sunrise must not have a bell");
+
+      // Tapping the prayer opens its sheet; the time adjustment goes up and back down.
+      await ctx.click("today:prayer:Dhuhr", 300);
+      await ctx.waitForSelector("prayer:sheet");
+      const offsetBefore = ctx.element("prayer:offset").innerText;
+      await ctx.click("prayer:offset-increase", 500);
+      ctx.assert(ctx.element("prayer:offset").innerText !== offsetBefore, "Prayer time adjustment did not change");
+      await ctx.click("prayer:offset-decrease", 500);
+      ctx.assert(ctx.element("prayer:offset").innerText === offsetBefore, "Prayer time adjustment did not return");
+      await ctx.click("prayer:close", 200);
+
       await ctx.click("tab:calendar");
       await waitFor(() => window.prayerCompanion?.currentRoute() === "/calendar", "Calendar tab did not navigate");
       for (const selector of ["calendar:previous", "calendar:next", "calendar:view:year", "calendar:view:month", "calendar:view:week", "calendar:view:day", "calendar:mode:hijri", "calendar:mode:gregorian", "calendar:today"]) {

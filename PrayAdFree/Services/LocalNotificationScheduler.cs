@@ -86,7 +86,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                 foreach (var item in schedule) {
                     var prayerName = LocalizationManager.TranslatePrayer(item.Prayer);
                     var overrideSettings = FindOverride(settings.Notifications.PrayerOverrides, item.Prayer);
-                    var effectiveSoundKey = AdhanSoundLibrary.ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings?.SoundKey);
+                    var effectiveSoundKey = AdhanSoundLibrary.ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings.AlertSoundKey());
                     var isSilent = AdhanSoundLibrary.IsSilent(effectiveSoundKey);
                     var notificationSound = ResolveSystemNotificationSound(settings.Notifications, effectiveSoundKey, isSilent);
                     var isCustomSound = AdhanSoundLibrary.IsCustomSound(settings.Notifications, effectiveSoundKey);
@@ -101,7 +101,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
                     var openAlarmScreen = wantsAlarmScreen && alarmDecision.SchedulingMode == AlarmSchedulingMode.ExactAlarm;
                     var playRuntimeAdhan = useRuntimeAdhanPlayback && !isSilent;
-                    var vibrationOverride = overrideSettings?.EnableVibration;
+                    var vibrationOverride = overrideSettings.AlertVibration();
                     var showAdhanActions = !isSilent;
                     var notificationCategory = openAlarmScreen
                         ? NotificationCategoryType.Alarm
@@ -586,7 +586,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
         for (var p = 0; p < prayers.Length; p++) {
             var prayer = prayers[p];
             var overrideSettings = FindOverride(notificationSettings.PrayerOverrides, prayer);
-            var effectiveSoundKey = AdhanSoundLibrary.ResolvePrayerEffectiveSoundKey(notificationSettings, overrideSettings?.SoundKey);
+            var effectiveSoundKey = AdhanSoundLibrary.ResolvePrayerEffectiveSoundKey(notificationSettings, overrideSettings.AlertSoundKey());
             var isCustomSound = AdhanSoundLibrary.IsCustomSound(notificationSettings, effectiveSoundKey);
             var baseTime = day.Timings.Get(prayer);
 
@@ -640,7 +640,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                     Android = new AndroidOptions {
                         Priority = effectiveOpenAlarm ? AndroidPriority.Max : AndroidPriority.Default,
                         ChannelId = BuildAndroidChannelId(effectiveSoundKey, isSilent, playRuntimeAdhan, normalizedAlertType),
-                        VibrationPattern = BuildVibration(notificationSettings, overrideSettings?.EnableVibration),
+                        VibrationPattern = BuildVibration(notificationSettings, overrideSettings.AlertVibration()),
                         VisibilityType = effectiveOpenAlarm ? AndroidVisibilityType.Public : AndroidVisibilityType.Private,
                         LaunchApp = effectiveOpenAlarm ? new AndroidLaunch { InHighPriority = true } : null,
                         LaunchAppWhenTapped = effectiveOpenAlarm || !playRuntimeAdhan
@@ -962,7 +962,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
         var overrideKey = string.Join(',', overrides
             .OrderBy(item => item.Prayer)
-            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? string.Empty}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : string.Empty)}"));
+            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? string.Empty}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : string.Empty)}:{(int)item.Mode}"));
 
         var reminderKey = string.Join(',', reminderItems
             .OrderBy(item => item.OffsetMinutes)

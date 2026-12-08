@@ -289,6 +289,34 @@ public sealed class WebStateRpcTests {
     }
 
     [Fact]
+    public void Prayer_bell_mode_round_trips_through_the_adhan_settings_and_drops_off_prayers_from_the_alert_plan() {
+        var dispatcher = new WebCoreRpcDispatcher();
+        var adhan = JsonSerializer.SerializeToElement(Dispatch(dispatcher, "settings.getSnapshot", new { section = "adhan" }));
+        Assert.All(adhan.GetProperty("perPrayerOverrides").EnumerateArray(), item => Assert.Equal("adhan", item.GetProperty("mode").GetString()));
+
+        var overrides = adhan.GetProperty("perPrayerOverrides").EnumerateArray().Select(item => new {
+            prayer = item.GetProperty("prayer").GetString(),
+            soundId = item.GetProperty("soundId").GetString(),
+            vibration = item.GetProperty("vibration").GetString(),
+            mode = item.GetProperty("prayer").GetString() switch { "Asr" => "off", "Isha" => "vibrate", _ => "adhan" }
+        }).ToArray();
+        var value = JsonSerializer.Deserialize<Dictionary<string, object?>>(adhan.GetRawText())!;
+        value["perPrayerOverrides"] = overrides;
+        var saved = JsonSerializer.SerializeToElement(Dispatch(dispatcher, "settings.update", new { section = "adhan", field = "value", value })).GetProperty("projection");
+
+        var modes = saved.GetProperty("perPrayerOverrides").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("prayer").GetString()!, item => item.GetProperty("mode").GetString());
+        Assert.Equal("off", modes["Asr"]);
+        Assert.Equal("vibrate", modes["Isha"]);
+        Assert.Equal("adhan", modes["Fajr"]);
+
+        Assert.Throws<ArgumentException>(() => Dispatch(dispatcher, "settings.update", new {
+            section = "adhan", field = "value",
+            value = new Dictionary<string, object?>(value) { ["perPrayerOverrides"] = new[] { new { prayer = "Fajr", mode = "loud" } } }
+        }));
+    }
+
+    [Fact]
     public void Deterministic_same_device_data_calls_stay_below_300ms() {
         var dispatcher = new WebCoreRpcDispatcher();
         foreach (var (method, payload) in new (string, object)[] {

@@ -159,7 +159,8 @@ public sealed class PrayerAlertSettingsService {
                     prayer = prayer.ToString(),
                     label = T($"prayer_{prayer}"),
                     soundId = configured?.SoundKey ?? "default",
-                    vibration = configured?.EnableVibration switch { false => "none", true => "enabled", _ => "default" }
+                    vibration = configured?.EnableVibration switch { false => "none", true => "enabled", _ => "default" },
+                    mode = ModeName(configured?.Mode ?? PrayerAlertMode.Adhan)
                 };
             }).ToArray(),
             vibrationOverrideOptions = new[] {
@@ -362,6 +363,12 @@ public sealed class PrayerAlertSettingsService {
         return current with { DisabledBuiltInIds = disabled, UserItems = users };
     }
 
+    private static string ModeName(PrayerAlertMode mode) => mode switch {
+        PrayerAlertMode.Vibrate => "vibrate",
+        PrayerAlertMode.Off => "off",
+        _ => "adhan"
+    };
+
     private static IReadOnlyList<AdhanPrayerOverride> PrayerOverrides(IReadOnlyList<AdhanPrayerOverride> current, JsonElement payload) {
         if (!TryArray(payload, "perPrayerOverrides", out var overrides)) return current;
         var result = new List<AdhanPrayerOverride>();
@@ -375,10 +382,17 @@ public sealed class PrayerAlertSettingsService {
                 throw new ArgumentException($"Invalid prayer override vibration: '{vibration}'.", "perPrayerOverrides");
             }
             var sound = String(item, "soundId");
+            var mode = String(item, "mode") switch {
+                null or "adhan" => PrayerAlertMode.Adhan,
+                "vibrate" => PrayerAlertMode.Vibrate,
+                "off" => PrayerAlertMode.Off,
+                var other => throw new ArgumentException($"Invalid prayer alert mode: '{other}'.", "perPrayerOverrides")
+            };
             result.Add(new AdhanPrayerOverride {
                 Prayer = prayer,
                 SoundKey = string.Equals(sound, "default", StringComparison.OrdinalIgnoreCase) ? null : sound,
-                EnableVibration = vibration switch { "none" => false, "default" or null => null, _ => true }
+                EnableVibration = vibration switch { "none" => false, "default" or null => null, _ => true },
+                Mode = mode
             });
         }
         return result;

@@ -798,9 +798,9 @@ public sealed class NativeAppBackend {
             !string.Equals(item.Key, id, StringComparison.OrdinalIgnoreCase)).ToList();
         var overrides = settings.Notifications.PrayerOverrides
             .Select(item => string.Equals(item.SoundKey, id, StringComparison.OrdinalIgnoreCase)
-                ? new AdhanPrayerOverride { Prayer = item.Prayer, EnableVibration = item.EnableVibration }
+                ? new AdhanPrayerOverride { Prayer = item.Prayer, EnableVibration = item.EnableVibration, Mode = item.Mode }
                 : item)
-            .Where(item => item.SoundKey != null || item.EnableVibration != null)
+            .Where(item => item.HasEffect())
             .ToList();
         var nextSoundKey = string.Equals(settings.Notifications.SoundKey, id, StringComparison.OrdinalIgnoreCase)
             ? "adhan_default"

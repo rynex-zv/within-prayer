@@ -4,6 +4,8 @@ import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
 import { RefreshCw, MapPin, Share2, ChevronDown } from "lucide-react";
 import { LocationSheet } from "@/components/LocationSheet";
+import { PrayerBell, PrayerSheet } from "@/components/PrayerAlertControls";
+import { usePrayerAlerts } from "@/domains/today/prayerAlerts";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
@@ -20,8 +22,8 @@ import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNe
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
 const MAX_TIMER_MS = 2_147_000_000;
 
-/** `?location=true` opens the location sheet (the old Settings → Locations address leads here too). */
-type HomeSearch = { location?: boolean };
+/** `?location=true` opens the location sheet (the old Settings → Locations address leads here too); `?prayer=Fajr` a prayer's. */
+type HomeSearch = { location?: boolean; prayer?: string };
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/")({
   }),
   validateSearch: (search: Record<string, unknown>): HomeSearch => ({
     location: search.location === true || search.location === "true" || search.location === 1 || search.location === "1" ? true : undefined,
+    prayer: typeof search.prayer === "string" && /^[A-Za-z]{3,8}$/.test(search.prayer) ? search.prayer : undefined,
   }),
   component: HomePage,
 });
@@ -41,16 +44,35 @@ function Time({ children }: { children: string }) {
 function HomePage() {
   const device = useDeviceClass();
   const { data: home } = useHome();
-  const { location } = Route.useSearch();
+  const { location, prayer } = Route.useSearch();
   const navigate = useNavigate();
-  const closeLocation = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
+  const closeSheet = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
   const layout = home?.devices[device];
   return (
     <>
       {layout?.mode === "custom" ? <CustomHome device={device} /> : <TodayPage />}
-      {location ? <LocationSheet onClose={closeLocation} /> : null}
+      {location ? <LocationSheet onClose={closeSheet} /> : null}
+      {prayer ? <PrayerSheetHost prayer={prayer} onClose={closeSheet} /> : null}
     </>
   );
+}
+
+function PrayerSheetHost({ prayer, onClose }: { prayer: string; onClose: () => void }) {
+  const L = useAppLabels();
+  const alerts = usePrayerAlerts();
+  const { data } = useToday();
+  const timing = data?.todayTimings.find((item) => item.id.toLowerCase() === prayer.toLowerCase());
+  return <PrayerSheet prayer={prayer} name={prayerLabel(L, prayer)} time={timing?.time} alerts={alerts} onClose={onClose} />;
+}
+
+function prayerLabel(L: (key: string) => string, id: string) {
+  return L(`prayer_${id[0].toUpperCase()}${id.slice(1).toLowerCase()}`);
+}
+
+/** Opens the prayer's sheet. */
+function usePrayerOpener() {
+  const navigate = useNavigate();
+  return useCallback((id: string) => { void navigate({ to: "/", search: { prayer: id } }); }, [navigate]);
 }
 
 /** The place name: one tap opens the location sheet, so where the times are for is changed where it is shown. */
@@ -118,6 +140,8 @@ function TodayPage() {
   // Desktop and wide screens show the day as a large ruler instead of the phone card stack.
   const device = useDeviceClass();
   const rulerLayout = device === "desktop" || device === "wide";
+  const alerts = usePrayerAlerts();
+  const openPrayer = usePrayerOpener();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -274,10 +298,13 @@ function TodayPage() {
 
           <ul className="grid grid-cols-6 overflow-hidden rounded-2xl border border-border">
             {data.todayTimings.map((t) => (
-              <li key={t.id} className={cn("flex flex-col gap-1 border-s border-border px-5 py-4 first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
-                <span className="text-base">{prayer(t.id)}</span>
-                <span><span dir="ltr" className="inline-block font-mono text-3xl">{t.time}</span></span>
-                <span className="text-sm text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
+              <li key={t.id} className={cn("relative border-s border-border first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
+                <button type="button" onClick={() => openPrayer(t.id)} data-selector-name={`today:prayer:${t.id}`} className="flex h-full w-full flex-col gap-1 px-5 py-4 pe-12 text-start hover:bg-muted/50">
+                  <span className="text-base">{prayer(t.id)}</span>
+                  <span><span dir="ltr" className="inline-block font-mono text-3xl">{t.time}</span></span>
+                  <span className="text-sm text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
+                </button>
+                <PrayerBell prayer={t.id} name={prayer(t.id)} alerts={alerts} className="absolute end-2 top-2" />
               </li>
             ))}
           </ul>
@@ -400,17 +427,20 @@ function TodayPage() {
         <CardTitle className="mb-2">{L("today")}</CardTitle>
         <ul className="divide-y divide-border">
           {data.todayTimings.map((t) => (
-            <li key={t.id} className={cn("flex items-center justify-between gap-4 py-2.5", t.isNext && "font-semibold text-primary")}>
-              <span className="flex items-center gap-2">
-                <span className={cn("h-2 w-2 rounded-full", t.isNext ? "bg-primary" : "bg-accent")} />
-                {prayer(t.id)}
-              </span>
-              <span className="text-end">
-                <Time>{t.time}</Time>
-                <span className="mt-0.5 block text-xs font-normal text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>
-                  {formatTimingRemaining(now, t.timestamp, L)}
+            <li key={t.id} className={cn("flex items-center gap-2 py-1.5", t.isNext && "font-semibold text-primary")}>
+              <button type="button" onClick={() => openPrayer(t.id)} data-selector-name={`today:prayer:${t.id}`} className="-ms-2 flex min-w-0 flex-1 items-center justify-between gap-4 rounded-xl px-2 py-1 text-start hover:bg-muted/50">
+                <span className="flex items-center gap-2">
+                  <span className={cn("h-2 w-2 rounded-full", t.isNext ? "bg-primary" : "bg-accent")} />
+                  {prayer(t.id)}
                 </span>
-              </span>
+                <span className="text-end">
+                  <Time>{t.time}</Time>
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>
+                    {formatTimingRemaining(now, t.timestamp, L)}
+                  </span>
+                </span>
+              </button>
+              {alerts.hasBell(t.id) ? <PrayerBell prayer={t.id} name={prayer(t.id)} alerts={alerts} /> : <span className="w-10 shrink-0" aria-hidden="true" />}
             </li>
           ))}
         </ul>
