@@ -1184,5 +1184,18 @@
   "prayerSoundAppDefault": "Suara aplikasi",
   "status_testNotification": "Tes terkirim, akan tiba dalam beberapa detik.",
   "status_testAlarm": "Tes alarm terkirim, akan tiba dalam beberapa detik.",
-  "status_testQadaNotification": "Tes pengingat qada terkirim, akan tiba dalam beberapa detik."
+  "status_testQadaNotification": "Tes pengingat qada terkirim, akan tiba dalam beberapa detik.",
+  "calculationMethodTitle": "Metode perhitungan",
+  "calculationMethodHint": "Cara waktu salat hari ini dihitung.",
+  "madhhabHint": "Hanya mengubah waktu Asar.",
+  "calculationAnglesHint": "Sudut matahari untuk Subuh dan Isya. Ubah hanya jika masjid Anda memakai sudut lain.",
+  "fastingTitle": "Imsak & Iftar",
+  "imsakAdvanceHint": "Menit sebelum Subuh untuk berhenti makan.",
+  "iftarDelayHint": "Menit setelah Magrib untuk berbuka.",
+  "imsakOffsetHint": "Menggeser waktu Imsak itu sendiri, sebelum menit di atas.",
+  "manageAdhanSounds": "Kelola suara azan",
+  "changeCalculation": "Ubah perhitungan",
+  "adhanSounds": "Suara azan",
+  "adhanSoundsSub": "Suara aplikasi, unduhan, dan milik Anda",
+  "adhanSoundsIntro": "Suara yang dipilih di sini diputar untuk setiap salat yang tidak punya suara sendiri. Ketuk salat di Hari Ini untuk memberinya suara."
 }

@@ -4,6 +4,8 @@ import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
 import { RefreshCw, MapPin, Share2, ChevronDown } from "lucide-react";
 import { LocationSheet } from "@/components/LocationSheet";
+import { CalculationSheet } from "@/components/CalculationSheet";
+import { FastingSheet } from "@/components/FastingSheet";
 import { PrayerBell, PrayerSheet } from "@/components/PrayerAlertControls";
 import { usePrayerAlerts } from "@/domains/today/prayerAlerts";
 import { cn } from "@/lib/utils";
@@ -22,15 +24,22 @@ import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNe
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
 const MAX_TIMER_MS = 2_147_000_000;
 
-/** `?location=true` opens the location sheet (the old Settings → Locations address leads here too); `?prayer=Fajr` a prayer's. */
-type HomeSearch = { location?: boolean; prayer?: string };
+/**
+ * Sheets opened from Today: `?location=true` (the old Settings → Locations address leads here too), `?prayer=Fajr`,
+ * `?calculation=true` (method, madhhab, high latitudes) and `?fasting=true` (Imsak and Iftar).
+ */
+type HomeSearch = { location?: boolean; prayer?: string; calculation?: boolean; fasting?: boolean };
+
+const flag = (value: unknown) => value === true || value === "true" || value === 1 || value === "1" ? true : undefined;
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [],
   }),
   validateSearch: (search: Record<string, unknown>): HomeSearch => ({
-    location: search.location === true || search.location === "true" || search.location === 1 || search.location === "1" ? true : undefined,
+    location: flag(search.location),
+    calculation: flag(search.calculation),
+    fasting: flag(search.fasting),
     prayer: typeof search.prayer === "string" && /^[A-Za-z]{3,8}$/.test(search.prayer) ? search.prayer : undefined,
   }),
   component: HomePage,
@@ -44,7 +53,7 @@ function Time({ children }: { children: string }) {
 function HomePage() {
   const device = useDeviceClass();
   const { data: home } = useHome();
-  const { location, prayer } = Route.useSearch();
+  const { location, prayer, calculation, fasting } = Route.useSearch();
   const navigate = useNavigate();
   const closeSheet = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
   const layout = home?.devices[device];
@@ -53,6 +62,8 @@ function HomePage() {
       {layout?.mode === "custom" ? <CustomHome device={device} /> : <TodayPage />}
       {location ? <LocationSheet onClose={closeSheet} /> : null}
       {prayer ? <PrayerSheetHost prayer={prayer} onClose={closeSheet} /> : null}
+      {calculation ? <CalculationSheet onClose={closeSheet} /> : null}
+      {fasting ? <FastingSheetHost onClose={closeSheet} /> : null}
     </>
   );
 }
@@ -63,6 +74,11 @@ function PrayerSheetHost({ prayer, onClose }: { prayer: string; onClose: () => v
   const { data } = useToday();
   const timing = data?.todayTimings.find((item) => item.id.toLowerCase() === prayer.toLowerCase());
   return <PrayerSheet prayer={prayer} name={prayerLabel(L, prayer)} time={timing?.time} alerts={alerts} onClose={onClose} />;
+}
+
+function FastingSheetHost({ onClose }: { onClose: () => void }) {
+  const { data } = useToday();
+  return <FastingSheet imsakTime={data?.imsakTime} iftarTime={data?.iftarTime} onClose={onClose} />;
 }
 
 function prayerLabel(L: (key: string) => string, id: string) {
@@ -227,8 +243,8 @@ function TodayPage() {
             {data.statusMessage}
           </p>
         ) : null}
-        <Link to="/settings/adhan" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-          {L("adhan")}
+        <Link to="/" search={{ calculation: true }} data-selector-name="today:error-calculation" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+          {L("calculationMethodTitle")}
         </Link>
       </div>
     );
@@ -285,13 +301,17 @@ function TodayPage() {
                 </div>
               </div>
             </div>
-            <dl className="grid gap-2 rounded-2xl bg-muted/40 p-4 text-base" data-selector-name="today:calculation-summary">
-              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("method")}</dt><dd className="text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}</dd></div>
-              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("madhhab")}</dt><dd>{calc.madhhabLabel}</dd></div>
-              <div className="flex justify-between gap-6"><dt className="text-muted-foreground">{L("highLatitudeRule")}</dt><dd>{calc.highLatitudeRuleLabel}</dd></div>
-              <div className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("imsak")}</dt><dd><Time>{data.imsakTime}</Time></dd></div>
-              <div className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><dt className="text-muted-foreground">{L("iftar")}</dt><dd><Time>{data.iftarTime}</Time></dd></div>
-            </dl>
+            <div className="grid gap-1 rounded-2xl bg-muted/40 p-2 text-base">
+              <Link to="/" search={{ calculation: true }} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+                <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("method")}</span><span className="flex items-center gap-1 text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}<ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
+                <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("madhhab")}</span><span>{calc.madhhabLabel}</span></span>
+                <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("highLatitudeRule")}</span><span>{calc.highLatitudeRuleLabel}</span></span>
+              </Link>
+              <Link to="/" search={{ fasting: true }} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+                <span className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("imsak")}</span><span className="flex items-center gap-1"><Time>{data.imsakTime}</Time><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
+                <span className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("iftar")}</span><span className="pe-5"><Time>{data.iftarTime}</Time></span></span>
+              </Link>
+            </div>
           </div>
 
           <DayTimeline data={data} now={now} large />
@@ -375,7 +395,8 @@ function TodayPage() {
         <p className="text-center text-xs text-primary" data-selector-name="today:share-status">{shareStatus}</p>
       ) : null}
 
-      <Card className="grid gap-1 text-xs text-muted-foreground" data-selector-name="today:calculation-summary">
+      <Link to="/" search={{ calculation: true }} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group block rounded-2xl hover:opacity-90">
+      <Card className="grid gap-1 text-xs text-muted-foreground group-hover:bg-muted/40">
         <div className="flex justify-between gap-3">
           <span>{L("method")}</span>
           <span className="text-right text-card-foreground">
@@ -392,7 +413,9 @@ function TodayPage() {
           <span>{L("highLatitudeRule")}</span>
           <span className="text-right text-card-foreground">{data.calculation.highLatitudeRuleLabel}</span>
         </div>
+        <span className="mt-1 flex items-center gap-1 text-primary">{L("changeCalculation")}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 -rotate-90 rtl:rotate-90" /></span>
       </Card>
+      </Link>
 
       {/* Next prayer hero */}
       <Card className="overflow-hidden border-0 p-0 shadow-[var(--shadow-hero)]">
@@ -447,16 +470,16 @@ function TodayPage() {
       </Card>
 
       {/* Imsak / Iftar */}
-      <div className="grid grid-cols-2 gap-3">
-        <Card className={cn("bg-secondary/70", data.isImsakNext && "ring-2 ring-primary")}>
+      <Link to="/" search={{ fasting: true }} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="grid grid-cols-2 gap-3 rounded-2xl">
+        <Card className={cn("bg-secondary/70 hover:brightness-95", data.isImsakNext && "ring-2 ring-primary")}>
           <CardTitle>{L("imsak")}</CardTitle>
           <div className="mt-1 text-xl font-semibold"><Time>{data.imsakTime}</Time></div>
         </Card>
-        <Card className={cn("bg-accent/70 text-accent-foreground", data.isIftarNext && "ring-2 ring-primary")}>
+        <Card className={cn("bg-accent/70 text-accent-foreground hover:brightness-95", data.isIftarNext && "ring-2 ring-primary")}>
           <CardTitle>{L("iftar")}</CardTitle>
           <div className="mt-1 text-xl font-semibold"><Time>{data.iftarTime}</Time></div>
         </Card>
-      </div>
+      </Link>
 
       {data.statusMessage ? (
         <p className="text-center text-xs text-muted-foreground">{data.statusMessage}</p>
