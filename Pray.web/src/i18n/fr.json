@@ -1205,5 +1205,9 @@
   "tasbihNewPreset": "Nouveau groupe",
   "alarmAdhkarEdit": "Adhkar sur l'écran de l'adhan",
   "alarmAdhkarNoneOn": "Aucun adhkar n'est activé.",
-  "alarmAdhkarPreviewHint": "Quand l'adhan retentit, l'un des adhkar activés ci-dessous s'affiche ici."
+  "alarmAdhkarPreviewHint": "Quand l'adhan retentit, l'un des adhkar activés ci-dessous s'affiche ici.",
+  "done": "Terminé",
+  "homeEditTitle": "Modifier l'accueil",
+  "homeMoreOptions": "Plus d'options",
+  "homeEditingOtherDevice": "Vous modifiez la disposition {0}, pas celle de cet appareil."
 }

@@ -1,7 +1,7 @@
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { LayoutGrid, Palette, Volume2, Bell, ShieldCheck, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
+import { Palette, Volume2, Bell, ShieldCheck, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -41,7 +41,6 @@ function SettingsLayout() {
 }
 
 const items = [
-  { to: "/settings/home", icon: LayoutGrid, titleKey: "homeScreen", subtitleKey: "homeScreenSub" },
   { to: "/settings/theme", icon: Palette, titleKey: "themeDiagnostics", subtitleKey: "themeLanguageAccent" },
   { to: "/settings/adhan", icon: Volume2, titleKey: "adhanSounds", subtitleKey: "adhanSoundsSub" },
   { to: "/settings/notifications", icon: Bell, titleKey: "notifications", subtitleKey: "remindersAndVibration" },
@@ -51,7 +50,7 @@ const items = [
 ] as const;
 
 const groups: string[][] = [
-  ["homeScreen", "themeDiagnostics"],
+  ["themeDiagnostics"],
   ["adhanSounds", "notifications", "permissions"],
   ["widgets", "about"],
 ];

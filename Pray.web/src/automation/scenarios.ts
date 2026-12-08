@@ -206,7 +206,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.click("tasbih:increment");
       await ctx.click("tasbih:reset");
       // The old Settings address still leads to the editor.
-      await ctx.navigate("/settings/tasbih");
+      await window.prayerCompanion?.navigate("/settings/tasbih");
       await waitFor(() => window.prayerCompanion?.currentRoute() === "/tasbih/edit", "/settings/tasbih did not lead to /tasbih/edit");
       await ctx.waitForSelector(`settings-tasbih:remove-preset:${id}`);
       await ctx.click(`settings-tasbih:remove-preset:${id}`, 300);
@@ -243,7 +243,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.waitForSelector("alarm:edit-adhkar");
       await ctx.click("alarm:edit-adhkar", 200);
       await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "Edit adhkar did not open /alarm/adhkar");
-      await ctx.navigate("/settings/alarms");
+      await window.prayerCompanion?.navigate("/settings/alarms");
       await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm/adhkar", "/settings/alarms did not lead to /alarm/adhkar");
       await ctx.waitForSelector("alarms:preview");
       const builtIn = ctx.findSelector("alarms:built-in:");
@@ -348,6 +348,16 @@ export const automationScenarios: ScenarioDefinition[] = [
         await ctx.click(`settings:row:${key}`);
         await waitFor(() => window.prayerCompanion?.currentRoute() === route, `${key} did not navigate to ${route}`);
       }
+      // Home is edited in place: its Edit button opens the editor, Done closes it; the old address opens it too.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("home:edit");
+      await ctx.click("home:edit", 200);
+      await ctx.waitForSelector("settings:home");
+      await ctx.click("home:done", 200);
+      await waitFor(() => !document.querySelector('[data-selector-name="settings:home"]'), "Done did not close the Home editor");
+      await window.prayerCompanion?.navigate("/settings/home");
+      await ctx.waitForSelector("settings:home");
+      await ctx.click("home:done", 200);
       await ctx.navigate("/settings/about");
       await waitFor(() => Boolean(document.querySelector('[data-selector-name="about:download-native-app"], [data-selector-name="about:download-native-app-status"]')), "About did not expose a device download state");
       const original = readValue("about:remote-web-url");
