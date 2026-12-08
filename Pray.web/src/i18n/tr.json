@@ -1210,10 +1210,14 @@
   "homeEditTitle": "Ana ekranı düzenle",
   "homeMoreOptions": "Diğer seçenekler",
   "homeEditingOtherDevice": "Bu cihazın değil, {0} düzenini düzenliyorsunuz.",
-  "alertsAndSystem": "Uyarılar ve sistem",
-  "alertsAndSystemSub": "İzinler, ezan sesleri, hatırlatıcılar ve titreşim",
+  "alertsAndSystem": "Uyarılar",
+  "alertsAndSystemSub": "Uyarı türü, titreşim, hatırlatıcılar, kilit ekranı",
   "alertsIntro": "Uygulama genelindeki uyarı ayarları. Tek bir namazın uyarısını değiştirmek için Bugün'de zilini veya adını dokunun.",
-  "alertsAdhanSection": "Ezan ve titreşim",
+  "alertsAdhanSection": "Uyarı türü ve titreşim",
   "alertsWindowsSection": "Windows",
-  "imsakExtraOffset": "İmsak, önceki bir ayarla {0} dakika daha kaydırılmış."
+  "imsakExtraOffset": "İmsak, önceki bir ayarla {0} dakika daha kaydırılmış.",
+  "durationMinutes": "{0} dk",
+  "durationHoursMinutes": "{0} sa {1} dk",
+  "permissionWarning": "Ezan çalmayabilir: {0} izni yok.",
+  "permissionWarningFix": "Düzelt"
 }

@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { EditableSetting, OptionButtons, SectionBlock, StatusLine, ToggleSetting } from "@/components/SettingsFormControls";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { patchSettingsSection, platformIntents } from "@/client/applicationClient";
+import { patchSettingsSection } from "@/client/applicationClient";
 
 type NotificationSettings = {
   showWindowsControls?: boolean;
@@ -38,10 +38,10 @@ const vibrationStrengths = ["Light", "Medium", "Strong"];
 const vibrationPatterns = ["Default", "Pulse", "Heartbeat"];
 
 /**
- * The app-wide alert settings on Alerts & system: the adhan switch and kind, vibration, reminders, the lock screen and
- * Windows options, and real test alerts. `sounds` is shown after the adhan section.
+ * How alerts behave, app-wide: kind, vibration, reminders, the lock screen and Windows options. On or off per prayer
+ * is the bell on Today; the sound is chosen in the prayer's sheet.
  */
-export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
+export function NotificationSections() {
   const t = useAppLabels();
   const { data, setData } = useProjection<NotificationSettings>("settings.getSnapshot", { section: "notifications" }, "settings.notifications");
   const [status, setStatus] = useState("ready");
@@ -57,18 +57,12 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
     });
   };
 
-  const invoke = (action: "testAlarm" | "testNotification") => {
-    setStatus(action);
-    const command = action === "testAlarm" ? platformIntents.testAlarm() : platformIntents.testNotification();
-    void command.then((res) => setStatus(res.ok ? "ready" : "error"));
-  };
 
   return (
     <div data-selector-name="notifications:page" className="flex flex-col gap-3">
       {status !== "ready" ? <StatusLine selectorName="notifications:status" value={t(`status_${status}`)} /> : null}
 
       <SectionBlock title={t("alertsAdhanSection")}>
-        <ToggleSetting label={t("enableAdhan")} checked={data.enableAdhan} onChange={(enableAdhan) => patch({ ...data, enableAdhan })} selectorName="notifications:enable-adhan" onLabel={t("enabled")} offLabel={t("disabled")} />
         <OptionButtons
           label={t("primaryAdhanType")}
           value={data.mobilePrimaryAdhanType}
@@ -76,8 +70,8 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
           options={reminderTypes.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
           onChange={(mobilePrimaryAdhanType) => patch({ ...data, mobilePrimaryAdhanType })}
         />
-        <EditableSetting label={t("minutesBefore")} selectorName="notifications:minutes-before" value={data.minutesBefore} onChange={(value) => patch({ ...data, minutesBefore: Number(value) || 0 })} />
         <ToggleSetting label={t("vibration")} checked={data.vibration} onChange={(vibration) => patch({ ...data, vibration })} selectorName="notifications:vibration" onLabel={t("enabled")} offLabel={t("disabled")} />
+        {data.vibration ? <>
         <OptionButtons
           label={t("vibrationStrength")}
           value={data.vibrationStrength}
@@ -92,9 +86,8 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
           options={vibrationPatterns.map((id) => ({ id, label: t(`vibration_${id}`) }))}
           onChange={(vibrationPattern) => patch({ ...data, vibrationPattern })}
         />
+        </> : null}
       </SectionBlock>
-
-      {sounds}
 
       {data.showLockScreenStatus === true ? <SectionBlock title={t("lockScreenStatusTitle")}>
         <ToggleSetting label={t("lockScreenStatus")} checked={data.lockScreenStatus === true} onChange={(lockScreenStatus) => patch({ ...data, lockScreenStatus })} selectorName="notifications:lock-screen-status" onLabel={t("enabled")} offLabel={t("disabled")} />
@@ -121,6 +114,7 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
           options={data.reminderScopes ?? [{ id: "All", label: t("reminder_All") }, { id: "SpecificPrayer", label: t("reminder_SpecificPrayer") }]}
           onChange={(reminderScope) => patch({ ...data, reminderScope })}
         />
+        {data.reminderScope === "SpecificPrayer" ? (
         <OptionButtons
           label={t("prayer")}
           value={data.reminderPrayer}
@@ -128,6 +122,8 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
           options={data.reminderPrayers ?? []}
           onChange={(reminderPrayer) => patch({ ...data, reminderPrayer })}
         />
+        ) : null}
+        <EditableSetting label={t("minutesBefore")} selectorName="notifications:minutes-before" value={data.minutesBefore} onChange={(value) => patch({ ...data, minutesBefore: Number(value) || 0 })} />
         <button
           type="button"
           onClick={() => patch({ ...data, reminders: [...(data.reminders ?? []), { value: 10, unit: "minute", direction: "before", alertType: "Adhan" }] })}
@@ -181,14 +177,6 @@ export function NotificationSections({ sounds }: { sounds?: ReactNode }) {
         </div>
       </SectionBlock>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => invoke("testNotification")} data-selector-name="notifications:test-notification" className="rounded-md border border-border bg-card px-3 py-2 text-sm">
-          {t("testNotification")}
-        </button>
-        <button type="button" onClick={() => invoke("testAlarm")} data-selector-name="notifications:test-alarm" className="rounded-md border border-border bg-card px-3 py-2 text-sm">
-          {t("testAlarm")}
-        </button>
-      </div>
     </div>
   );
 }

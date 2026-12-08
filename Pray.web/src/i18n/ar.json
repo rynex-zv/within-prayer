@@ -1210,10 +1210,14 @@
   "homeEditTitle": "تعديل الشاشة الرئيسية",
   "homeMoreOptions": "خيارات أخرى",
   "homeEditingOtherDevice": "أنت تعدّل تخطيط {0}، وليس تخطيط هذا الجهاز.",
-  "alertsAndSystem": "التنبيهات والنظام",
-  "alertsAndSystemSub": "الأذونات، أصوات الأذان، التذكيرات والاهتزاز",
+  "alertsAndSystem": "التنبيهات",
+  "alertsAndSystemSub": "نوع التنبيه، الاهتزاز، التذكيرات، شاشة القفل",
   "alertsIntro": "الإعدادات العامة للتنبيهات. لتغيير تنبيه صلاة واحدة، اضغط الجرس أو اسم الصلاة في صفحة اليوم.",
-  "alertsAdhanSection": "الأذان والاهتزاز",
+  "alertsAdhanSection": "نوع التنبيه والاهتزاز",
   "alertsWindowsSection": "ويندوز",
-  "imsakExtraOffset": "وقت الإمساك محرّك {0} دقائق إضافية من إعداد سابق."
+  "imsakExtraOffset": "وقت الإمساك محرّك {0} دقائق إضافية من إعداد سابق.",
+  "durationMinutes": "{0} د",
+  "durationHoursMinutes": "{0} س {1} د",
+  "permissionWarning": "قد لا يعمل الأذان. لم يُسمح بـ: {0}",
+  "permissionWarningFix": "إصلاح"
 }

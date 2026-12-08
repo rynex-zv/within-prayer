@@ -1210,10 +1210,14 @@
   "homeEditTitle": "Modifier l'accueil",
   "homeMoreOptions": "Plus d'options",
   "homeEditingOtherDevice": "Vous modifiez la disposition {0}, pas celle de cet appareil.",
-  "alertsAndSystem": "Alertes et système",
-  "alertsAndSystemSub": "Autorisations, sons de l'adhan, rappels et vibration",
+  "alertsAndSystem": "Alertes",
+  "alertsAndSystemSub": "Type d'alerte, vibration, rappels, écran verrouillé",
   "alertsIntro": "Réglages d'alerte de toute l'app. Pour changer l'alerte d'une prière, touchez sa cloche ou son nom sur Aujourd'hui.",
-  "alertsAdhanSection": "Adhan et vibration",
+  "alertsAdhanSection": "Type d'alerte et vibration",
   "alertsWindowsSection": "Windows",
-  "imsakExtraOffset": "L'imsak est décalé de {0} minutes en plus par un ancien réglage."
+  "imsakExtraOffset": "L'imsak est décalé de {0} minutes en plus par un ancien réglage.",
+  "durationMinutes": "{0} min",
+  "durationHoursMinutes": "{0} h {1} min",
+  "permissionWarning": "L'adhan risque de ne pas sonner : {0} non autorisé.",
+  "permissionWarningFix": "Corriger"
 }

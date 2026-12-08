@@ -49,13 +49,14 @@ export function formatTimingRemaining(now: Date, timestamp: number | undefined, 
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return "";
   const diffSeconds = Math.floor((timestamp - now.getTime()) / 1000);
   if (diffSeconds <= 0) return label("prayerPassed");
-  const value = formatShortDuration(diffSeconds);
+  const value = formatShortDuration(diffSeconds, label);
   return label("remainingIn").replace("{0}", value);
 }
 
-export function formatShortDuration(totalSeconds: number): string {
+/** "1h 44m" in the interface language (Arabic: "1 س 44 د"); the units come from the language files. */
+export function formatShortDuration(totalSeconds: number, label: (key: string) => string): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours <= 0) return `${minutes}m`;
-  return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
+  if (hours <= 0) return label("durationMinutes").replace("{0}", String(minutes));
+  return label("durationHoursMinutes").replace("{0}", String(hours)).replace("{1}", minutes.toString().padStart(2, "0"));
 }
