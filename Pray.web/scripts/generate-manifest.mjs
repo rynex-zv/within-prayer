@@ -126,19 +126,27 @@ const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 self.addEventListener("install", (event) => event.waitUntil(precacheVersion().then(() => {
   if (fullReleaseUpgrade) return self.skipWaiting();
 })));
+// When Update is pressed in one tab, that tab reloads itself and every other open tab is reloaded here, so no page
+// keeps running (and offering) an older version. A same-site reload keeps a tapped tab allowed to play sound.
+// The reloads start only after activation has finished: a reloading page's request is held until this worker is
+// active, so waiting for the reloads inside activation would deadlock (the page hangs loading, Update on "applying").
+let updatingClientId = "";
 self.addEventListener("activate", (event) => {
-  if (!fullReleaseUpgrade) return;
-  event.waitUntil((async () => {
-    await self.clients.claim();
+  const claimed = self.clients.claim();
+  event.waitUntil(claimed);
+  if (!fullReleaseUpgrade && !updatingClientId) return;
+  void claimed.then(() => new Promise((resolve) => setTimeout(resolve, 0))).then(async () => {
     const windows = await self.clients.matchAll({ type: "window" });
-    await Promise.all(windows.map(client => client.navigate(client.url).catch(() => undefined)));
-  })());
+    for (const client of windows) {
+      if (fullReleaseUpgrade || client.id !== updatingClientId) client.navigate(client.url).catch(() => undefined);
+    }
+  });
 });
-// Other open tabs are not reloaded on an update: a reload would take away the tap that lets a tab play the adhan.
-// Tabs of different versions still ring only once, because they share the alert leader lock (browserPrayerAlerts).
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "SKIP_WAITING") {
+    updatingClientId = event.source?.id || "";
+    self.skipWaiting();
+  }
   if (event.data?.type === "COMMIT_VERSION" && event.data.version === VERSION) {
     event.waitUntil(caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))
