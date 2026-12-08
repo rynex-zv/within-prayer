@@ -1156,5 +1156,18 @@
   "advancedHint": "Herramientas de mantenimiento y de desarrollo. Normalmente no las necesitas.",
   "yourLocation": "Tu ubicación",
   "changeLocation": "Cambiar ubicación",
-  "chooseCity": "Elige una ciudad"
+  "chooseCity": "Elige una ciudad",
+  "webPermLocation": "Ubicación",
+  "webPermLocationDescription": "Permite que el navegador use tu ubicación para los horarios de oración y la Qibla.",
+  "webPermLocationFallback": "Sin ella puedes elegir tu ciudad a mano.",
+  "webPermNotifications": "Notificaciones",
+  "webPermNotificationsDescription": "Permite que el navegador avise de las oraciones mientras este sitio esté abierto.",
+  "webPermNotificationsFallback": "Sin ellas, los mensajes solo aparecen dentro de la app.",
+  "webPermBackground": "Actividad en segundo plano",
+  "webPermBackgroundDescription": "Un navegador no puede hacer sonar el adhan con el sitio cerrado. Instala la app para ello.",
+  "webPermBackgroundFallback": "Solo funciona con el sitio abierto.",
+  "webPermAvailable": "Disponible",
+  "webPermNotAvailable": "No disponible",
+  "webPermGrant": "Permitir",
+  "webPermUnavailable": "No disponible"
 }

@@ -1156,5 +1156,18 @@
   "advancedHint": "Maintenance and developer tools. You normally don't need these.",
   "yourLocation": "Your location",
   "changeLocation": "Change location",
-  "chooseCity": "Choose a city"
+  "chooseCity": "Choose a city",
+  "webPermLocation": "Location",
+  "webPermLocationDescription": "Lets the browser use your location for prayer times and the Qibla.",
+  "webPermLocationFallback": "Without it you can choose your city by hand.",
+  "webPermNotifications": "Notifications",
+  "webPermNotificationsDescription": "Lets the browser announce prayer times while this site is open.",
+  "webPermNotificationsFallback": "Without it, messages appear inside the app only.",
+  "webPermBackground": "Background activity",
+  "webPermBackgroundDescription": "A browser cannot ring the adhan when the site is closed. Install the app for that.",
+  "webPermBackgroundFallback": "Works only while the site is open.",
+  "webPermAvailable": "Available",
+  "webPermNotAvailable": "Not available",
+  "webPermGrant": "Allow",
+  "webPermUnavailable": "Unavailable"
 }

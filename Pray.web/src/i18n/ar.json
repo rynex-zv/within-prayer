@@ -1156,5 +1156,18 @@
   "advancedHint": "أدوات للصيانة والمطوّرين. لا تحتاجها عادةً.",
   "yourLocation": "موقعك",
   "changeLocation": "تغيير الموقع",
-  "chooseCity": "اختر المدينة"
+  "chooseCity": "اختر المدينة",
+  "webPermLocation": "الموقع",
+  "webPermLocationDescription": "يسمح للمتصفح باستخدام موقعك لحساب أوقات الصلاة واتجاه القبلة.",
+  "webPermLocationFallback": "بدونه يمكنك اختيار مدينتك يدوياً.",
+  "webPermNotifications": "الإشعارات",
+  "webPermNotificationsDescription": "يسمح للمتصفح بالتنبيه بأوقات الصلاة ما دام الموقع مفتوحاً.",
+  "webPermNotificationsFallback": "بدونه تظهر الرسائل داخل البرنامج فقط.",
+  "webPermBackground": "العمل في الخلفية",
+  "webPermBackgroundDescription": "لا يستطيع المتصفح تشغيل الأذان والموقع مغلق. ثبّت التطبيق لذلك.",
+  "webPermBackgroundFallback": "يعمل فقط والموقع مفتوح.",
+  "webPermAvailable": "متاح",
+  "webPermNotAvailable": "غير متاح",
+  "webPermGrant": "السماح",
+  "webPermUnavailable": "غير متاح"
 }
