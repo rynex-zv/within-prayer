@@ -1,17 +1,13 @@
-using System.Reflection;
 using System.Text.Json;
 using PrayAdFree.Core.Models;
 
 namespace PrayAdFree.Core.Services;
 
 public static class WebCatalog {
-    public static IReadOnlyList<WebLanguageOption> Languages { get; } = new[] {
-        new WebLanguageOption("en", "English", "ltr"),
-        new WebLanguageOption("ar", "العربية", "rtl")
-    };
+    // Languages and texts belong to the web interface (see InterfaceLabelStore); the program has none of its own.
+    public static IReadOnlyList<WebLanguageOption> Languages => InterfaceLabelStore.Languages;
 
-    public static bool IsSupportedLanguage(string? language) =>
-        Languages.Any(item => string.Equals(item.Code, language, StringComparison.Ordinal));
+    public static bool IsSupportedLanguage(string? language) => InterfaceLabelStore.Knows(language);
 
     public static IReadOnlyList<string> AccentColors { get; } = new[] {
         "teal", "green", "blue", "amber", "rose"
@@ -87,10 +83,9 @@ public static class WebCatalog {
     };
 
     public static WebAboutInfo AboutInfo { get; } = new(
-        Name: "Pray Ad Free",
+        Name: "Within Prayer",
         Maintainer: "Rynex",
         Email: "rynex@rynex.nl",
-        Phone: "+31610331734",
         Website: "https://pray.rynex.nl",
         RemoteWebUrl: WebStateDefaults.DefaultRemoteWebUrl);
 
@@ -115,13 +110,20 @@ public static class WebCatalog {
         new WebLabeledOption("shadow", "qiblaSkyShadow")
     };
 
-    public static IReadOnlyList<WebReminderOption> BuiltInAlarmReminders { get; } = new[] {
-        new WebReminderOption("wudu", "Make wudu before prayer", true),
-        new WebReminderOption("qibla", "Face the Qibla", true)
-    };
+    // Built-in alarm-screen texts: authentic adhkar and duas. The interface's language file is the only list:
+    // every "AlarmReminder_<Id>" key in it is one entry, so a new dua ships with a web update alone.
+    public const string AlarmReminderPrefix = "AlarmReminder_";
 
-    public static IReadOnlyDictionary<string, string> Labels(string language) => LabelCatalog.ForLanguage(NormalizeLanguage(language));
+    public static IReadOnlyList<string> BuiltInAlarmReminderIds(string language) => Labels(language).Keys
+        .Where(key => key.StartsWith(AlarmReminderPrefix, StringComparison.Ordinal) && key.Length > AlarmReminderPrefix.Length)
+        .Select(key => key[AlarmReminderPrefix.Length..])
+        .ToArray();
 
+    public static string AlarmReminderText(string language, string id) => Translate(language, AlarmReminderPrefix + id);
+
+    public static IReadOnlyDictionary<string, string> Labels(string language) => InterfaceLabelStore.Labels(language);
+
+    /// <summary>A key the interface has not sent shows as the key: never an exception.</summary>
     public static string Translate(string language, string key) {
         var labels = Labels(language);
         if (labels.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)) {
@@ -135,10 +137,10 @@ public static class WebCatalog {
             return value;
         }
 
-        throw new InvalidOperationException($"Missing Core i18n key '{key}' for language '{NormalizeLanguage(language)}'.");
+        return InterfaceLabelStore.BuiltInText(language, key) ?? key;
     }
 
-    public static bool IsRtl(string language) => string.Equals(NormalizeLanguage(language), "ar", StringComparison.Ordinal);
+    public static bool IsRtl(string language) => InterfaceLabelStore.IsRtl(language);
 
     public static string NormalizeLanguage(string? language) =>
         IsSupportedLanguage(language)
@@ -182,7 +184,7 @@ public static class WebCatalog {
         "requestPermission" => "webPermissionRequestHandled",
         "requestAllPermissions" => "webPermissionsRequestHandled",
         "refreshGps" => "webGpsHandledByAdapter",
-        "addCustomAdhanSound" or "testNotification" or "previewSound" or "removeCustomAdhanSound" => "webNativeAdhanUnavailable",
+        "addCustomAdhanSound" or "testNotification" or "testQadaNotification" or "previewSound" or "removeCustomAdhanSound" => "webNativeAdhanUnavailable",
         _ => "webNativeActionUnavailable"
     };
 
@@ -211,46 +213,4 @@ public static class WebCatalog {
                 Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
         return radius * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
-
-    private static class LabelCatalog {
-        private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> Catalog = new(Load);
-
-        public static IReadOnlyDictionary<string, string> ForLanguage(string language) {
-            var catalog = Catalog.Value;
-            return catalog.TryGetValue(language, out var labels) ? labels : catalog["en"];
-        }
-
-        private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Load() {
-            var result = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-            foreach (var language in Languages.Select(item => item.Code)) {
-                result[language] = LoadLanguage(language);
-            }
-
-            EnsureSameKeys(result);
-            return result;
-        }
-
-        private static IReadOnlyDictionary<string, string> LoadLanguage(string language) {
-            var resourceName = $"PrayAdFree.Core.Resources.i18n.{language}.json";
-            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
-                ?? throw new InvalidOperationException($"Missing Core i18n resource: {resourceName}");
-            var labels = (Dictionary<string, string>?)JsonSerializer.Deserialize(
-                stream,
-                typeof(Dictionary<string, string>),
-                CoreJsonContext.Default)
-                ?? throw new InvalidOperationException($"Invalid Core i18n resource: {resourceName}");
-            return new Dictionary<string, string>(labels, StringComparer.Ordinal);
-        }
-
-        private static void EnsureSameKeys(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> catalog) {
-            var englishKeys = catalog["en"].Keys.OrderBy(item => item, StringComparer.Ordinal).ToArray();
-            foreach (var (language, labels) in catalog) {
-                var keys = labels.Keys.OrderBy(item => item, StringComparer.Ordinal).ToArray();
-                if (!englishKeys.SequenceEqual(keys)) {
-                    throw new InvalidOperationException($"Core i18n resource '{language}' must have the same keys as 'en'.");
-                }
-            }
-        }
-    }
 }
-

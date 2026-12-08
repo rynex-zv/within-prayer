@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolveInterfaceLabels} from '../src/lib/interfaceLabels.ts';
-const bundles=Object.fromEntries(['en','ar','fr','es','tr'].map(l=>[l,JSON.parse(readFileSync(`../PrayAdFree/Resources/Raw/i18n/${l}.json`,'utf8'))]));
+const bundles=Object.fromEntries(['en','ar','fr','es','tr','id'].map(l=>[l,JSON.parse(readFileSync(`src/i18n/${l}.json`,'utf8'))]));
 for(const [language,labels] of Object.entries(bundles)) {
   const missing=Object.keys(bundles.en).filter(key=>!labels[key]?.trim());
   assert.deepEqual(missing,[],`${language}: every interface key must ship in the update`);

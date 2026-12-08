@@ -36,7 +36,6 @@ public static class WebAlarmSnapshotFactory {
             canSnooze,
             minDelayMinutes,
             maxDelayMinutes,
-            selectedDelayMinutes,
-            labels = WebCatalog.AlarmLabels(language)
+            selectedDelayMinutes
         };
 }

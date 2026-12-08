@@ -48,7 +48,111 @@ public sealed record WidgetProjection {
     public int TasbihCount { get; init; }
     public int TasbihTarget { get; init; }
     public int QiblaBearingDegrees { get; init; }
+    /// <summary>Qada today: "done / planned" (✓ when done) or how many were made up today. Never what is owed.</summary>
+    public string QadaToday { get; init; } = "";
+    public string QadaTodayLabel { get; init; } = "";
+    /// <summary>Remaining, or empty in quiet mode.</summary>
+    public string QadaRemaining { get; init; } = "";
+    /// <summary>Today's plan per prayer (Time holds "done / planned"; IsNext marks a done prayer).</summary>
+    public IReadOnlyList<WidgetPrayerRow> QadaRows { get; init; } = [];
+    /// <summary>The prayer "+1" records: the first one in today's plan that isn't done, else Fajr.</summary>
+    public string QadaNextPrayerId { get; init; } = "";
+    public string QadaNextPrayerName { get; init; } = "";
+    /// <summary>The qada tracker's Home cards (record taps, remaining, by prayer, today's plan, activity).</summary>
+    public WidgetQadaData? Qada { get; init; }
+    /// <summary>This month's calendar card.</summary>
+    public WidgetCalendarData? Calendar { get; init; }
+    /// <summary>The moon phase card.</summary>
+    public WidgetMoonData? Moon { get; init; }
+    /// <summary>Sun, moon and shadow for the Qibla dial (as on the Qibla page), at the time the widget was drawn.</summary>
+    public WidgetSkyData? Sky { get; init; }
 }
+
+/// <summary>What the qada Home cards show, in the person's language. In quiet mode nothing owed is included.</summary>
+public sealed record WidgetQadaData {
+    public bool HasData { get; init; }
+    public bool Quiet { get; init; }
+    public IReadOnlyList<WidgetQadaPrayer> Prayers { get; init; } = [];
+    /// <summary>The big line of the "remaining" card: remaining prayers or days, or (quiet / nothing owed) what was made up.</summary>
+    public string Headline { get; init; } = "";
+    /// <summary>Nothing left: the headline is the "finished" line.</summary>
+    public bool Finished { get; init; }
+    /// <summary>"n made up so far" (empty when the headline already says it).</summary>
+    public string PrayedTotal { get; init; } = "";
+    public string PrayedThisWeek { get; init; } = "";
+    public string PrayedToday { get; init; } = "";
+    public string FullDayLabel { get; init; } = "";
+    public string EmptyText { get; init; } = "";
+    /// <summary>"none", "rest", "expired", "finished" or "active".</summary>
+    public string PlanState { get; init; } = "none";
+    /// <summary>"done / total", or "total ✓" once today's plan is done; empty without an active plan.</summary>
+    public string PlanProgress { get; init; } = "";
+    public bool PlanComplete { get; init; }
+    /// <summary>What the plan card says when there is no list (no plan, rest day, date passed, finished).</summary>
+    public string PlanMessage { get; init; } = "";
+    /// <summary>First day of <see cref="Activity"/> (yyyy-MM-dd).</summary>
+    public string ActivityFrom { get; init; } = "";
+    /// <summary>Prayers made up per day, oldest first (26 weeks).</summary>
+    public IReadOnlyList<int> Activity { get; init; } = [];
+}
+
+public sealed record WidgetQadaPrayer {
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>Null in quiet mode.</summary>
+    public int? Owed { get; init; }
+    public int Prayed { get; init; }
+    public int PrayedToday { get; init; }
+    /// <summary>Today's plan for this prayer (0 = not in today's plan).</summary>
+    public int Planned { get; init; }
+}
+
+public sealed record WidgetCalendarData {
+    public string MonthTitle { get; init; } = "";
+    public string HijriTitle { get; init; } = "";
+    /// <summary>Short weekday names, Sunday first.</summary>
+    public IReadOnlyList<string> Weekdays { get; init; } = [];
+    /// <summary>Empty cells before day 1 (0 = the month starts on Sunday).</summary>
+    public int Leading { get; init; }
+    public IReadOnlyList<WidgetCalendarDay> Days { get; init; } = [];
+}
+
+public sealed record WidgetCalendarDay {
+    public int Day { get; init; }
+    public bool IsToday { get; init; }
+    /// <summary>An Islamic occasion falls on this day.</summary>
+    public bool IsOccasion { get; init; }
+}
+
+public sealed record WidgetMoonData {
+    /// <summary>0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter.</summary>
+    public double Phase { get; init; }
+    public double Illumination { get; init; }
+    /// <summary>South of the equator the lit side is mirrored.</summary>
+    public bool Southern { get; init; }
+    public string Name { get; init; } = "";
+    public string Illuminated { get; init; } = "";
+    public IReadOnlyList<WidgetMoonEvent> Upcoming { get; init; } = [];
+}
+
+/// <summary>
+/// The sky guides of the Qibla page for a widget dial: azimuths in degrees clockwise from true north. A guide is null
+/// while it would not help (below the horizon, nearly overhead, a crescent lost in the glare, a sun too low for a shadow).
+/// </summary>
+public sealed record WidgetSkyData {
+    public double? SunAzimuth { get; init; }
+    public double? MoonAzimuth { get; init; }
+    public double MoonIllumination { get; init; }
+    public bool MoonWaxing { get; init; }
+    /// <summary>South of the equator the moon's lit side is mirrored.</summary>
+    public bool Southern { get; init; }
+    public double? ShadowAzimuth { get; init; }
+    /// <summary>Shadow of a pole of height 1 (at most 4).</summary>
+    public double ShadowLength { get; init; }
+}
+
+/// <summary>A main phase ("new", "firstQuarter", "full", "lastQuarter") and its date.</summary>
+public sealed record WidgetMoonEvent(string Key, string Name, string Date);
 
 public sealed record WidgetRenderText(string Key, string Text, string Role, bool Required, string AccessibilityLabel);
 public sealed record WidgetRenderRow(string Key, string Label, string Value, bool Highlighted, string AccessibilityLabel);

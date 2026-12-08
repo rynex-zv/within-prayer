@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
@@ -22,14 +22,15 @@
 		<!-- XAML inflator set to default (Runtime in Debug, XamlC in Release) for compatibility. -->
 
 		<!-- Display name -->
-		<ApplicationTitle>Pray Ad Free</ApplicationTitle>
+		<ApplicationTitle>Within Prayer</ApplicationTitle>
 
 		<!-- App Identifier -->
-		<ApplicationId>com.rynex.prayer</ApplicationId>
+		<ApplicationId>com.rynex.withinprayer</ApplicationId>
+		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>0.0.507</ApplicationDisplayVersion>
-		<ApplicationVersion>9</ApplicationVersion>
+		<ApplicationVersion>11</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -45,16 +46,33 @@
 	<PropertyGroup>
 		<EffectivePrayAutomation Condition="'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'">true</EffectivePrayAutomation>
 		<EffectivePrayAutomation Condition="'$(EffectivePrayAutomation)' == ''">false</EffectivePrayAutomation>
-		<!-- Visual Studio F5 should expose work-in-progress widgets automatically.
-		     Release remains isolated unless WidgetDevelopment is explicitly enabled. -->
-		<WidgetDevelopment Condition="'$(Configuration)' == 'Debug' and '$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
-		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">false</WidgetDevelopment>
+		<!-- Widgets (home screen, lock screen, Windows board, the widget editor) ship in every build since 2026-12-04.
+		     Pass -p:WidgetDevelopment=false to build without them. -->
+		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(EffectivePrayAutomation)' == 'true'">
 		<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>
-		<ApplicationTitle>Pray Ad Free Automation</ApplicationTitle>
-		<ApplicationId>com.rynex.prayer.automation</ApplicationId>
+		<ApplicationTitle>Within Prayer Automation</ApplicationTitle>
+		<ApplicationId>com.rynex.withinprayer.automation</ApplicationId>
+	</PropertyGroup>
+
+	<!-- MSIX: `-p:WindowsPackaged=true` builds the Windows app as one MSIX that also carries the Windows 11
+	     Widgets Board provider. The plain build stays unpackaged (the ZIP download). The package writes to the same
+	     %LOCALAPPDATA%\PrayAdFree data as the unpackaged app (write virtualization is off), so switching keeps data. -->
+	<PropertyGroup Condition="'$(WindowsPackaged)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<ApplicationDisplayVersion>0.0.509</ApplicationDisplayVersion>
+		<ApplicationVersion>0</ApplicationVersion>
+		<WindowsPackageType>MSIX</WindowsPackageType>
+		<SelfContained>true</SelfContained>
+		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+		<AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
+		<AppxBundle>Never</AppxBundle>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' != ''">true</AppxPackageSigningEnabled>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' == ''">false</AppxPackageSigningEnabled>
+		<WidgetDevelopment>true</WidgetDevelopment>
+		<DefineConstants>$(DefineConstants);PRAY_MSIX</DefineConstants>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(WidgetDevelopment)' == 'true'">
@@ -69,6 +87,16 @@
 		<AndroidPackageFormat>apk</AndroidPackageFormat>
 		<AndroidPackageFormats>apk</AndroidPackageFormats>
 		<AndroidBuildApplicationPackage>true</AndroidBuildApplicationPackage>
+		<!-- Phones only (arm64). Each extra CPU type copies all native code (~80 MB for x86_64, used only by emulators
+		     and Chromebooks) and doubles the build time. Store builds can pass -p:RuntimeIdentifiers="android-arm64;android-x64". -->
+		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifiers>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<!-- Full AOT: every method is compiled ahead of time, so nothing is JIT-compiled at startup. Measured on the phone:
+		     first screen at ~1.1 s instead of ~1.25 s with the default profiled AOT. -->
+		<RunAOTCompilation>true</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Debug'">
@@ -99,7 +127,6 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.90" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
-		<PackageReference Include="Microsoft.Maui.Controls.Maps" Version="10.0.90" />
 		<PackageReference Include="Plugin.LocalNotification" Version="12.0.0" />
 		<PackageReference Include="System.Drawing.Common" Version="8.0.10" />
 		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
@@ -117,22 +144,48 @@
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
 		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260508005" />
-		<Content Include="Resources\Raw\i18n\*.json" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Platforms\Windows\Assets\tray.ico" CopyToOutputDirectory="PreserveNewest">
 			<Link>tray.ico</Link>
 		</Content>
 		<FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+		<Content Include="Platforms\Windows\Public\widgets.txt" Link="Public\widgets.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(WindowsPackageType)' == 'MSIX'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
-		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.mp3">
+		<!-- The shipped adhan goes in res/raw only (channel sounds and the player both read it there), not twice. -->
+		<MauiAsset Remove="Resources\Raw\AdhanBuiltIn\**" />
+		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.*">
+			<Link>Resources\raw\%(Filename)%(Extension)</Link>
+		</AndroidResource>
+		<!-- Notification sounds (qada reminder knock) must live in res/raw for Android notification channels. -->
+		<AndroidResource Include="Resources\Raw\NotifySounds\*.wav">
 			<Link>Resources\raw\%(Filename)%(Extension)</Link>
 		</AndroidResource>
 	</ItemGroup>
 
-	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+	<!-- iOS plays a custom notification sound only from the main app bundle. -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+		<BundleResource Include="Resources\Raw\NotifySounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(WindowsPackageType)' != 'MSIX'">
 		<ProjectReference Include="..\native-widgets\windows\PrayAdFree.WidgetProvider\PrayAdFree.WidgetProvider.csproj" />
 	</ItemGroup>
+
+	<!-- The Widgets Board starts the provider as its own process (COM server in the manifest), so the MSIX carries it
+	     self-contained in WidgetProvider\. -->
+	<PropertyGroup>
+		<WidgetProviderProject>$(MSBuildThisFileDirectory)..\native-widgets\windows\PrayAdFree.WidgetProvider\PrayAdFree.WidgetProvider.csproj</WidgetProviderProject>
+		<WidgetProviderPublishDir>$(MSBuildThisFileDirectory)obj\widget-provider\$(RuntimeIdentifier)\</WidgetProviderPublishDir>
+	</PropertyGroup>
+	<Target Name="PublishWidgetProviderForMsix" BeforeTargets="AssignTargetPaths" Condition="'$(WindowsPackageType)' == 'MSIX'">
+		<!-- A separate process: an in-build Restore of the provider would rewrite PrayAdFree.Core's assets mid-build. -->
+		<Exec Command="dotnet publish &quot;$(WidgetProviderProject)&quot; -c $(Configuration) -r $(RuntimeIdentifier) --self-contained true -p:WindowsAppSDKSelfContained=true -o &quot;$(WidgetProviderPublishDir.TrimEnd('\'))&quot; -nologo" />
+		<ItemGroup>
+			<WidgetProviderFiles Include="$(WidgetProviderPublishDir)**\*" />
+			<Content Include="@(WidgetProviderFiles)" Link="WidgetProvider\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		</ItemGroup>
+	</Target>
 	<ItemGroup>
 	  <ProjectReference Include="..\MauiWebber\MauiWebber.csproj" />
 	  <ProjectReference Include="..\PrayAdFree.Core\PrayAdFree.Core.csproj" />

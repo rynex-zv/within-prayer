@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { setPageBack } from "@/lib/pageBack";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useEffect, useRef, useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
@@ -64,6 +65,15 @@ function OnboardingPage() {
   const t = useAppLabels();
   const { data, refresh, setData } = useProjection<Snapshot>("onboarding.getSnapshot");
   const [step, setStep] = useState(0);
+  // The phone's back button goes to the previous step; on the first step it closes the app.
+  useEffect(() => {
+    setPageBack(() => {
+      if (step === 0) return false;
+      setStep(step - 1);
+      return true;
+    });
+    return () => setPageBack(null);
+  }, [step]);
   const [finishError, setFinishError] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState<string | null>(null);

@@ -13,6 +13,7 @@ export const coreContract = {
     "app.getLocalization",
     "app.getLanguageObject",
     "app.setLanguage",
+    "app.setLabels",
     "app.setTheme",
     "today.getSnapshot",
     "today.refresh",
@@ -42,6 +43,26 @@ export const coreContract = {
     "tasbih.updateItem",
     "tasbih.moveItem",
     "tasbih.removeItem",
+    "qada.getSnapshot",
+    "qada.getHistory",
+    "qada.preview",
+    "qada.addSegment",
+    "qada.updateSegment",
+    "qada.removeSegment",
+    "qada.addManual",
+    "qada.importBalance",
+    "qada.setMargin",
+    "qada.setOwed",
+    "qada.pray",
+    "qada.prayFullDay",
+    "qada.undo",
+    "qada.revert",
+    "qada.setPreferences",
+    "qada.setPlan",
+    "qada.export",
+    "qada.previewBackup",
+    "qada.importBackup",
+    "qada.setReminders",
     "home.getSnapshot",
     "home.export",
     "home.import",
@@ -59,6 +80,7 @@ export const coreContract = {
     "alarm.stop",
     "alarm.test",
     "notification.test",
+    "notification.testQada",
     "permissions.request",
     "permissions.requestAll",
     "location.refresh",
@@ -73,6 +95,8 @@ export const coreContract = {
     "adhan.sound.preview",
     "adhan.sound.stopPreview",
     "adhan.sound.removeCustom",
+    "adhan.sound.download",
+    "adhan.sound.removeDownload",
     "external.openEmail",
     "external.call",
     "external.openUrl",
@@ -88,6 +112,7 @@ export const coreContract = {
     "widgets.getPreview",
     "widgets.getInstalledInstances",
     "widgets.assignProfile",
+    "widgets.pin",
     "widgets.companion.getState",
     "widgets.companion.updateSettings",
     "widgets.companion.open",
@@ -126,6 +151,11 @@ export const coreContract = {
     },
     {
       "name": "app.setLanguage",
+      "kind": "command",
+      "domain": "app"
+    },
+    {
+      "name": "app.setLabels",
       "kind": "command",
       "domain": "app"
     },
@@ -275,6 +305,106 @@ export const coreContract = {
       "domain": "tasbih"
     },
     {
+      "name": "qada.getSnapshot",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.getHistory",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.preview",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.addSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.updateSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.removeSegment",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.addManual",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.importBalance",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setMargin",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setOwed",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.pray",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.prayFullDay",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.undo",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.revert",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setPreferences",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setPlan",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.export",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.previewBackup",
+      "kind": "query",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.importBackup",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
+      "name": "qada.setReminders",
+      "kind": "command",
+      "domain": "qada"
+    },
+    {
       "name": "home.getSnapshot",
       "kind": "query",
       "domain": "home"
@@ -360,6 +490,11 @@ export const coreContract = {
       "domain": "notification"
     },
     {
+      "name": "notification.testQada",
+      "kind": "platformOperation",
+      "domain": "notification"
+    },
+    {
       "name": "permissions.request",
       "kind": "platformOperation",
       "domain": "permissions"
@@ -426,6 +561,16 @@ export const coreContract = {
     },
     {
       "name": "adhan.sound.removeCustom",
+      "kind": "platformOperation",
+      "domain": "adhan"
+    },
+    {
+      "name": "adhan.sound.download",
+      "kind": "platformOperation",
+      "domain": "adhan"
+    },
+    {
+      "name": "adhan.sound.removeDownload",
       "kind": "platformOperation",
       "domain": "adhan"
     },
@@ -501,6 +646,11 @@ export const coreContract = {
     },
     {
       "name": "widgets.assignProfile",
+      "kind": "command",
+      "domain": "widgets"
+    },
+    {
+      "name": "widgets.pin",
       "kind": "command",
       "domain": "widgets"
     },

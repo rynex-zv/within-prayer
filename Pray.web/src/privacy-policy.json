@@ -1,0 +1,52 @@
+{
+  "email": "rynex@rynex.nl",
+  "updated": "2026-12-05",
+  "en": {
+    "title": "Privacy policy",
+    "intro": "This policy describes how Within Prayer – Muslim Companion, published by Rynex, handles information in its native apps and web version.",
+    "contact": "Privacy questions",
+    "updatedLabel": "Last updated",
+    "sections": [
+      {
+        "heading": "Data stored on your device",
+        "body": "Within Prayer stores your selected or detected location, prayer calculation preferences, notification choices, qada records, tasbih counters, widgets and any adhan audio you import. These stay in local app storage or browser storage. The app also keeps local caches and diagnostic logs. Prayer times are calculated on the device. Core features do not require an account, and the app does not show ads."
+      },
+      {
+        "heading": "Location, place search and maps",
+        "body": "You can choose a city manually. Automatic location can use device or browser location services with permission, or estimate your location from your public IP using ipify, ipapi.co or ipwho.is. Online place search and reverse geocoding can send a place name or coordinates to Rynex’s place catalogue, Photon (komoot) or Nominatim (OpenStreetMap), depending on the operation. The interactive Qibla map loads OpenStreetMap tiles. These services receive your IP address as part of the network request. Map tile requests can indicate the area you are viewing."
+      },
+      {
+        "heading": "Updates and network connections",
+        "body": "The native app can contact pray.rynex.nl, or an alternate update address you set, to check for and download updates to the interface. Network requests to the website and update server include your IP address and ordinary connection information. Prayer and qada records and custom audio are not sent as part of those requests."
+      },
+      {
+        "heading": "Your choices and local data",
+        "body": "Use a manually selected city to keep automatic location from replacing your choice. You can turn off location access in your device or browser settings. Online search, maps and interface updates can still make network requests when used. You can review or change saved location, notification and widget preferences in Settings, manage qada records in the Qada screen, and remove imported adhan audio in Adhan settings. Local app records stay on your device until you remove them or clear the relevant storage. In Windows, the app keeps shared local settings outside the app package so that an update can preserve them. In your browser, you can clear the site’s data from browser settings."
+      }
+    ]
+  },
+  "ar": {
+    "title": "سياسة الخصوصية",
+    "intro": "توضح هذه السياسة كيف يتعامل تطبيق في رحب الصلاة – رفيق المسلم مع البيانات في التطبيق ونسخة الويب. ناشر التطبيق هو Rynex.",
+    "contact": "للاستفسارات المتعلقة بالخصوصية",
+    "updatedLabel": "آخر تحديث",
+    "sections": [
+      {
+        "heading": "البيانات المحفوظة على جهازك",
+        "body": "يحفظ التطبيق الموقع الذي تختاره أو يحدده، وتفضيلات حساب الصلاة، وإعدادات التنبيهات، وسجل القضاء، وعدادات التسبيح، والأدوات المصغّرة، وأصوات الأذان التي تستوردها. تُخزَّن هذه البيانات محليًا في التطبيق أو في المتصفح. يحتفظ التطبيق أيضًا بذاكرة مؤقتة وسجلات تشخيص محلية. تُحسب مواقيت الصلاة على الجهاز. يمكنك استخدام الوظائف الأساسية دون حساب، ولا يعرض التطبيق إعلانات."
+      },
+      {
+        "heading": "الموقع والبحث عن الأماكن والخرائط",
+        "body": "يمكنك اختيار مدينتك يدويًا. قد يستخدم تحديد الموقع التلقائي خدمة الموقع في الجهاز أو المتصفح بعد السماح بها، أو يقدّر موقعك من عنوان IP العام عبر ipify أو ipapi.co أو ipwho.is. عند البحث عن مكان عبر الإنترنت أو تحديد اسم مكان من إحداثياته، قد يُرسل اسم المكان أو إحداثياته إلى دليل الأماكن لدى Rynex أو Photon من komoot أو Nominatim من OpenStreetMap، حسب العملية. تحمل خريطة القبلة التفاعلية أجزاء الخريطة من OpenStreetMap. تتلقى هذه الخدمات عنوان IP ضمن طلب الشبكة، وقد تبين طلبات الخريطة المنطقة التي تعرضها."
+      },
+      {
+        "heading": "التحديثات والاتصالات عبر الإنترنت",
+        "body": "قد يتصل التطبيق بموقع pray.rynex.nl، أو بعنوان تحديث بديل تختاره، للتحقق من تحديثات الواجهة وتنزيلها. تتضمن طلبات الموقع وخادم التحديث عنوان IP ومعلومات الاتصال المعتادة. لا تشمل هذه الطلبات سجلات الصلاة أو القضاء أو ملفات الأذان التي استوردتها."
+      },
+      {
+        "heading": "خياراتك والبيانات المحلية",
+        "body": "اختر مدينة يدويًا للاحتفاظ بخيارك عند التحديث التلقائي للموقع. يمكنك إيقاف وصول التطبيق إلى موقع الجهاز من إعدادات الجهاز أو المتصفح. قد يستمر الاتصال بالإنترنت عند استخدام البحث والخرائط وتحديثات الواجهة. يمكنك مراجعة أو تعديل الموقع والتنبيهات والأدوات المصغّرة في الإعدادات، وإدارة سجلات القضاء من صفحتها، وإزالة أصوات الأذان المستوردة من إعدادات الأذان. تبقى السجلات المحلية على جهازك حتى تحذفها أو تمسح بيانات التخزين المعنية. في ويندوز، يحفظ التطبيق الإعدادات المحلية المشتركة خارج حزمة التطبيق لتبقى عند التحديث. يمكنك مسح بيانات الموقع من إعدادات المتصفح."
+      }
+    ]
+  }
+}

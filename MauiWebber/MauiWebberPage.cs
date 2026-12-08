@@ -178,6 +178,9 @@ public class MauiWebberPage : ContentPage {
     private void OnWebViewHandlerChanged(object? sender, EventArgs e) {
 #if ANDROID
         if (_webView.Handler?.PlatformView is AndroidWebView androidWebView) {
+            // Chromium paints white until the page draws. Transparent lets the window background (the app's light or
+            // dark) show through, so there is no white flash at start.
+            androidWebView.SetBackgroundColor(global::Android.Graphics.Color.Transparent);
             AndroidWebView.SetWebContentsDebuggingEnabled(true);
             androidWebView.Settings.JavaScriptEnabled = true;
             androidWebView.Settings.AllowFileAccess = true;
@@ -196,7 +199,7 @@ public class MauiWebberPage : ContentPage {
             windowsWebView.Opacity = 1;
             windowsWebView.IsHitTestVisible = true;
             windowsWebView.IsTabStop = true;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(windowsWebView, "Pray Ad Free web content");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(windowsWebView, "Within Prayer web content");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(
                 windowsWebView,
                 Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
@@ -979,7 +982,9 @@ public class MauiWebberPage : ContentPage {
               function runNavigation(direction) {
                 var nav = window.mauiWebber && window.mauiWebber.navigation;
                 var handler = nav && nav[direction];
-                if (typeof handler === 'function' && handler() === true) return true;
+                // The page keeps its own history: when it says there is nothing to go back to, the app closes (never
+                // history.back(), which would land on the WebView's first entry, about:blank, a white screen).
+                if (typeof handler === 'function') return handler() === true;
                 if (dispatchNavigation(direction)) return true;
                 return browserGo(direction);
               }

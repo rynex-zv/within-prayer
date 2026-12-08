@@ -1,6 +1,7 @@
 import type { BridgeResponse } from "./mauiWebberClient";
 import { pickAndStoreBrowserAdhanSound, playBrowserAdhanSound, removeBrowserAdhanSound, stopActiveBrowserAdhanSound } from "./browserAdhanSounds";
 import { automationRuntimeActive } from "../automation/config";
+import { ringBrowserAlert } from "./browserPrayerAlerts";
 import { nativeBackendReady } from "../client/applicationClient";
 import { canReuseConfirmedGpsLocation, resolveAutomaticLocationSource } from "./locationResumePolicy";
 import { createBrowserGeoPort } from "./geoCatalogueBackend";
@@ -74,6 +75,7 @@ export async function tryHandleWebPlatformCall<T = unknown>(
     method === "adhan.sound.removeCustom" ||
     method === "alarm.test" ||
     method === "notification.test" ||
+    method === "notification.testQada" ||
     method.startsWith("external.") ||
     isPermissionSnapshot ||
     (method === "permissions.request" && (!permissionId || permissionId === "location" || permissionId === "notifications"));
@@ -119,7 +121,11 @@ export async function tryHandleWebPlatformCall<T = unknown>(
   }
 
   if (method === "notification.test") {
-    return testBrowserNotification<T>(labels);
+    return testBrowserNotification<T>(labels, coreCall);
+  }
+
+  if (method === "notification.testQada") {
+    return testBrowserQadaNotification<T>(labels);
   }
 
   if (method === "alarm.test") {
@@ -611,12 +617,27 @@ async function addBrowserCustomAdhanSound<T>(labels: WebLabels, coreCall: Browse
   return { ok: true, data: { ok: true, platform: "web", sound: picked, projection: saved.data.projection ?? saved.data.value ?? next } as T };
 }
 
-async function testBrowserNotification<T>(labels: WebLabels): Promise<BridgeResponse<T>> {
+/** A test adhan alert as the browser rings it: silent notification with Stop / Snooze, and the selected adhan. */
+async function testBrowserNotification<T>(labels: WebLabels, coreCall: BrowserCoreCall): Promise<BridgeResponse<T>> {
   if (!("Notification" in window) || Notification.permission !== "granted") {
     return { ok: false, error: label(labels, "webNotificationPermissionDenied") };
   }
-  const notification = new Notification(label(labels, "testNotification"));
-  window.setTimeout(() => notification.close(), 3000);
+  const current = await coreCall<AdhanSettings>(SETTINGS_SNAPSHOT_METHOD, { section: "adhan" });
+  const soundId = current?.ok ? current.data.sounds?.find((sound) => sound.selected)?.id ?? "adhan_default" : "adhan_default";
+  // Not awaited: showing the notification and starting the audio must not hold the operation queue.
+  void ringBrowserAlert(
+    { tag: "adhan-test", title: label(labels, "testNotification"), body: "", soundId, snoozable: true },
+    current?.ok ? current.data.volume ?? 100 : 100,
+  );
+  return { ok: true, data: { platform: "web", delivered: true } as T };
+}
+
+/** The qada reminder as the browser shows it: same wording, with the soft knock (never the adhan). */
+async function testBrowserQadaNotification<T>(labels: WebLabels): Promise<BridgeResponse<T>> {
+  if (!("Notification" in window) || Notification.permission !== "granted") {
+    return { ok: false, error: label(labels, "webNotificationPermissionDenied") };
+  }
+  void ringBrowserAlert({ tag: "qada-test", title: label(labels, "qadaTitle"), body: label(labels, "qadaReminderBody"), soundId: "qada_soft_knock", snoozable: false }, 100);
   return { ok: true, data: { platform: "web", delivered: true } as T };
 }
 

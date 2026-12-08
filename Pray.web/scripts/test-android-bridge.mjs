@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const serial = process.argv[2];
-const pkg = "com.rynex.prayer";
+const pkg = "com.rynex.withinprayer";
 const port = 9335;
 const adb = (...args) => execFileSync("adb", [...(serial ? ["-s", serial] : []), ...args], { encoding: "utf8" }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

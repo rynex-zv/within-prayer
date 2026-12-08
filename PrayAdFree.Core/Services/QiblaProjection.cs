@@ -175,8 +175,7 @@ public static class QiblaProjection {
             filterModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaVisualFilters, language),
             smoothingModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaReadingModes, language),
             deadbandModes = WebCatalog.LocalizedOptions(WebCatalog.QiblaFilterModes, language),
-            skyGuideOptions = WebCatalog.LocalizedOptions(WebCatalog.QiblaSkyGuides, language),
-            labels = WebCatalog.Labels(language)
+            skyGuideOptions = WebCatalog.LocalizedOptions(WebCatalog.QiblaSkyGuides, language)
         };
     }
 }

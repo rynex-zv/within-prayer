@@ -21,7 +21,9 @@ namespace Pray_Ad_Free {
 #endif
 
         public App(IServiceProvider services, IAppLogger logger) {
+            StartupTiming.Mark("App start");
             InitializeComponent();
+            StartupTiming.Mark("App resources loaded");
             _services = services;
             Services = services;
             _logger = logger;
@@ -52,19 +54,27 @@ namespace Pray_Ad_Free {
             }
             TryProcessPendingAlarmUi("AppCtor");
             _logger.LogEvent("AppCtor", "end");
+            StartupTiming.Mark("App ready");
         }
 
         protected override Window CreateWindow( IActivationState? activationState ) {
             try {
+                StartupTiming.Mark("CreateWindow start");
                 _logger.LogEvent("CreateWindow", "beforeResolveRoot");
                 var rootPage = _startupNavigationService.CreateStartupPage();
                 _mainWindow = new Window(rootPage);
+#if WINDOWS
+                // WinUI's main window is not a Unicode window: an Arabic title came out as "????" (or cut short with a
+                // UTF-8 code page). The taskbar shows the brand name, the same name Windows shows in Start.
+                _mainWindow.Title = "Within Prayer";
+#endif
                 QueueStartupNotificationBootstrap("CreateWindow");
                 QueueWidgetCompanionStartup();
                 TryProcessPendingAlarmUi("CreateWindow");
 #if ANDROID
-                WidgetUpdateCoordinator.RequestImmediateRefresh("CreateWindow");
+                RunAfterFirstScreen(() => WidgetUpdateCoordinator.RequestImmediateRefresh("CreateWindow"));
 #endif
+                StartupTiming.Mark("CreateWindow done");
                 return _mainWindow;
             } catch (Exception ex) {
                 _logger.LogException(ex, "App.CreateWindow");
@@ -101,9 +111,17 @@ namespace Pray_Ad_Free {
             }
 
             _startupNotificationBootstrapQueued = true;
-            _ = MainThread.InvokeOnMainThreadAsync(() => {
-                TryScheduleNotifications(reason);
-                return Task.CompletedTask;
+            RunAfterFirstScreen(() => TryScheduleNotifications(reason));
+        }
+
+        // Startup work the first screen does not need (notification schedule, widget refresh) waits until the app is on
+        // screen instead of competing with it for the CPU. Alarm handling is never deferred.
+        private static readonly TimeSpan FirstScreenDelay = TimeSpan.FromSeconds(2);
+
+        private static void RunAfterFirstScreen(Action action) {
+            _ = Task.Run(async () => {
+                await Task.Delay(FirstScreenDelay).ConfigureAwait(false);
+                await MainThread.InvokeOnMainThreadAsync(action).ConfigureAwait(false);
             });
         }
 

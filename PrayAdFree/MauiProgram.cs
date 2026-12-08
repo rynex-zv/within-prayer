@@ -20,8 +20,11 @@ namespace Pray_Ad_Free {
     }
 
     public static MauiApp CreateMauiApp() {
+            StartupTiming.Mark("CreateMauiApp start");
             LocalizationBootstrapper.EnsureInitialized();
+            StartupTiming.Mark("Localization ready");
 
+            WindowsPackagedDataMigration.Run();
             var builder = MauiApp.CreateBuilder();
             // Label tables (~33 KB) inside bridge answers are serialized once per language (same bytes as before).
             MauiWebberPage.AddJsonConverter(new PrayAdFree.Core.Services.CachedLabelsJsonConverter());
@@ -128,6 +131,17 @@ namespace Pray_Ad_Free {
                     options.AddCategory(new NotificationCategory(NotificationCategoryType.Recommendation) {
                         ActionList = new HashSet<NotificationAction> { snooze10Action, customSnoozeAction, stopAction }
                     });
+                    // "After each prayer" qada reminders: "Prayed it" records one qada of that prayer without opening the app.
+                    options.AddCategory(new NotificationCategory(NotificationCategoryType.Reminder) {
+                        ActionList = new HashSet<NotificationAction> {
+                            new(QadaReminderActions.PrayedActionId) {
+                                Title = LocalizationManager.Translate("qadaReminderPrayedAction"),
+                                Android = new AndroidAction { LaunchAppWhenTapped = false },
+                                IOS = new iOSAction { Action = iOSActionType.None },
+                                Windows = new WindowsAction { LaunchAppWhenTapped = false, DismissWhenTapped = true }
+                            }
+                        }
+                    });
                 })
                 .ConfigureFonts(fonts => {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -135,9 +149,6 @@ namespace Pray_Ad_Free {
                     fonts.AddFont("Cairo-Variable.ttf", "Cairo");
                     fonts.AddFont("NotoNaskhArabic-Variable.ttf", "NotoNaskhArabic");
                 });
-#if !WINDOWS
-            builder.UseMauiMaps();
-#endif
 #if DEBUG
             builder.Logging.AddDebug();
 #endif
@@ -179,7 +190,6 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<IWindowsWidgetStartupRegistration, WindowsWidgetStartupRegistration>();
             builder.Services.AddSingleton<IAppLogger, AppLogger>();
             builder.Services.AddSingleton<IMauiWebberLogger, MauiWebberAppLogger>();
-            builder.Services.AddSingleton<AlarmReminderCatalogService>();
             builder.Services.AddSingleton<AdhanPlaybackService>();
             builder.Services.AddSingleton<IAdhanPlaybackService>(sp => sp.GetRequiredService<AdhanPlaybackService>());
 #if WINDOWS
@@ -239,7 +249,12 @@ namespace Pray_Ad_Free {
             builder.Services.AddSingleton<IAppPermissionCenterService>(sp => sp.GetRequiredService<AppPermissionCenterService>());
             builder.Services.AddSingleton<IStartupNavigationService, StartupNavigationService>();
 
-            return builder.Build();
+            StartupTiming.Mark("Services registered");
+            var mauiApp = builder.Build();
+            StartupTiming.Mark("MauiApp built");
+            // Here rather than in App: Android may start the process only for a notification button.
+            LocalNotificationCenter.Current.NotificationActionTapped += QadaReminderActions.OnActionTapped;
+            return mauiApp;
         }
 
         private static HttpClient CreateMauiWebberHttpClient() {

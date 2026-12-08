@@ -16,7 +16,9 @@ public enum AppPermissionKind {
     FullScreenIntents,
     DisplayOverApps,
     ExactAlarms,
-    Location
+    Location,
+    /// <summary>Android "Allow all the time": widgets follow the user's GPS location while the app is closed.</summary>
+    BackgroundLocation
 }
 
 public readonly record struct AppPermissionSnapshot(
@@ -35,7 +37,8 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
             new(AppPermissionKind.FullScreenIntents, await IsFullScreenIntentsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsFullScreenIntentsSupported()),
             new(AppPermissionKind.DisplayOverApps, await IsDisplayOverAppsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsDisplayOverAppsSupported()),
             new(AppPermissionKind.ExactAlarms, await IsExactAlarmsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: true, IsSupported: IsExactAlarmsSupported()),
-            new(AppPermissionKind.Location, await IsLocationGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported())
+            new(AppPermissionKind.Location, await IsLocationGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported()),
+            new(AppPermissionKind.BackgroundLocation, IsBackgroundLocationGranted(), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsBackgroundLocationSupported())
         };
         return items.Where(item => item.IsSupported).ToArray();
     }
@@ -64,6 +67,9 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
                 return;
             case AppPermissionKind.Location:
                 await ResolveLocationAsync().ConfigureAwait(false);
+                return;
+            case AppPermissionKind.BackgroundLocation:
+                await ResolveBackgroundLocationAsync().ConfigureAwait(false);
                 return;
         }
     }
@@ -95,17 +101,45 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
 #endif
     }
 
-    private static Task<bool> IsLocationGrantedAsync() {
-        return MainThread.InvokeOnMainThreadAsync( async () =>
-        {
-            var status =
-                await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-
-            return status == PermissionStatus.Granted;
-        } );
-    }
+    // Never asks: on Windows the MAUI check itself shows the location prompt (see LocationPermissionStatus).
+    private static async Task<bool> IsLocationGrantedAsync() =>
+        await LocationPermissionStatus.CheckAsync().ConfigureAwait(false) == PermissionStatus.Granted;
 
     private static bool IsLocationSupported() => true;
+
+    private static bool IsBackgroundLocationSupported() {
+#if ANDROID
+        return OperatingSystem.IsAndroidVersionAtLeast(29);
+#else
+        return false;
+#endif
+    }
+
+    private static bool IsBackgroundLocationGranted() {
+#if ANDROID
+        var context = global::Android.App.Application.Context;
+        return context != null && Pray_Ad_Free.Platforms.Android.AndroidBackgroundLocation.HasPermission(context);
+#else
+        return true;
+#endif
+    }
+
+    // Android asks for "while in use" first; "all the time" is then chosen on the system's own location page.
+    private static async Task ResolveBackgroundLocationAsync() {
+#if ANDROID
+        var foreground = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.LocationWhenInUse>).ConfigureAwait(false);
+        if (foreground != PermissionStatus.Granted) {
+            await OpenAppSettingsAsync().ConfigureAwait(false);
+            return;
+        }
+        var always = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.LocationAlways>).ConfigureAwait(false);
+        if (always != PermissionStatus.Granted && !IsBackgroundLocationGranted()) {
+            await OpenAppSettingsAsync().ConfigureAwait(false);
+        }
+#else
+        await Task.CompletedTask.ConfigureAwait(false);
+#endif
+    }
 
     private static Task<bool> IsExactAlarmsGrantedAsync() {
 #if ANDROID

@@ -14,6 +14,7 @@ import { Route as TestRouteImport } from './routes/test'
 import { Route as TasbihRouteImport } from './routes/tasbih'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as QiblaRouteImport } from './routes/qibla'
+import { Route as QadaRouteImport } from './routes/qada'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as AlarmRouteImport } from './routes/alarm'
@@ -21,6 +22,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsWidgetsRouteImport } from './routes/settings.widgets'
 import { Route as SettingsThemeRouteImport } from './routes/settings.theme'
 import { Route as SettingsTasbihRouteImport } from './routes/settings.tasbih'
+import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
 import { Route as SettingsPermissionsRouteImport } from './routes/settings.permissions'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsLocationsRouteImport } from './routes/settings.locations'
@@ -29,6 +31,7 @@ import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
 import { Route as SettingsAlarmsRouteImport } from './routes/settings.alarms'
 import { Route as SettingsAdhanRouteImport } from './routes/settings.adhan'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
+import { Route as QadaSessionRouteImport } from './routes/qada_.session'
 
 const WidgetCompanionRoute = WidgetCompanionRouteImport.update({
   id: '/widget-companion',
@@ -53,6 +56,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const QiblaRoute = QiblaRouteImport.update({
   id: '/qibla',
   path: '/qibla',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QadaRoute = QadaRouteImport.update({
+  id: '/qada',
+  path: '/qada',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -88,6 +96,11 @@ const SettingsThemeRoute = SettingsThemeRouteImport.update({
 const SettingsTasbihRoute = SettingsTasbihRouteImport.update({
   id: '/tasbih',
   path: '/tasbih',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsPermissionsRoute = SettingsPermissionsRouteImport.update({
@@ -130,17 +143,24 @@ const SettingsAboutRoute = SettingsAboutRouteImport.update({
   path: '/about',
   getParentRoute: () => SettingsRoute,
 } as any)
+const QadaSessionRoute = QadaSessionRouteImport.update({
+  id: '/qada_/session',
+  path: '/qada/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
   '/widget-companion': typeof WidgetCompanionRoute
+  '/qada/session': typeof QadaSessionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -149,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -158,11 +179,13 @@ export interface FileRoutesByTo {
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
   '/widget-companion': typeof WidgetCompanionRoute
+  '/qada/session': typeof QadaSessionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -171,6 +194,7 @@ export interface FileRoutesByTo {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -181,11 +205,13 @@ export interface FileRoutesById {
   '/alarm': typeof AlarmRoute
   '/calendar': typeof CalendarRoute
   '/onboarding': typeof OnboardingRoute
+  '/qada': typeof QadaRoute
   '/qibla': typeof QiblaRoute
   '/settings': typeof SettingsRouteWithChildren
   '/tasbih': typeof TasbihRoute
   '/test': typeof TestRoute
   '/widget-companion': typeof WidgetCompanionRoute
+  '/qada_/session': typeof QadaSessionRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/adhan': typeof SettingsAdhanRoute
   '/settings/alarms': typeof SettingsAlarmsRoute
@@ -194,6 +220,7 @@ export interface FileRoutesById {
   '/settings/locations': typeof SettingsLocationsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
@@ -205,11 +232,13 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
     | '/test'
     | '/widget-companion'
+    | '/qada/session'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -218,6 +247,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -227,11 +257,13 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
     | '/test'
     | '/widget-companion'
+    | '/qada/session'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -240,6 +272,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -249,11 +282,13 @@ export interface FileRouteTypes {
     | '/alarm'
     | '/calendar'
     | '/onboarding'
+    | '/qada'
     | '/qibla'
     | '/settings'
     | '/tasbih'
     | '/test'
     | '/widget-companion'
+    | '/qada_/session'
     | '/settings/about'
     | '/settings/adhan'
     | '/settings/alarms'
@@ -262,6 +297,7 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/permissions'
+    | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
     | '/settings/widgets'
@@ -272,11 +308,13 @@ export interface RootRouteChildren {
   AlarmRoute: typeof AlarmRoute
   CalendarRoute: typeof CalendarRoute
   OnboardingRoute: typeof OnboardingRoute
+  QadaRoute: typeof QadaRoute
   QiblaRoute: typeof QiblaRoute
   SettingsRoute: typeof SettingsRouteWithChildren
   TasbihRoute: typeof TasbihRoute
   TestRoute: typeof TestRoute
   WidgetCompanionRoute: typeof WidgetCompanionRoute
+  QadaSessionRoute: typeof QadaSessionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -314,6 +352,13 @@ declare module '@tanstack/react-router' {
       path: '/qibla'
       fullPath: '/qibla'
       preLoaderRoute: typeof QiblaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qada': {
+      id: '/qada'
+      path: '/qada'
+      fullPath: '/qada'
+      preLoaderRoute: typeof QadaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -363,6 +408,13 @@ declare module '@tanstack/react-router' {
       path: '/tasbih'
       fullPath: '/settings/tasbih'
       preLoaderRoute: typeof SettingsTasbihRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/privacy': {
+      id: '/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof SettingsPrivacyRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/permissions': {
@@ -421,6 +473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAboutRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/qada_/session': {
+      id: '/qada_/session'
+      path: '/qada/session'
+      fullPath: '/qada/session'
+      preLoaderRoute: typeof QadaSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -433,6 +492,7 @@ interface SettingsRouteChildren {
   SettingsLocationsRoute: typeof SettingsLocationsRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPermissionsRoute: typeof SettingsPermissionsRoute
+  SettingsPrivacyRoute: typeof SettingsPrivacyRoute
   SettingsTasbihRoute: typeof SettingsTasbihRoute
   SettingsThemeRoute: typeof SettingsThemeRoute
   SettingsWidgetsRoute: typeof SettingsWidgetsRoute
@@ -447,6 +507,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsLocationsRoute: SettingsLocationsRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPermissionsRoute: SettingsPermissionsRoute,
+  SettingsPrivacyRoute: SettingsPrivacyRoute,
   SettingsTasbihRoute: SettingsTasbihRoute,
   SettingsThemeRoute: SettingsThemeRoute,
   SettingsWidgetsRoute: SettingsWidgetsRoute,
@@ -461,11 +522,13 @@ const rootRouteChildren: RootRouteChildren = {
   AlarmRoute: AlarmRoute,
   CalendarRoute: CalendarRoute,
   OnboardingRoute: OnboardingRoute,
+  QadaRoute: QadaRoute,
   QiblaRoute: QiblaRoute,
   SettingsRoute: SettingsRouteWithChildren,
   TasbihRoute: TasbihRoute,
   TestRoute: TestRoute,
   WidgetCompanionRoute: WidgetCompanionRoute,
+  QadaSessionRoute: QadaSessionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

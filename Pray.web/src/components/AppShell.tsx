@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { runPageBack } from "@/lib/pageBack";
 import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs, SideNav } from "./BottomTabs";
@@ -7,19 +8,22 @@ import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
 import { ShakeDataResetButton } from "./ShakeDataResetButton";
+import { AdhanSoundBar } from "./AdhanSoundBar";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
 
-const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings"];
+const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"];
 /** Routes without app navigation (full-screen flows). */
 const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
 /** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
-const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/settings/home"];
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings/home"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
   "/qibla",
   "/tasbih",
+  "/qada",
+  "/qada/session",
   "/settings",
   "/settings/home",
   "/settings/locations",
@@ -141,7 +145,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [navigate, pathname, shell.bootstrapStatus, shell.onboardingCompleted]);
 
   useEffect(() => {
-    if (routeStack.current.length === 0) {
+    // Onboarding is where a fresh install starts: nothing before it to go back to, so back closes the app there.
+    if (routeStack.current.length === 0 || pathname === "/onboarding") {
       routeStack.current = [pathname];
       routeIndex.current = 0;
       return;
@@ -164,6 +169,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const navigateDirection = (direction: "back" | "forward") => {
       if (direction === "back") {
+        if (runPageBack()) {
+          return true;
+        }
         if (routeIndex.current <= 0) {
           return false;
         }
@@ -311,7 +319,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [navigate, pathname, shell.bootstrapStatus, shell.direction, shell.language]);
 
-  const showTabs = TAB_ROUTES.includes(pathname);
+  // No page renders before the program says whether onboarding is finished: on a fresh install Today used to render
+  // for a moment without a location (an error screen) before moving to onboarding. Onboarding itself is only due when
+  // the program's settings say it was never finished, so an update never shows it again.
+  const passThrough = pathname === "/onboarding" || pathname === "/alarm" || pathname === "/test";
+  const onboardingDue = shell.bootstrapStatus === "ready" && !shell.onboardingCompleted && shell.startupIntent !== "alarm" && window.__prayAutomationActive !== true;
+  const holdPage = !passThrough && (onboardingDue || (shell.bootstrapStatus !== "ready" && shell.bootstrapStatus !== "error"));
+  const showTabs = TAB_ROUTES.includes(pathname) && !holdPage;
 
   if (pathname === "/widget-companion") {
     return <>{shell.bootstrapStatus === "error" ? <div role="alert">{shell.bootstrapError}</div> : children}</>;
@@ -327,6 +341,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="relative flex min-h-screen w-full min-w-0 flex-1 flex-col bg-background md:min-h-0"
         data-selector-name="app-shell"
       >
+        {showSideNav ? <AdhanSoundBar /> : null}
         <main
           key={pathname}
           className={cn(
@@ -348,7 +363,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {languageProxy.errorTryAgain}
               </button>
             </div>
-          ) : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
+          ) : holdPage ? null : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
           </div>
         </main>
         <ShakeDataResetButton />

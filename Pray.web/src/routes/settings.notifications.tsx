@@ -15,6 +15,8 @@ type NotificationSettings = {
   enableAdhan: boolean;
   mobilePrimaryAdhanType: string;
   hideOnCloseWindows: boolean;
+  showLockScreenStatus?: boolean;
+  lockScreenStatus?: boolean;
   runBackgroundServiceWindows: boolean;
   vibration: boolean;
   vibrationStrength: string;
@@ -57,9 +59,11 @@ function NotificationsPage() {
     });
   };
 
-  const invoke = (action: "testAlarm" | "testNotification") => {
+  const invoke = (action: "testAlarm" | "testNotification" | "testQadaNotification") => {
     setStatus(action);
-    const command = action === "testAlarm" ? platformIntents.testAlarm() : platformIntents.testNotification();
+    const command = action === "testAlarm" ? platformIntents.testAlarm()
+      : action === "testQadaNotification" ? platformIntents.testQadaNotification()
+      : platformIntents.testNotification();
     void command.then((res) => setStatus(res.ok ? "ready" : "error"));
   };
 
@@ -94,6 +98,11 @@ function NotificationsPage() {
           onChange={(vibrationPattern) => patch({ ...data, vibrationPattern })}
         />
       </SectionBlock>
+
+      {data.showLockScreenStatus === true ? <SectionBlock title={t("lockScreenStatusTitle")}>
+        <ToggleSetting label={t("lockScreenStatus")} checked={data.lockScreenStatus === true} onChange={(lockScreenStatus) => patch({ ...data, lockScreenStatus })} selectorName="notifications:lock-screen-status" onLabel={t("enabled")} offLabel={t("disabled")} />
+        <p className="text-xs text-muted-foreground">{t("lockScreenStatusHint")}</p>
+      </SectionBlock> : null}
 
       {data.showWindowsControls === true ? <SectionBlock title={t("systemPermissions")}>
         <ToggleSetting label={t("hideOnCloseWindows")} checked={data.hideOnCloseWindows} onChange={(hideOnCloseWindows) => patch({ ...data, hideOnCloseWindows })} selectorName="notifications:hide-on-close" onLabel={t("enabled")} offLabel={t("disabled")} />
@@ -181,6 +190,9 @@ function NotificationsPage() {
         </button>
         <button type="button" onClick={() => invoke("testAlarm")} data-selector-name="notifications:test-alarm" className="rounded-md border border-border bg-card px-3 py-2 text-sm">
           {t("testAlarm")}
+        </button>
+        <button type="button" onClick={() => invoke("testQadaNotification")} data-selector-name="notifications:test-qada" className="col-span-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+          {t("testQadaNotification")}
         </button>
       </div>
     </div>
