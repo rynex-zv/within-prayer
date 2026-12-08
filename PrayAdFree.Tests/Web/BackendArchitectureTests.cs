@@ -165,6 +165,28 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("const DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === \"true\" && automationEnabled()", browserBackend, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Snapshots built before the program has the interface texts carry raw keys (the Home editor showed
+    /// "homeDevice_phone"). The browser's program starts every load without texts, so they go in before the bootstrap;
+    /// the apps keep theirs in a file, so there the bootstrap is fetched again right after new texts were sent.
+    /// </summary>
+    [Fact]
+    public void Interface_texts_reach_the_program_before_bootstrap_snapshots_are_used() {
+        var root = FindRepoRoot();
+        var browserBackend = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "browserAppBackend.ts"));
+        var store = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "state", "appStore.ts"));
+        var main = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "main.tsx"));
+
+        var setLabels = browserBackend.IndexOf("await executeOperation(\"app.setLabels\", labels);", StringComparison.Ordinal);
+        var bootstrap = browserBackend.IndexOf("preloadedBootstrap ??= await executeOperation(\"app.bootstrap\"", StringComparison.Ordinal);
+        Assert.True(setLabels > 0 && bootstrap > setLabels, "The browser preload must send the interface texts before it builds the bootstrap.");
+        Assert.Contains("preloadBrowserBackend(interfaceLabelsPayload())", main, StringComparison.Ordinal);
+
+        var send = store.IndexOf("await sendInterfaceLanguages();", StringComparison.Ordinal);
+        var refetch = store.IndexOf("await appClient.bootstrap<BootstrapResult>", send, StringComparison.Ordinal);
+        Assert.True(send > 0 && refetch > send, "After sending new texts, the bootstrap snapshots must be fetched again.");
+    }
+
     [Fact]
     public void Automatic_location_refresh_does_not_request_windows_gps() {
         var root = FindRepoRoot();
