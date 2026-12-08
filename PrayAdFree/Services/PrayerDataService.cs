@@ -63,6 +63,11 @@ public sealed class PrayerDataService {
     }
 
     public async Task<AppSettings> UpdateLocationAsync(AppSettings settings, CancellationToken cancellationToken, bool forceRefresh = false) {
+        // Loading prayer times and scheduling reminders on Windows use the saved GPS fix.
+        if (OperatingSystem.IsWindows() && settings.Location.Mode == LocationMode.Gps && !forceRefresh) {
+            return settings;
+        }
+
         await _locationUpdateGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try {
             if (settings.Location.Mode == LocationMode.Gps &&

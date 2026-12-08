@@ -7,12 +7,24 @@ import { readFile } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 
 const wasmRoot = fileURLToPath(new URL('./wasm', import.meta.url));
+const soundsRoot = fileURLToPath(new URL('../PrayAdFree/Resources/Raw/NotifySounds', import.meta.url));
 
 function serveWasmDuringDevelopment() {
   return {
     name: 'serve-pray-wasm',
     apply: 'serve',
     configureServer(server) {
+      // Notification sounds come from the native resources (the build copies them to dist/sounds).
+      server.middlewares.use('/sounds', async (request, response, next) => {
+        const name = decodeURIComponent((request.url ?? '').split('?')[0]).replace(/^\/+/, '');
+        if (!/^[a-z0-9_]+\.wav$/.test(name)) { next(); return; }
+        try {
+          response.setHeader('Content-Type', 'audio/wav');
+          response.end(await readFile(resolve(soundsRoot, name)));
+        } catch {
+          next();
+        }
+      });
       server.middlewares.use('/wasm', async (request, response, next) => {
         try {
           const relativePath = decodeURIComponent((request.url ?? '').split('?')[0]).replace(/^\/+/, '');

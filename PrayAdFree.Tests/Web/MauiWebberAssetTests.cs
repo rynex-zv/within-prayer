@@ -46,7 +46,7 @@ public sealed class MauiWebberAssetTests {
     [Fact]
     public void ArabicAndEnglishLocalization_ProvideTodayWebLabels() {
         foreach (var language in new[] { "en", "ar" }) {
-            var path = Path.Combine(GetRepoRoot(), "PrayAdFree", "Resources", "Raw", "i18n", $"{language}.json");
+            var path = Path.Combine(GetRepoRoot(), "Pray.web", "src", "i18n", $"{language}.json");
             var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))
                 ?? throw new InvalidOperationException($"Failed to parse {path}");
 

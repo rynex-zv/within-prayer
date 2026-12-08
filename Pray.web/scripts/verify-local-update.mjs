@@ -90,7 +90,7 @@ export async function verifyLocalUpdateBundle(dist){
     assert.ok(!(await windowsPage.locator('#app').innerText()).includes('404'),'Windows cold start must select hash routing before the native bridge arrives');
     await windowsPage.locator('[data-selector-name="side-tab:settings"]').click();
     await windowsPage.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
-    await windowsPage.getByRole('button',{name:/الشاشة الرئيسية/}).click();
+    await windowsPage.getByRole('button',{name:/^الشاشة الرئيسية/}).click();
     await windowsPage.locator('[data-selector-name="feature:unavailable"]').waitFor();
     assert.ok((await windowsPage.locator('[data-selector-name="feature:unavailable"]').innerText()).includes('غير مدعومة'));
     assert.equal(await windowsPage.locator('.animate-pulse:visible').count(),0,'Unsupported Home backend must not leave a loading skeleton');

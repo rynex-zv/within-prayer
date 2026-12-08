@@ -151,6 +151,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                 }
 
                 ScheduleFastingReminders(day, settings, requests, signatures, now);
+                ScheduleQadaReminders(day, settings, requests, signatures, now);
                 ScheduleAdhanReminders(day, settings, requests, signatures, now, alarmDecision.SchedulingMode);
             }
 
@@ -364,6 +365,149 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
         }
     }
 
+    public const string QadaReminderChannelId = "qada_reminder_knock_v1";
+    public const int QadaTestNotificationId = 54011;
+
+    /// <summary>
+    /// Settings → Notifications "Test qada reminder": the qada reminder exactly as it is scheduled (same channel,
+    /// knock sound and wording), shown now. Windows mutes the toast and plays the knock itself, as for real reminders.
+    /// </summary>
+    public static async Task<bool> ShowQadaReminderTestAsync(IAppLogger logger) {
+        try {
+            var request = new NotificationRequest {
+                NotificationId = QadaTestNotificationId,
+                Title = LocalizationManager.Translate("qadaTitle"),
+                Description = LocalizationManager.Translate("qadaReminderBody"),
+                Sound = OperatingSystem.IsWindows() ? string.Empty : QadaService.ReminderSoundFile,
+                Silent = OperatingSystem.IsWindows(),
+                ReturningData = QadaService.ReminderReturningData
+#if ANDROID
+                ,
+                Android = new AndroidOptions {
+                    ChannelId = QadaReminderChannelId,
+                    Priority = AndroidPriority.High,
+                    AutoCancel = true,
+                    VisibilityType = AndroidVisibilityType.Private
+                }
+#endif
+            };
+#if ANDROID
+            EnsureAndroidChannels([request]);
+#endif
+            await LocalNotificationCenter.Current.Show(request).ConfigureAwait(false);
+#if WINDOWS
+            WindowsNotificationQueueService.PlayQadaKnock(logger);
+#endif
+            return true;
+        } catch (Exception ex) {
+            logger.LogException(ex, "LocalNotificationScheduler.ShowQadaReminderTestAsync");
+            return false;
+        }
+    }
+
+    public const int AdhanTestNotificationId = 54013;
+
+    /// <summary>
+    /// Settings → Notifications "Test notification": the prayer notification exactly as a real prayer time posts it
+    /// (same channel, wording and payload), a few seconds from now, so it arrives the way a real one does. When it
+    /// arrives the adhan plays with its Stop and Snooze buttons. Marked as a test, so it rings even while prayer
+    /// alerts are switched off.
+    /// </summary>
+    public static async Task<bool> ShowAdhanNotificationTestAsync(AppSettings settings, string? soundKey, IAppLogger logger) {
+        try {
+            var effectiveSoundKey = AdhanSoundLibrary.ResolveEffectiveSoundKey(soundKey ?? settings.Notifications.SoundKey);
+            var isSilent = AdhanSoundLibrary.IsSilent(effectiveSoundKey);
+            var playAdhan = !isSilent;
+            var prayerName = LocalizationManager.TranslatePrayer(PrayerId.Fajr);
+            var request = new NotificationRequest {
+                NotificationId = AdhanTestNotificationId,
+                CategoryType = isSilent ? NotificationCategoryType.None : NotificationCategoryType.Recommendation,
+                Title = BuildPrayerNotificationTitle(prayerName),
+                Description = BuildPrayerNotificationBody(prayerName),
+                Silent = ResolveNotificationSilent(useRuntimeAdhanPlayback: true, isSilent),
+                Sound = string.Empty,
+                ReturningData = playAdhan
+                    ? AdhanNotificationPayload.BuildPlay(PrayerId.Fajr, effectiveSoundKey, isTest: true)
+                    : AdhanPlaybackService.ControlReturningData,
+                Schedule = new NotificationRequestSchedule {
+                    NotifyTime = DateTime.Now.AddSeconds(3),
+                    NotifyRepeatInterval = null
+#if ANDROID
+                    ,
+                    Android = new AndroidScheduleOptions {
+                        AlarmType = AndroidAlarmType.RtcWakeup
+                    }
+#endif
+                }
+#if ANDROID
+                ,
+                Android = new AndroidOptions {
+                    Priority = AndroidPriority.Max,
+                    ChannelId = BuildAndroidChannelId(effectiveSoundKey, isSilent, useRuntimeAdhanPlayback: true, AdhanReminderAlertType.Adhan),
+                    VibrationPattern = BuildVibration(settings.Notifications),
+                    VisibilityType = AndroidVisibilityType.Private,
+                    LaunchAppWhenTapped = false
+                }
+#endif
+            };
+#if ANDROID
+            EnsureAndroidChannels([request]);
+#endif
+            await LocalNotificationCenter.Current.Show(request).ConfigureAwait(false);
+            logger.LogEvent("AdhanNotificationTest", $"sound={effectiveSoundKey}");
+            return true;
+        } catch (Exception ex) {
+            logger.LogException(ex, "LocalNotificationScheduler.ShowAdhanNotificationTestAsync");
+            return false;
+        }
+    }
+
+    /// <summary>Qada reminders (group 7) with the soft knock sound. Core decides which days get them and what they say.</summary>
+    private static void ScheduleQadaReminders(
+        PrayerDay day,
+        AppSettings settings,
+        ICollection<NotificationRequest> requests,
+        ISet<string> signatures,
+        DateTime now) {
+        var today = DateOnly.FromDateTime(LocationClock.Now(settings, DateTime.UtcNow));
+        foreach (var reminder in QadaService.ReminderAlerts(settings.Qada, day, today, LocalizationManager.CurrentLanguage)) {
+            var time = reminder.Time; // the day is already on the device clock
+            if (!ShouldSchedule(time, now)) {
+                continue;
+            }
+
+            AddIfUnique(requests, signatures, new NotificationRequest {
+                NotificationId = BuildReminderId(day.Date, 7, reminder.Index),
+                Title = reminder.Title,
+                Description = reminder.Body,
+                // Android: res/raw (via the channel); iOS: the app bundle. Windows plays it itself (see WindowsNotificationQueueService).
+                Sound = OperatingSystem.IsWindows() ? string.Empty : QadaService.ReminderSoundFile,
+                Silent = false,
+                ReturningData = QadaService.ReminderData(reminder.Prayer),
+                // "After each prayer" reminders carry a "Prayed it" button (QadaReminderActions).
+                CategoryType = reminder.Prayer is null ? NotificationCategoryType.None : NotificationCategoryType.Reminder,
+                Schedule = new NotificationRequestSchedule {
+                    NotifyTime = ToLocalKind(time),
+                    NotifyRepeatInterval = null
+#if ANDROID
+                    ,
+                    Android = new AndroidScheduleOptions {
+                        AlarmType = AndroidAlarmType.RtcWakeup
+                    }
+#endif
+                }
+#if ANDROID
+                ,
+                Android = new AndroidOptions {
+                    ChannelId = QadaReminderChannelId,
+                    Priority = AndroidPriority.High,
+                    VisibilityType = AndroidVisibilityType.Private
+                }
+#endif
+            });
+        }
+    }
+
     private static void ScheduleFastingReminders(
         PrayerDay day,
         AppSettings settings,
@@ -546,10 +690,11 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                     pending.Prayer,
                     effectiveSoundKey,
                     pending.BasePrayerTime == default ? pending.NotifyTime : pending.BasePrayerTime,
-                    pending.NotifyTime)
+                    pending.NotifyTime,
+                    pending.IsTest)
                 : isSilent
                     ? string.Empty
-                    : AdhanNotificationPayload.BuildPlay(pending.Prayer, effectiveSoundKey),
+                    : AdhanNotificationPayload.BuildPlay(pending.Prayer, effectiveSoundKey, pending.IsTest),
             Schedule = new NotificationRequestSchedule {
                 NotifyTime = ToLocalKind(pending.NotifyTime),
                 NotifyRepeatInterval = null
@@ -715,9 +860,10 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                     .FirstOrDefault() ?? Array.Empty<long>();
                 var soundFile = ResolveAndroidChannelSound(sample.Sound);
                 var isSilentChannel = IsAndroidSilentChannel(group.Key);
+                var isQada = string.Equals(group.Key, QadaReminderChannelId, StringComparison.OrdinalIgnoreCase);
                 return new NotificationChannelRequest {
                     Id = group.Key,
-                    Name = LocalizationManager.Translate("AdhanReminders"),
+                    Name = LocalizationManager.Translate(isQada ? "qadaReminderChannel" : "AdhanReminders"),
                     Description = LocalizationManager.Translate("ReminderType_Notification"),
                     Importance = AndroidImportance.High,
                     EnableVibration = vibrationPattern.Length > 0,
@@ -762,7 +908,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
             alarms.Add(new AndroidAdhanAlarmScheduler.ScheduledAlarm(
                 request.NotificationId,
                 request.Schedule.NotifyTime.Value,
-                AdhanAlarmPayload.Build(payload.Prayer, payload.SoundKey, payload.BasePrayerTime, payload.NotifyTime)));
+                AdhanAlarmPayload.Build(payload)));
             requests.RemoveAt(i);
         }
 
@@ -833,6 +979,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
         return string.Join('|',
             $"reconciliation:{ScheduleReconciliationVersion}",
+            $"qada:{QadaService.ReminderScheduleKey(settings, DateTime.UtcNow)}",
             $"requestPermissions:{requestPermissions}",
             $"alarm:{alarmDecision.SchedulingMode}:{alarmDecision.PresentationMode}:{alarmDecision.SupportStatus}:{alarmDecision.Permissions.NotificationsGranted}:{alarmDecision.Permissions.ExactAlarmsGranted}:{alarmDecision.Permissions.FullScreenIntentsGranted}:{alarmDecision.Permissions.DisplayOverAppsGranted}:{alarmDecision.ScreenOnAndUnlocked}",
             settings.Location.Latitude.ToString("F4", System.Globalization.CultureInfo.InvariantCulture),

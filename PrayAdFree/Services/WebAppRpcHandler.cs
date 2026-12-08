@@ -29,6 +29,7 @@ public sealed class NativeAppBackend {
     private readonly WidgetProfileService _widgets;
     private readonly TasbihService _tasbihService;
     private readonly HomeLayoutService _homeService;
+    private readonly QadaService _qadaService;
     private readonly AppShellService _shell;
     private readonly LocationService _location;
     private readonly PrayerAlertSettingsService _alerts;
@@ -70,13 +71,14 @@ public sealed class NativeAppBackend {
         _settingsService = settingsService;
         _tasbihService = new TasbihService(settingsService);
         _homeService = new HomeLayoutService(settingsService);
+        _qadaService = new QadaService(settingsService);
         // "auto" language follows the operating system UI language, like the browser follows navigator.language.
         _shell = new AppShellService(settingsService, () => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName);
         // Places this device resolved before (geocoding cache) are offered next to the shared catalog.
         _schedule = new PrayerScheduleService(settingsService, () => _shell.Language(), () => DateTime.UtcNow,
             () => _calendarMonth, month => _calendarMonth = month);
         _alerts = new PrayerAlertSettingsService(settingsService, new PrayerAlertPlatform(
-            NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound));
+            NativePlatformName(), AdhanSoundLibrary.BuiltinCatalog, AdhanSoundLibrary.IsPlayableCustomSound, AdhanSoundLibrary.IsBuiltinOnDevice));
         _location = new LocationService(settingsService, () => geoLookupService.GetKnownPlaces()
             .Select(place => new WebPlaceOption(place.Country, place.CountryCode, place.City, place.Latitude, place.Longitude)));
         _dataService = dataService;
@@ -190,6 +192,7 @@ public sealed class NativeAppBackend {
             "app.getLocalization" => WebCatalog.Labels(_shell.Language()),
             "app.getLanguageObject" => _shell.LanguageObject(ReadString(payload, "language")),
             "app.setLanguage" => ApplyShellSideEffects(_shell.SetLanguage(ReadString(payload, "language"))),
+            "app.setLabels" => ApplyInterfaceLabels(payload),
             "app.setTheme" => ApplyShellSideEffects(_shell.SetTheme(ReadString(payload, "theme") ?? ReadString(payload, "themeMode"))),
             "calendar.getSnapshot" or "calendar.setMonth" or "calendar.today" or "calendar.nextMonth" or "calendar.previousMonth" =>
                 _schedule.Execute(method, ReadString(payload, "month")),
@@ -209,6 +212,10 @@ public sealed class NativeAppBackend {
             "tasbih.addPreset" or "tasbih.updatePreset" or "tasbih.removePreset" or "tasbih.addItem" or
             "tasbih.updateItem" or "tasbih.moveItem" or "tasbih.removeItem" =>
                 _tasbihService.Execute(method, payload, ResolveLanguage(_settingsService.Load().Language)),
+            "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.addSegment" or "qada.updateSegment" or
+            "qada.removeSegment" or "qada.addManual" or "qada.importBalance" or "qada.setMargin" or "qada.setOwed" or
+            "qada.pray" or "qada.prayFullDay" or "qada.undo" or "qada.revert" or "qada.setPreferences" or "qada.setPlan" or "qada.export" or "qada.previewBackup" or "qada.importBackup" or "qada.setReminders" =>
+                _qadaService.Execute(method, payload, _shell.Language()),
             "home.getSnapshot" or "home.export" or "home.import" or "home.setMode" or "home.addWidget" or "home.moveWidget" or
             "home.swapWidgets" or "home.resizeWidget" or "home.removeWidget" or "home.copyLayout" or "home.reset" =>
                 _homeService.Execute(method, payload, _shell.Language()),
@@ -218,6 +225,7 @@ public sealed class NativeAppBackend {
             "alarm.stop" => await StopAlarmAsync().ConfigureAwait(false),
             "alarm.test" => QueuePlatformOperation(method, "alarm", payload, () => TestAdhanAlarmAsync(payload)),
             "notification.test" => QueuePlatformOperation(method, "notification", payload, () => TestAdhanNotificationAsync(payload)),
+            "notification.testQada" => QueuePlatformOperation(method, "notification", payload, TestQadaNotificationAsync),
             "permissions.request" => QueuePlatformOperation(method, "permissions", payload, () => RequestPermissionAsync(payload)),
             "permissions.requestAll" => QueuePlatformOperation(method, "permissions", payload, RequestAllPermissionsAsync),
             "location.refresh" => QueuePlatformOperation(method, "location", payload, () => RefreshLocationAsync(payload)),
@@ -226,6 +234,8 @@ public sealed class NativeAppBackend {
             "adhan.sound.stopPreview" => QueuePlatformOperation(method, "adhan", payload, StopAdhanSoundPreviewAsync),
             "adhan.sound.addCustom" => QueuePlatformOperation(method, "adhan", payload, ImportCustomAdhanSoundAsync),
             "adhan.sound.removeCustom" => await RemoveCustomAdhanSoundAsync(payload).ConfigureAwait(false),
+            "adhan.sound.download" => QueuePlatformOperation(method, "adhan", payload, () => DownloadAdhanSoundAsync(payload)),
+            "adhan.sound.removeDownload" => await RemoveDownloadedAdhanSoundAsync(payload).ConfigureAwait(false),
             "external.openEmail" => QueuePlatformOperation(method, "external", payload, () => OpenEmailAsync(payload)),
             "external.call" => QueuePlatformOperation(method, "external", payload, () => OpenPhoneAsync(payload)),
             "external.openUrl" => QueuePlatformOperation(method, "external", payload, () => OpenUrlAsync(payload)),
@@ -236,6 +246,11 @@ public sealed class NativeAppBackend {
             "widgets.getCatalog" or "widgets.getProfiles" or "widgets.createProfile" or "widgets.updateProfile" or
             "widgets.duplicateProfile" or "widgets.deleteProfile" or "widgets.getPreview" or "widgets.getInstalledInstances" or
             "widgets.assignProfile" => _widgetRpc.Execute(method, payload),
+#if ANDROID
+            "widgets.pin" => new { requested = await CustomWidgetPinning.RequestAsync(CorePayload.String(payload, "profileId") ?? "").ConfigureAwait(false) },
+#else
+            "widgets.pin" => new { requested = false },
+#endif
             "widgets.companion.getState" => _windowsWidgetCompanion.GetState(),
             "widgets.companion.updateSettings" => await UpdateWidgetCompanionSettingsAsync(payload, cancellationToken).ConfigureAwait(false),
             "widgets.companion.open" => await _windowsWidgetCompanion.OpenAsync(cancellationToken).ConfigureAwait(false),
@@ -508,7 +523,6 @@ public sealed class NativeAppBackend {
         maintainer = WebCatalog.AboutInfo.Maintainer,
         contact = T("contact"),
         email = WebCatalog.AboutInfo.Email,
-        phone = WebCatalog.AboutInfo.Phone,
         website = WebCatalog.AboutInfo.Website,
         websiteNote = T("websiteNote"),
         report = T("report"),
@@ -541,6 +555,16 @@ public sealed class NativeAppBackend {
 
         // Same contract as the browser backend: an unknown section is an error, not a silent ok=false.
         throw new ArgumentException($"Unsupported settings patch '{section}.{field}' or invalid value shape.");
+    }
+
+    /// <summary>The interface sent its language file; when it changed, native texts (notifications, widgets) follow it.</summary>
+    private object ApplyInterfaceLabels(JsonElement payload) {
+        var changed = _shell.ApplyLabels(payload);
+        if (changed) {
+            LocalizationManager.NotifyLabelsChanged();
+            ReconcileNotificationsInBackground("language");
+        }
+        return new { ok = true, changed };
     }
 
     /// <summary>Platform side effects after a shell/theme change: MAUI localization and native window theme.</summary>
@@ -596,6 +620,22 @@ public sealed class NativeAppBackend {
         return new PlatformOperationCompletion(await BuildPermissionsSettingsAsync().ConfigureAwait(false), "settings.permissions");
     }
 
+    private static readonly HttpClient AdhanDownloadClient = new() { Timeout = TimeSpan.FromMinutes(3) };
+
+    // A built-in adhan from the website the web app comes from, stored in the app's own folder.
+    private async Task<PlatformOperationCompletion> DownloadAdhanSoundAsync(JsonElement payload) {
+        var id = ReadString(payload, "id") ?? throw new ArgumentException("Adhan id is required.", nameof(payload));
+        await AdhanSoundLibrary.DownloadAsync(id, _webUpdater.RemoteBaseUrl, AdhanDownloadClient).ConfigureAwait(false);
+        return new PlatformOperationCompletion(_alerts.Snapshot("adhan", _shell.Language()), "settings.adhan");
+    }
+
+    private async Task<object> RemoveDownloadedAdhanSoundAsync(JsonElement payload) {
+        var id = ReadString(payload, "id") ?? throw new ArgumentException("Adhan id is required.", nameof(payload));
+        await _adhanPlaybackService.StopAsync().ConfigureAwait(false);
+        AdhanSoundLibrary.RemoveDownload(id);
+        return _alerts.Snapshot("adhan", _shell.Language());
+    }
+
     private async Task<PlatformOperationCompletion> PreviewAdhanSoundAsync(JsonElement payload) {
         var id = ReadString(payload, "id") ?? _settingsService.Load().Notifications.SoundKey;
         var started = AutomationRuntimeEnabled() || await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false);
@@ -614,9 +654,18 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<PlatformOperationCompletion> TestAdhanNotificationAsync(JsonElement payload) {
-        var id = ReadString(payload, "id") ?? _settingsService.Load().Notifications.SoundKey;
-        var started = AutomationRuntimeEnabled() || await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false);
+        var settings = _settingsService.Load();
+        var id = ReadString(payload, "id") ?? settings.Notifications.SoundKey;
+        // Windows posts prayer toasts through its own queue, so there the test stays a direct play.
+        var started = AutomationRuntimeEnabled() || (OperatingSystem.IsWindows()
+            ? await _adhanPlaybackService.PlayPreviewAsync(id).ConfigureAwait(false)
+            : await LocalNotificationScheduler.ShowAdhanNotificationTestAsync(settings, id, _logger).ConfigureAwait(false));
         return new PlatformOperationCompletion(new { ok = started, simulated = AutomationRuntimeEnabled(), action = "testNotification", id }, null);
+    }
+
+    private async Task<PlatformOperationCompletion> TestQadaNotificationAsync() {
+        var shown = AutomationRuntimeEnabled() || await LocalNotificationScheduler.ShowQadaReminderTestAsync(_logger).ConfigureAwait(false);
+        return new PlatformOperationCompletion(new { ok = shown, simulated = AutomationRuntimeEnabled(), action = "testQadaNotification" }, null);
     }
 
     private object QueuePlatformOperation(
@@ -672,7 +721,7 @@ public sealed class NativeAppBackend {
                 { DevicePlatform.Android, new[] { "audio/*" } },
                 { DevicePlatform.iOS, new[] { "public.audio" } },
                 { DevicePlatform.MacCatalyst, new[] { "public.audio" } },
-                { DevicePlatform.WinUI, new[] { ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".wma", ".opus", ".amr", ".3gp", ".mp4", ".aiff", ".aif", ".caf" } }
+                { DevicePlatform.WinUI, PrayAdFree.Core.Services.AudioFileTypeDetector.PickerExtensions }
             })
         });
         if (pick == null) {
@@ -797,7 +846,7 @@ public sealed class NativeAppBackend {
         var target = WebCatalog.AboutInfo.Email;
         if (!AutomationRuntimeEnabled()) {
             await Email.Default.ComposeAsync(new EmailMessage {
-                Subject = "Pray Ad Free issue report",
+                Subject = "Within Prayer issue report",
                 To = new List<string> { target }
             });
         }
@@ -813,6 +862,7 @@ public sealed class NativeAppBackend {
         MobilePrimaryAdhanType = current.MobilePrimaryAdhanType,
         EnableVibration = current.EnableVibration,
         HideOnCloseOnWindows = current.HideOnCloseOnWindows,
+        NextPrayerOnLockScreen = current.NextPrayerOnLockScreen,
         RunBackgroundServiceOnWindows = current.RunBackgroundServiceOnWindows,
         MinutesBefore = current.MinutesBefore,
         AdhanVolume = current.AdhanVolume,
@@ -855,17 +905,29 @@ public sealed class NativeAppBackend {
     private async Task<PlatformOperationCompletion> RefreshLocationAsync(JsonElement payload) {
         var settings = _settingsService.Load();
         var requestedSource = ReadString(payload, "source")?.Trim().ToLowerInvariant() ?? "auto";
-        // Shared rule: a background refresh never replaces a place the user chose by hand.
-        if (requestedSource == "auto" && !LocationService.AllowsAutomaticRefresh(settings.Location)) {
+        // Windows keeps a saved location until the user explicitly chooses a new one.
+        if (requestedSource == "auto" &&
+            (!LocationService.AllowsAutomaticRefresh(settings.Location) ||
+             (OperatingSystem.IsWindows() && HasUsableCoordinates(settings.Location.Latitude, settings.Location.Longitude)))) {
             return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
         }
-        var locationPermissionGranted = await IsLocationPermissionGrantedAsync().ConfigureAwait(false);
-        if (requestedSource == "gps" && !locationPermissionGranted) {
-            throw new InvalidOperationException(T("webLocationPermissionDenied"));
-        }
-        var useGps = requestedSource == "gps" || (requestedSource == "auto" && locationPermissionGranted);
         if (AutomationRuntimeEnabled()) {
             return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed = false }, "settings.locations");
+        }
+        var useGps = requestedSource == "gps";
+        if (useGps) {
+            var status = await LocationPermissionStatus.CheckAsync().ConfigureAwait(false);
+            if (OperatingSystem.IsWindows() && status == Microsoft.Maui.ApplicationModel.PermissionStatus.Unknown &&
+                ReadBool(payload, "allowPermissionPrompt", false)) {
+                status = await Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(
+                    Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>)
+                    .ConfigureAwait(false);
+            }
+            if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted) {
+                throw new InvalidOperationException(T("webLocationPermissionDenied"));
+            }
+        } else if (requestedSource == "auto" && !OperatingSystem.IsWindows()) {
+            useGps = await LocationPermissionStatus.CheckAsync().ConfigureAwait(false) == Microsoft.Maui.ApplicationModel.PermissionStatus.Granted;
         }
         if (!useGps) return await RefreshIpLocationAsync(settings).ConfigureAwait(false);
 
@@ -917,12 +979,6 @@ public sealed class NativeAppBackend {
         var updated = changed ? CopySettings(settings, location: location) : settings;
         if (changed) SaveSettings(updated);
         return new PlatformOperationCompletion(new { location = _location.Snapshot(_shell.Language()), changed }, "settings.locations");
-    }
-
-    private static Task<bool> IsLocationPermissionGrantedAsync() {
-        return Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(async () =>
-            await Microsoft.Maui.ApplicationModel.Permissions.CheckStatusAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>()
-                == Microsoft.Maui.ApplicationModel.PermissionStatus.Granted);
     }
 
     private static bool LocationChanged(LocationSettings current, LocationSettings next, string source) {
@@ -1043,6 +1099,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayTitle",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmTitle",
             AppPermissionKind.Location => "PermissionsLocationTitle",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationTitle",
             _ => "PermissionsTitle"
         };
     }
@@ -1054,6 +1111,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayDescription",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmDescription",
             AppPermissionKind.Location => "PermissionsLocationDescription",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationDescription",
             _ => "PermissionsSubtitle"
         };
     }
@@ -1065,6 +1123,7 @@ public sealed class NativeAppBackend {
             AppPermissionKind.DisplayOverApps => "PermissionsOverlayFallback",
             AppPermissionKind.ExactAlarms => "PermissionsExactAlarmFallback",
             AppPermissionKind.Location => "PermissionsLocationFallback",
+            AppPermissionKind.BackgroundLocation => "PermissionsBackgroundLocationFallback",
             _ => "PermissionsSubtitle"
         };
     }

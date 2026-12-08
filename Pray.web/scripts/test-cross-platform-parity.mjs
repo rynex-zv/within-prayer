@@ -17,7 +17,7 @@ const webUrl = process.argv[2] ?? "http://127.0.0.1:4173/";
 const root = resolve(process.cwd(), "..");
 const exe = process.argv[3] ?? resolve(root, "PrayAdFree", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "PrayAdFree.exe");
 const port = 9334;
-const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.rynex.prayer", "Data", "AutomationState");
+const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.rynex.withinprayer", "Data", "AutomationState");
 const out = resolve(process.cwd(), "automation-results", "parity");
 mkdirSync(out, { recursive: true });
 
@@ -50,7 +50,7 @@ const VOLATILE = new Set(["currentTime", "countdown", "nextFastingCountdown", "u
   "requestId", "commandId", "generatedAtUnixMilliseconds", "remainingSeconds", "progress", "progressPercent", "elapsedPercent",
   "_rpc", "_query", "events"]);
 const PLATFORM = new Set(["platform", "capabilities", "permissions", "supportsExactAlarms", "platformNotes", "showWindowsControls"]);
-// Native hosts bundle 28 MB of adhan recordings; the browser offers default/silent/custom only (PrayerAlertPlatform.Browser).
+// Native apps ship one adhan recording, the browser offers all nine: the recording lists differ by design.
 const isBundledRecording = (item) => typeof item?.id === "string" && item.id.startsWith("adhan_builtin_");
 
 function normalize(value, path = "") {

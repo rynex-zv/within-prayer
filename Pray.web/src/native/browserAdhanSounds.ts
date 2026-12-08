@@ -1,3 +1,4 @@
+import { resolveAppAssetUrl } from "../lib/appAssetUrl";
 const DATABASE = "prayer-companion-adhan-sounds";
 const STORE = "sounds";
 const SCHEMA_VERSION = 1;
@@ -13,7 +14,6 @@ type StoredAdhanSound = {
 };
 
 let activeAudio: HTMLAudioElement | undefined;
-let activeToneContext: AudioContext | undefined;
 
 export type BrowserAdhanSoundInfo = {
   id: string;
@@ -40,23 +40,92 @@ export async function pickAndStoreBrowserAdhanSound(labels: Record<string, strin
   return { id, label };
 }
 
+/** The one adhan the web app ships (precached by the service worker). Default and every fallback play it. */
+export const BUNDLED_WEB_ADHAN = "adhan_builtin_01";
+/** Downloaded adhans live here, outside the versioned app caches, so app updates keep them. */
+const DOWNLOAD_CACHE = "pray-adhan-downloads";
+/** File and size of each built-in recording (the same as Core's SharedBuiltinCatalog; checked by a test). */
+export const BUILTIN_ADHAN_FILES: Record<string, { file: string; bytes: number }> = {
+  adhan_builtin_01: { file: "adhan_builtin_01.m4a", bytes: 2921874 },
+  adhan_builtin_02: { file: "adhan_builtin_02.mp3", bytes: 369560 },
+  adhan_builtin_03: { file: "adhan_builtin_03.mp3", bytes: 489872 },
+  adhan_builtin_04: { file: "adhan_builtin_04.m4a", bytes: 2278219 },
+  adhan_builtin_05: { file: "adhan_builtin_05.mp3", bytes: 2117341 },
+  adhan_builtin_06: { file: "adhan_builtin_06.mp3", bytes: 2378528 },
+  adhan_builtin_07: { file: "adhan_builtin_07.m4a", bytes: 2653773 },
+  adhan_builtin_08: { file: "adhan_builtin_08.mp3", bytes: 2348776 },
+  adhan_builtin_09: { file: "adhan_builtin_09.m4a", bytes: 2104451 },
+};
+export const builtinAdhanBytes = (id: string) => BUILTIN_ADHAN_FILES[id]?.bytes ?? 0;
+
+const isBuiltinAdhan = (id: string) => id in BUILTIN_ADHAN_FILES;
+const builtinAdhanUrl = (id: string) => resolveAppAssetUrl(`adhan/${BUILTIN_ADHAN_FILES[id]?.file ?? `${id}.mp3`}`).href;
+// Earlier versions stored every recording as adhan/<id>.mp3; those copies are replaced by the files above.
+const legacyAdhanUrl = (id: string) => resolveAppAssetUrl(`adhan/${id}.mp3`).href;
+
+/** True for the bundled adhan and for built-in adhans the user downloaded; custom and other ids are not downloads. */
+export function browserAdhanNeedsDownload(id: string): boolean {
+  return isBuiltinAdhan(id) && id !== BUNDLED_WEB_ADHAN;
+}
+
+export async function downloadedBrowserAdhans(): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (typeof caches === "undefined") return result;
+  const cache = await caches.open(DOWNLOAD_CACHE);
+  for (const id of Object.keys(BUILTIN_ADHAN_FILES)) {
+    if (legacyAdhanUrl(id) !== builtinAdhanUrl(id)) await cache.delete(legacyAdhanUrl(id));
+    if (browserAdhanNeedsDownload(id) && await cache.match(builtinAdhanUrl(id))) result.add(id);
+  }
+  return result;
+}
+
+export async function downloadBrowserAdhan(id: string): Promise<void> {
+  if (!browserAdhanNeedsDownload(id)) return;
+  const response = await fetch(builtinAdhanUrl(id), { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  await (await caches.open(DOWNLOAD_CACHE)).put(builtinAdhanUrl(id), response);
+}
+
+export async function removeBrowserAdhanDownload(id: string): Promise<void> {
+  if (typeof caches === "undefined") return;
+  await (await caches.open(DOWNLOAD_CACHE)).delete(builtinAdhanUrl(id));
+}
+
 export async function playBrowserAdhanSound(id: string, volume = 100): Promise<void> {
   stopActiveBrowserAdhanSound();
-  if (/^adhan_builtin_\d{2}$/.test(id)) {
-    // Same recordings as the native apps, served next to the web app and fetched only when played.
-    const audio = new Audio(new URL(`adhan/${id}.mp3`, document.baseURI).href);
-    activeAudio = audio;
-    audio.volume = clampVolume(volume);
-    await audio.play();
+  if (id === "qada_soft_knock") {
+    // The qada reminder knock, the same file the native apps use.
+    await playUrl(resolveAppAssetUrl(`sounds/${id}.wav`).href, volume);
+    return;
+  }
+  if (isBuiltinAdhan(id) && (!browserAdhanNeedsDownload(id) || (await downloadedBrowserAdhans()).has(id))) {
+    await playUrl(builtinAdhanUrl(id), volume);
     return;
   }
   const custom = id.startsWith("adhan_custom_") ? await getSound(id) : undefined;
   if (!custom) {
-    await playDefaultNotificationTone(volume);
+    // Default, and any adhan that is not on this device: the bundled one.
+    await playUrl(builtinAdhanUrl(BUNDLED_WEB_ADHAN), volume);
     return;
   }
+  await playBlob(custom.blob, volume);
+}
 
-  const url = URL.createObjectURL(custom.blob);
+/** Plays from Cache Storage when the file is there (offline, no range requests), else from the server. */
+async function playUrl(url: string, volume: number): Promise<void> {
+  const cached = typeof caches !== "undefined" ? await caches.match(url).catch(() => undefined) : undefined;
+  if (cached) {
+    await playBlob(await cached.blob(), volume);
+    return;
+  }
+  const audio = new Audio(url);
+  activeAudio = audio;
+  audio.volume = clampVolume(volume);
+  await audio.play();
+}
+
+async function playBlob(blob: Blob, volume: number): Promise<void> {
+  const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   activeAudio = audio;
   audio.volume = clampVolume(volume);
@@ -80,7 +149,8 @@ function pickAudioFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.amr,.3gp,.mp4,.aiff,.aif,.caf";
+    // Every audio type; the extensions (Core's AudioFileTypeDetector.PickerExtensions) cover browsers that ignore audio/*.
+    input.accept = "audio/*,.mp3,.m4a,.aac,.wav,.wave,.ogg,.oga,.opus,.flac,.wma,.amr,.awb,.3gp,.3g2,.mp4,.m4b,.m4r,.aiff,.aif,.aifc,.caf,.alac,.webm,.weba,.mka,.mp2,.mpga,.ac3,.ec3,.mid,.midi,.au,.snd";
     input.style.position = "fixed";
     input.style.left = "-10000px";
     input.style.top = "-10000px";
@@ -127,40 +197,12 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function playDefaultNotificationTone(volume: number): Promise<void> {
-  const context = new AudioContext();
-  activeToneContext = context;
-  const gain = context.createGain();
-  gain.gain.value = clampVolume(volume) * 0.25;
-  gain.connect(context.destination);
-
-  const first = context.createOscillator();
-  first.type = "sine";
-  first.frequency.value = 660;
-  first.connect(gain);
-  first.start();
-  first.stop(context.currentTime + 0.18);
-
-  const second = context.createOscillator();
-  second.type = "sine";
-  second.frequency.value = 880;
-  second.connect(gain);
-  second.start(context.currentTime + 0.22);
-  second.stop(context.currentTime + 0.42);
-
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 480));
-  if (context.state !== "closed") await context.close();
-  if (activeToneContext === context) activeToneContext = undefined;
-}
-
 export function stopActiveBrowserAdhanSound(): void {
   if (activeAudio) {
     activeAudio.pause();
     activeAudio.src = "";
     activeAudio = undefined;
   }
-  if (activeToneContext && activeToneContext.state !== "closed") void activeToneContext.close();
-  activeToneContext = undefined;
 }
 
 function clampVolume(volume: number): number {

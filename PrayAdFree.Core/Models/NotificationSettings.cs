@@ -7,6 +7,8 @@ public sealed record NotificationSettings {
     public MobilePrimaryAdhanType MobilePrimaryAdhanType { get; init; } = MobilePrimaryAdhanType.Alarm;
     public bool EnableVibration { get; init; } = true;
     public bool HideOnCloseOnWindows { get; init; }
+    /// <summary>Android: a silent, always-on notification with the next prayer and a countdown, shown on the lock screen of every phone.</summary>
+    public bool NextPrayerOnLockScreen { get; init; }
     public bool RunBackgroundServiceOnWindows { get; init; }
     public int MinutesBefore { get; init; }
     public double AdhanVolume { get; init; } = 1.0;

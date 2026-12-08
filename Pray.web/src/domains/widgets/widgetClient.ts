@@ -69,3 +69,23 @@ export async function closeWidgetCompanion() {
 export async function beginWidgetCompanionDrag() {
   return appClient.command<{ accepted: boolean }>({ name: "widgets.companion.beginDrag", domain: "widgets", payload: {} });
 }
+
+/** A new widget of your own, starting from a Home card. */
+export async function createCustomWidget(template: WidgetTemplate, name: string) {
+  return appClient.command<{ profile: WidgetProfile; document: WidgetProfileDocument }>({
+    name: "widgets.createProfile", domain: "widgets", payload: { template, name }, projectionKey,
+    projectionData: (data) => (data as { document: WidgetProfileDocument }).document,
+  });
+}
+
+export async function updateCustomWidget(id: string, patch: { name?: string; hidden?: string[]; style?: WidgetProfile["style"]; expectedRevision?: number }) {
+  return appClient.command<{ profile: WidgetProfile; document: WidgetProfileDocument }>({
+    name: "widgets.updateProfile", domain: "widgets", payload: { id, patch }, projectionKey,
+    projectionData: (data) => (data as { document: WidgetProfileDocument }).document,
+  });
+}
+
+/** Android: asks the launcher to put this widget on the home screen. `requested` is false where that isn't possible. */
+export async function pinWidget(profileId: string) {
+  return appClient.command<{ requested: boolean }>({ name: "widgets.pin", domain: "widgets", payload: { profileId } });
+}
