@@ -185,7 +185,6 @@ function AdhanPage() {
   const calculationMethods = data.calculationMethods!;
   const madhhabs = data.madhhabs!;
   const highLatitudeRules = data.highLatitudeRules!;
-  const clockFormats = data.clockFormats!;
 
   return (
     <div data-selector-name="adhan:page" className="flex flex-col gap-3">
@@ -312,13 +311,6 @@ function AdhanPage() {
           <EditableSetting label={t("iftarDelay")} selectorName="adhan:iftar-delay" value={data.fasting.iftarDelay} onChange={(value) => patch({ ...data, fasting: { ...data.fasting, iftarDelay: Number(value) || 0 } })} />
           <EditableSetting label={t("imsakAdvance")} selectorName="adhan:imsak-advance" value={data.fasting.imsakAdvance} onChange={(value) => patch({ ...data, fasting: { ...data.fasting, imsakAdvance: Number(value) || 0 } })} />
         </div>
-        <OptionButtons
-          label={t("clockFormat")}
-          value={data.clockFormat}
-          selectorName="adhan:clock-format"
-          options={clockFormats}
-          onChange={(clockFormat) => patch({ ...data, clockFormat })}
-        />
         <ReminderEditor
           title={t("imsakReminders")}
           selectorPrefix="adhan:imsak-reminder"

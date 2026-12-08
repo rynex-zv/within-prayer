@@ -71,11 +71,11 @@
   "AlarmReminderEditTitle": "Modifier le rappel",
   "AlarmReminderEnable": "Activer",
   "AlarmReminderNewPlaceholder": "Ajouter un rappel ou invocation",
-  "alarmReminders": "Rappels d'alarme",
+  "alarmReminders": "Adhkar de l'écran de l'adhan",
   "AlarmRemindersBuiltIn": "Rappels integres",
   "AlarmRemindersTitle": "Rappels et invocations",
   "AlarmRemindersUser": "Vos rappels et invocations",
-  "alarmScreenReminders": "Rappels sur l'écran d'alarme",
+  "alarmScreenReminders": "Adhkar affichés quand l'adhan retentit",
   "AlarmScreenTitle": "Alarme de priere",
   "AlarmNoActive": "Aucune alarme active",
   "AlarmSnoozeButton": "Reporter",
@@ -541,8 +541,8 @@
   "ThemeAuto": "Systeme",
   "ThemeColor": "Couleur principale",
   "ThemeDark": "Sombre",
-  "themeDiagnostics": "Thème et diagnostic",
-  "themeLanguageAccent": "Thème, langue, accent",
+  "themeDiagnostics": "Langue et apparence",
+  "themeLanguageAccent": "Langue, mode sombre, couleurs, taille du texte, horloge",
   "ThemeLight": "Clair",
   "themeMode": "Mode du thème",
   "TimeLeft": "Temps restant",
@@ -1151,5 +1151,7 @@
   "widgetPiece_MoonPhase_upcoming": "Prochaines phases",
   "adhanSoundBlockedText": "L’adhan ne peut pas être joué dans cet onglet tant que vous ne l’avez pas touché.",
   "adhanSoundAutoplayHint": "Pour qu’il sonne sans toucher, autorisez la lecture automatique (son) pour ce site dans les paramètres du site de votre navigateur.",
-  "adhanSoundAllowButton": "Autoriser le son"
+  "adhanSoundAllowButton": "Autoriser le son",
+  "advanced": "Avancé",
+  "advancedHint": "Outils de maintenance et de développement. Vous n'en avez normalement pas besoin."
 }

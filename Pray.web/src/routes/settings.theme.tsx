@@ -8,7 +8,12 @@ import { cn } from "@/lib/utils";
 import { Minus, Plus } from "lucide-react";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
+import { useProjection } from "@/hooks/useProjection";
+import { patchSettingsSection } from "@/client/applicationClient";
 import { setLanguage, setThemeField, useAppStore } from "@/state/appStore";
+
+/** The 12/24-hour choice is stored with the prayer-time settings ("adhan" section) but is shown here, with the rest of how the app looks. */
+type ClockSettings = { clockFormat: string; clockFormats?: { id: string; label: string }[] } & Record<string, unknown>;
 
 export const Route = createFileRoute("/settings/theme")({
   component: ThemePage,
@@ -33,9 +38,16 @@ function ThemePage() {
     themeMode: state.themeMode,
     accentColor: state.accentColor,
     textSize: state.textSize,
-    bridgeReady: state.fieldSync["shell.bootstrap"]?.status !== "error",
-    fieldSync: state.fieldSync,
   }));
+  const clock = useProjection<ClockSettings>("settings.getSnapshot", { section: "adhan" }, "settings.adhan");
+  const setClockFormat = (clockFormat: string) => {
+    if (!clock.data) return;
+    const next = { ...clock.data, clockFormat };
+    clock.setData(next);
+    void patchSettingsSection("adhan", next).then((response) => {
+      if (response.ok) clock.setData(response.data.projection as ClockSettings);
+    });
+  };
 
   return (
     <div>
@@ -106,21 +118,16 @@ function ThemePage() {
               </button>
             </div>
           </Field>
-        </Card>
-
-        <Card>
-          <div className="text-sm font-semibold">{t("diagnostics")}</div>
-          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-            <div>
-              {t("bridgeReady")}: <span className="font-medium text-foreground">{String(theme.bridgeReady)}</span>
-            </div>
-            <div>
-              {t("lastSync")}:{" "}
-              <span className="font-medium text-foreground">
-                {theme.fieldSync["theme.language"]?.status ?? "clean"}
-              </span>
-            </div>
-          </div>
+          {clock.data?.clockFormats?.length ? (
+            <Field label={t("clockFormat")}>
+              <SegmentedControl
+                selectorPrefix="theme:clock-format"
+                value={clock.data.clockFormat}
+                onChange={setClockFormat}
+                options={clock.data.clockFormats.map((item) => ({ id: item.id, label: item.label }))}
+              />
+            </Field>
+          ) : null}
         </Card>
       </div>
     </div>
