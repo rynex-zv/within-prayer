@@ -1148,5 +1148,8 @@
   "widgetPiece_CalendarMonth_hijri": "Hicri ay",
   "widgetPiece_CalendarMonth_weekdays": "Gün adları",
   "widgetPiece_MoonPhase_illumination": "Aydınlanma oranı",
-  "widgetPiece_MoonPhase_upcoming": "Sonraki evreler"
+  "widgetPiece_MoonPhase_upcoming": "Sonraki evreler",
+  "adhanSoundBlockedText": "Ezan, bu sekmeye dokunmadan çalınamaz.",
+  "adhanSoundAutoplayHint": "Dokunmadan çalması için tarayıcınızın site ayarlarında bu site için otomatik oynatmaya (sese) izin verin.",
+  "adhanSoundAllowButton": "Sese izin ver"
 }

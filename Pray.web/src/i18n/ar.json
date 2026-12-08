@@ -1148,5 +1148,8 @@
   "widgetPiece_CalendarMonth_hijri": "الشهر الهجري",
   "widgetPiece_CalendarMonth_weekdays": "أسماء الأيام",
   "widgetPiece_MoonPhase_illumination": "نسبة الإضاءة",
-  "widgetPiece_MoonPhase_upcoming": "الأطوار القادمة"
+  "widgetPiece_MoonPhase_upcoming": "الأطوار القادمة",
+  "adhanSoundBlockedText": "لا يمكن تشغيل الأذان في هذا التبويب قبل أن تنقر عليه.",
+  "adhanSoundAutoplayHint": "ليعمل دون نقر، اسمح بالتشغيل التلقائي (الصوت) لهذا الموقع من إعدادات الموقع في المتصفح.",
+  "adhanSoundAllowButton": "السماح بالصوت"
 }
