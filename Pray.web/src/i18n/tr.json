@@ -1193,7 +1193,7 @@
   "imsakAdvanceHint": "Yemeyi bırakmak için sabahtan önceki dakika.",
   "iftarDelayHint": "Orucu açmak için akşamdan sonraki dakika.",
   "imsakOffsetHint": "İmsak vaktinin kendisini, yukarıdaki dakikalardan önce kaydırır.",
-  "manageAdhanSounds": "Ezan seslerini yönet",
+  "manageAdhanSounds": "Ezan sesi indir veya kendi sesini ekle",
   "changeCalculation": "Hesaplamayı değiştir",
   "adhanSounds": "Ezan sesleri",
   "adhanSoundsSub": "Uygulama sesi, indirmeler ve sizinkiler",
@@ -1214,5 +1214,6 @@
   "alertsAndSystemSub": "İzinler, ezan sesleri, hatırlatıcılar ve titreşim",
   "alertsIntro": "Uygulama genelindeki uyarı ayarları. Tek bir namazın uyarısını değiştirmek için Bugün'de zilini veya adını dokunun.",
   "alertsAdhanSection": "Ezan ve titreşim",
-  "alertsWindowsSection": "Windows"
+  "alertsWindowsSection": "Windows",
+  "imsakExtraOffset": "İmsak, önceki bir ayarla {0} dakika daha kaydırılmış."
 }
