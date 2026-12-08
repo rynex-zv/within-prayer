@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "Android 14+ uzerinde namaz alarminin yalnizca bildirim gostermek yerine kilit ekraninin ustunde hemen acilmasi icin gereklidir.",
   "PermissionsFullScreenIntentFallback": "Kapaliysa kilit ekrani alarmi 3 dugmeli alarm bildirimine doner.",
   "PermissionsFullScreenIntentTitle": "Tam ekran alarmlar",
-  "permissionsIntro": "Mümkün olduğunda tarayıcı izinlerini açın.",
+  "permissionsIntro": "Ezanın zamanında ulaşması için uygulamanın ihtiyaç duyduğu izinleri ver. Bunu daha sonra Ayarlar’dan değiştirebilirsin.",
   "PermissionsLocationDescription": "Sehrinizi bulmak ve namaz vakitlerini dogru hesaplamak icin gereklidir.",
   "PermissionsLocationFallback": "Kapaliysa sehri veya koordinatlari elle secmeniz gerekir.",
   "PermissionsBackgroundLocationTitle": "Widget'lar için konum",

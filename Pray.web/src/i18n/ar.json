@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "مطلوبة على Android 14+ لكي يفتح منبه الصلاة فوراً فوق شاشة القفل بدل أن يظهر كإشعار فقط.",
   "PermissionsFullScreenIntentFallback": "إذا كانت غير مفعلة فسيرجع منبه شاشة القفل إلى إشعار المنبه ذي الأزرار الثلاثة.",
   "PermissionsFullScreenIntentTitle": "المنبهات بملء الشاشة",
-  "permissionsIntro": "فعّل أذونات المتصفح عندما تكون متاحة.",
+  "permissionsIntro": "اسمح بما يحتاجه التطبيق ليصلك الأذان في وقته. يمكنك تغيير ذلك لاحقاً من الإعدادات.",
   "PermissionsLocationDescription": "مطلوبة لتحديد المدينة وحساب مواقيت الصلاة بدقة.",
   "PermissionsLocationFallback": "إذا كانت غير مفعلة فستحتاج إلى تحديد المدينة أو الإحداثيات يدوياً.",
   "PermissionsBackgroundLocationTitle": "الموقع للودجات",

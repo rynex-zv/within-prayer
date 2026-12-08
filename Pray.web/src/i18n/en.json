@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "Needed on Android 14+ so the prayer alarm opens immediately over the lock screen instead of only showing a notification.",
   "PermissionsFullScreenIntentFallback": "If disabled, locked-screen alarms fall back to the 3-button alarm notification.",
   "PermissionsFullScreenIntentTitle": "Full-screen alarms",
-  "permissionsIntro": "Enable browser permissions when available.",
+  "permissionsIntro": "Allow what the app needs so the adhan reaches you on time. You can change this later in Settings.",
   "PermissionsLocationDescription": "Needed to detect your city and calculate prayer times accurately.",
   "PermissionsLocationFallback": "If disabled, you will need to set your city or coordinates manually.",
   "PermissionsBackgroundLocationTitle": "Location for widgets",

@@ -360,7 +360,7 @@
   "PermissionsFullScreenIntentDescription": "Diperlukan di Android 14+ agar alarm salat langsung terbuka di atas layar kunci, bukan hanya menampilkan notifikasi.",
   "PermissionsFullScreenIntentFallback": "Jika dimatikan, alarm saat layar terkunci beralih ke notifikasi alarm 3 tombol.",
   "PermissionsFullScreenIntentTitle": "Alarm layar penuh",
-  "permissionsIntro": "Aktifkan izin browser jika tersedia.",
+  "permissionsIntro": "Izinkan yang dibutuhkan aplikasi agar azan sampai tepat waktu. Kamu bisa mengubahnya nanti di Pengaturan.",
   "PermissionsLocationDescription": "Diperlukan untuk mendeteksi kota Anda dan menghitung waktu salat dengan akurat.",
   "PermissionsLocationFallback": "Jika dimatikan, Anda perlu mengatur kota atau koordinat secara manual.",
   "PermissionsBackgroundLocationTitle": "Lokasi untuk widget",
