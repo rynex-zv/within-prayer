@@ -153,7 +153,7 @@ export function AdhanSoundLibrary() {
               {t("adhanWebDownloadsHint").replaceAll("{0}", data.sounds.find((sound) => sound.id === BUNDLED_WEB_ADHAN)?.label ?? BUNDLED_WEB_ADHAN)}
             </p>
           ) : null}
-          {data.sounds.map((sound) => (
+          {data.sounds.filter((sound) => sound.id !== "adhan_silent" || sound.selected).map((sound) => (
             <div key={sound.id} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 rounded-md border border-border bg-background p-2 text-sm">
               <span>{sound.label}</span>
               {needsDownload(sound) ? (

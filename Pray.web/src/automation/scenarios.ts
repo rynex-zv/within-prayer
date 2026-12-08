@@ -314,7 +314,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue("adhan:method", originalMethod!);
       for (const selector of ["adhan:madhhab", "adhan:high-latitude"]) await ctx.setAndRestore(selector, alternateOption(selector));
       await ctx.click("calculation:close", 200);
-      await ctx.navigate("/settings/alerts");
+      await ctx.navigate("/settings/adhan");
       await ctx.setAndRestore("adhan:volume", alternateNumeric("adhan:volume"));
       // Imsak and Iftar open from their times on Today.
       await ctx.navigate("/");

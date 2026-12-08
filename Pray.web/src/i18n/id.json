@@ -1210,10 +1210,14 @@
   "homeEditTitle": "Ubah Beranda",
   "homeMoreOptions": "Opsi lainnya",
   "homeEditingOtherDevice": "Anda mengubah tata letak {0}, bukan milik perangkat ini.",
-  "alertsAndSystem": "Peringatan & sistem",
-  "alertsAndSystemSub": "Izin, suara azan, pengingat dan getaran",
+  "alertsAndSystem": "Peringatan",
+  "alertsAndSystemSub": "Jenis peringatan, getaran, pengingat, layar kunci",
   "alertsIntro": "Pengaturan peringatan untuk seluruh aplikasi. Untuk mengubah peringatan satu salat, ketuk loncengnya atau namanya di Hari ini.",
-  "alertsAdhanSection": "Azan dan getaran",
+  "alertsAdhanSection": "Jenis peringatan dan getaran",
   "alertsWindowsSection": "Windows",
-  "imsakExtraOffset": "Imsak digeser {0} menit tambahan oleh pengaturan sebelumnya."
+  "imsakExtraOffset": "Imsak digeser {0} menit tambahan oleh pengaturan sebelumnya.",
+  "durationMinutes": "{0} mnt",
+  "durationHoursMinutes": "{0} j {1} mnt",
+  "permissionWarning": "Azan mungkin tidak berbunyi: {0} tidak diizinkan.",
+  "permissionWarningFix": "Perbaiki"
 }
