@@ -37,13 +37,16 @@ export function FastingSheet({ imsakTime, iftarTime, onClose }: { imsakTime?: st
             <ReminderEditor title={t("iftarReminders")} selectorPrefix="adhan:iftar-reminder" reminders={data.iftarReminders ?? []} units={units} directions={directions} onChange={(iftarReminders) => { void save({ ...data, iftarReminders }); }} />
           </section>
 
-          <details className="rounded-md border border-border" data-selector-name="fasting:advanced">
-            <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium">{t("advanced")}</summary>
-            <div className="flex flex-col gap-2 border-t border-border p-3">
-              <p className="text-xs text-muted-foreground">{t("imsakOffsetHint")}</p>
-              <MinuteStepper label={t("prayer_Imsak")} selectorName="adhan:offset:imsak" value={data.offsets.imsak ?? 0} onChange={(minutes) => { void save({ ...data, offsets: { ...data.offsets, imsak: minutes } }); }} />
+          {/* The minutes before Fajr above are the one Imsak setting. An extra Imsak shift from older versions is shown
+              only while it is set, with a way to clear it. */}
+          {(data.offsets.imsak ?? 0) !== 0 ? (
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3" data-selector-name="fasting:imsak-extra">
+              <p className="min-w-0 text-xs text-muted-foreground">{t("imsakExtraOffset").replace("{0}", String(data.offsets.imsak))}</p>
+              <button type="button" onClick={() => { void save({ ...data, offsets: { ...data.offsets, imsak: 0 } }); }} data-selector-name="adhan:offset:imsak:reset" className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs">
+                {t("reset")}
+              </button>
             </div>
-          </details>
+          ) : null}
         </div>
       )}
     </Sheet>

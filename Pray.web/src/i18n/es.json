@@ -1193,7 +1193,7 @@
   "imsakAdvanceHint": "Minutos antes de Fajr para dejar de comer.",
   "iftarDelayHint": "Minutos después de Maghrib para romper el ayuno.",
   "imsakOffsetHint": "Mueve la hora de Imsak en sí, antes de los minutos de arriba.",
-  "manageAdhanSounds": "Gestionar sonidos del adhan",
+  "manageAdhanSounds": "Descargar sonidos del adhan o añadir el tuyo",
   "changeCalculation": "Cambiar cálculo",
   "adhanSounds": "Sonidos del adhan",
   "adhanSoundsSub": "Sonido de la app, descargas y los tuyos",
@@ -1214,5 +1214,6 @@
   "alertsAndSystemSub": "Permisos, sonidos del adhan, recordatorios y vibración",
   "alertsIntro": "Ajustes de alertas de toda la app. Para cambiar la alerta de una oración, toca su campana o su nombre en Hoy.",
   "alertsAdhanSection": "Adhan y vibración",
-  "alertsWindowsSection": "Windows"
+  "alertsWindowsSection": "Windows",
+  "imsakExtraOffset": "Imsak está movido {0} minutos extra por un ajuste anterior."
 }

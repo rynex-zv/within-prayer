@@ -135,7 +135,7 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
                   selectorName="prayer:sound"
                   ariaLabel={t("adhanSound")}
                 >
-                  <option value="default">{`${t("prayerSoundAppDefault")}${appSound ? ` (${appSound.label})` : ""}`}</option>
+                  <option value="default">{`${t("prayerSoundAppDefault")}${appSound ? `: ${appSound.label}` : ""}`}</option>
                   {sounds.map((sound) => <option key={sound.id} value={sound.id}>{sound.label}</option>)}
                 </Picker>
                 <button
@@ -148,7 +148,7 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
                   {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                 </button>
               </div>
-              <Link to="/settings/alerts" data-selector-name="prayer:manage-sounds" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+              <Link to="/settings/alerts" search={{ section: "sounds" }} data-selector-name="prayer:manage-sounds" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
                 {t("manageAdhanSounds")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
               </Link>

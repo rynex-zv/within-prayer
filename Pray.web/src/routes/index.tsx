@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
-import { RefreshCw, MapPin, Share2, ChevronDown, Pencil } from "lucide-react";
+import { RefreshCw, MapPin, Share2, ChevronDown, Pencil, LayoutGrid } from "lucide-react";
 import { HomeEditor } from "@/components/home/HomeEditor";
 import { LocationSheet } from "@/components/LocationSheet";
 import { CalculationSheet } from "@/components/CalculationSheet";
@@ -58,7 +58,7 @@ function HomePage() {
   const { data: home } = useHome();
   const { location, prayer, calculation, fasting, edit } = Route.useSearch();
   const navigate = useNavigate();
-  const closeSheet = useCallback(() => { void navigate({ to: "/", search: {}, replace: true }); }, [navigate]);
+  const closeSheet = useCallback(() => { void navigate({ to: "/", search: {}, replace: true, resetScroll: false }); }, [navigate]);
   const layout = home?.devices[device];
   if (edit) return <HomeEditor onDone={closeSheet} />;
   return (
@@ -92,7 +92,7 @@ function prayerLabel(L: (key: string) => string, id: string) {
 /** Opens the prayer's sheet. */
 function usePrayerOpener() {
   const navigate = useNavigate();
-  return useCallback((id: string) => { void navigate({ to: "/", search: { prayer: id } }); }, [navigate]);
+  return useCallback((id: string) => { void navigate({ to: "/", search: { prayer: id }, resetScroll: false }); }, [navigate]);
 }
 
 /** The place name: one tap opens the location sheet, so where the times are for is changed where it is shown. */
@@ -103,17 +103,15 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
   return (
     <Link
       to="/"
-      search={{ location: true }}
+      search={{ location: true }} resetScroll={false}
       aria-label={`${L("changeLocation")}: ${title}`}
       data-selector-name="today:location"
       className={cn("group -mx-1.5 flex min-w-0 max-w-full items-start gap-2 rounded-xl px-1.5 py-0.5 text-start hover:bg-muted/60", className)}
     >
       <MapPin aria-hidden="true" className={cn("mt-[0.2em] h-4 w-4 shrink-0 text-primary", iconClassName)} />
-      {/* The arrow sits inline after the last word, so a name that wraps keeps it at its end instead of floating beside it. */}
-      <span className={cn("min-w-0 break-words", textClassName)}>
-        <bdi>{title}</bdi>
-        <ChevronDown aria-hidden="true" className="ms-1 inline-block h-4 w-4 align-middle text-muted-foreground group-hover:text-foreground" />
-      </span>
+      {/* The pencil has its own column next to the name, so it never drops under it, even when the name wraps. */}
+      <span className={cn("min-w-0 break-words", textClassName)}><bdi>{title}</bdi></span>
+      <Pencil aria-hidden="true" className="mt-[0.3em] h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
     </Link>
   );
 }
@@ -122,8 +120,8 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
 function EditHomeButton({ className }: { className?: string }) {
   const L = useAppLabels();
   return (
-    <Link to="/" search={{ edit: true }} aria-label={L("homeEditTitle")} title={L("homeEditTitle")} data-selector-name="home:edit" className={cn("rounded-full p-2 text-muted-foreground hover:bg-muted", className)}>
-      <Pencil className="h-4 w-4" aria-hidden="true" />
+    <Link to="/" search={{ edit: true }} resetScroll={false} aria-label={L("homeEditTitle")} title={L("homeEditTitle")} data-selector-name="home:edit" className={cn("rounded-full p-2 text-muted-foreground hover:bg-muted", className)}>
+      <LayoutGrid className="h-4 w-4" aria-hidden="true" />
     </Link>
   );
 }
@@ -151,7 +149,7 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
       {layout.items.length ? (
         <HomeGrid device={layout} />
       ) : (
-        <Link to="/" search={{ edit: true }} data-selector-name="home:empty-edit" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
+        <Link to="/" search={{ edit: true }} resetScroll={false} data-selector-name="home:empty-edit" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
       )}
     </div>
   );
@@ -260,7 +258,7 @@ function TodayPage() {
             {data.statusMessage}
           </p>
         ) : null}
-        <Link to="/" search={{ calculation: true }} data-selector-name="today:error-calculation" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <Link to="/" search={{ calculation: true }} resetScroll={false} data-selector-name="today:error-calculation" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
           {L("calculationMethodTitle")}
         </Link>
       </div>
@@ -320,12 +318,12 @@ function TodayPage() {
               </div>
             </div>
             <div className="grid gap-1 rounded-2xl bg-muted/40 p-2 text-base">
-              <Link to="/" search={{ calculation: true }} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+              <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("method")}</span><span className="flex items-center gap-1 text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}<ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("madhhab")}</span><span>{calc.madhhabLabel}</span></span>
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("highLatitudeRule")}</span><span>{calc.highLatitudeRuleLabel}</span></span>
               </Link>
-              <Link to="/" search={{ fasting: true }} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+              <Link to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
                 <span className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("imsak")}</span><span className="flex items-center gap-1"><Time>{data.imsakTime}</Time><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
                 <span className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("iftar")}</span><span className="pe-5"><Time>{data.iftarTime}</Time></span></span>
               </Link>
@@ -372,49 +370,53 @@ function TodayPage() {
         </div>
       ) : null}
 
-      <Card className="flex items-center justify-between">
-        <div className="min-w-0">
-          <LocationButton title={data.locationTitle} textClassName="font-semibold" />
-          <div className="ps-6">
-            <div className="text-xs text-muted-foreground">{data.gregorianDate}</div>
-            <div className="text-xs text-muted-foreground">{data.hijriDate}</div>
+      {/* The name has the whole first row. Under it: the dates, and beside them the clock above its buttons, so the
+          dates keep enough width on a phone. */}
+      <Card className="flex flex-col gap-2">
+        <LocationButton title={data.locationTitle} textClassName="font-semibold" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 ps-6 text-xs text-muted-foreground">
+            <div>{data.gregorianDate}</div>
+            <div>{data.hijriDate}</div>
             {locationRuntime.source ? (
-              <div data-selector-name="today:location-source" className="text-xs text-muted-foreground">
+              <div data-selector-name="today:location-source">
                 {L("locationSource")}: {L(`locationSource_${locationRuntime.source}`)}
               </div>
             ) : null}
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {currentTime ? (
-            <div data-selector-name="today:current-time" className="rounded-md bg-secondary px-2 py-1 text-sm font-semibold text-secondary-foreground tabular-nums" dir="ltr">
-              {currentTime}
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            {currentTime ? (
+              <div data-selector-name="today:current-time" className="rounded-md bg-secondary px-2 py-1 text-sm font-semibold text-secondary-foreground tabular-nums" dir="ltr">
+                {currentTime}
+              </div>
+            ) : null}
+            <div className="flex items-center">
+              <button
+                onClick={() => { void refresh(); }}
+                className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                aria-label={L("refresh")}
+                data-selector-name="today:refresh"
+              >
+                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              </button>
+              <button
+                onClick={() => { void sharePrayerTimes(); }}
+                className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                aria-label={L("sharePrayerTimes")}
+                data-selector-name="today:share-prayer-times"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+              <EditHomeButton />
             </div>
-          ) : null}
-          <button
-            onClick={() => { void refresh(); }}
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted"
-            aria-label={L("refresh")}
-            data-selector-name="today:refresh"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-          </button>
-          <button
-            onClick={() => { void sharePrayerTimes(); }}
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted"
-            aria-label={L("sharePrayerTimes")}
-            data-selector-name="today:share-prayer-times"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-          <EditHomeButton />
+          </div>
         </div>
       </Card>
       {shareStatus ? (
         <p className="text-center text-xs text-primary" data-selector-name="today:share-status">{shareStatus}</p>
       ) : null}
 
-      <Link to="/" search={{ calculation: true }} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group block rounded-2xl hover:opacity-90">
+      <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group block rounded-2xl hover:opacity-90">
       <Card className="grid gap-1 text-xs text-muted-foreground group-hover:bg-muted/40">
         <div className="flex justify-between gap-3">
           <span>{L("method")}</span>
@@ -489,7 +491,7 @@ function TodayPage() {
       </Card>
 
       {/* Imsak / Iftar */}
-      <Link to="/" search={{ fasting: true }} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="grid grid-cols-2 gap-3 rounded-2xl">
+      <Link to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="grid grid-cols-2 gap-3 rounded-2xl">
         <Card className={cn("bg-secondary/70 hover:brightness-95", data.isImsakNext && "ring-2 ring-primary")}>
           <CardTitle>{L("imsak")}</CardTitle>
           <div className="mt-1 text-xl font-semibold"><Time>{data.imsakTime}</Time></div>
@@ -552,7 +554,7 @@ function LocationRecovery({ error, compact = false }: { error?: string; compact?
           {L("useIpLocation")}
         </button>
       </div>
-      <Link to="/" search={{ location: true }} className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
+      <Link to="/" search={{ location: true }} resetScroll={false} className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
         {L("enterLocationManually")}
       </Link>
     </div>
