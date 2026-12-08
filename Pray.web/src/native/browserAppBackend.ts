@@ -56,8 +56,14 @@ async function executeQueuedOperation<T>(method: string, payload: unknown, start
   return response;
 }
 
-export async function preloadBrowserBackend(): Promise<void> {
+/**
+ * The browser's program keeps the interface texts in memory only (there is no file to keep them in), so it starts
+ * every page load without them. Give them before the bootstrap is built, or its snapshots carry raw keys
+ * (e.g. the Home editor's "homeDevice_phone").
+ */
+export async function preloadBrowserBackend(labels: unknown): Promise<void> {
   await Promise.all([ready ??= migrateLegacyState(), preloadWasmCore()]);
+  await executeOperation("app.setLabels", labels);
   preloadedBootstrap ??= await executeOperation("app.bootstrap", {});
 }
 
