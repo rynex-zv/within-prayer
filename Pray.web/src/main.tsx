@@ -15,6 +15,7 @@ import { getRouter } from "./router";
 import { automationEnabled, latchAutomationRuntime } from "./automation/config";
 import { preloadBrowserBackend } from "./native/browserAppBackend";
 import { completeWebBoot, reportWebBoot } from "./native/webBoot";
+import { startDiagnostics } from "./diagnostics";
 
 const root = document.getElementById("app");
 
@@ -33,12 +34,18 @@ async function startApplication() {
     latchAutomationRuntime();
   }
 
+  const router = getRouter();
   createRoot(root!).render(
     <StrictMode>
-      <RouterProvider router={getRouter()} />
+      <RouterProvider router={router} />
     </StrictMode>,
   );
   completeWebBoot();
+  // Opt-in crash and performance reports; installs nothing unless the person turned them on.
+  startDiagnostics({
+    bootMs: typeof performance !== "undefined" ? performance.now() : undefined,
+    subscribeRoute: (onRoute) => router.subscribe("onResolved", (event) => onRoute(event.toLocation.pathname)),
+  });
 
   if (shouldRunAutomation) {
     const { startAutomationRun } = await import("./automation/runner");

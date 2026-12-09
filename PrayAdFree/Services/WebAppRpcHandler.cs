@@ -261,6 +261,8 @@ public sealed class NativeAppBackend {
             "onboarding.getSnapshot" => await BuildOnboardingSnapshotAsync().ConfigureAwait(false),
             "onboarding.complete" => _shell.CompleteOnboarding(),
             "automation.writeReports" => WriteAutomationReports(payload),
+            // Saved native crashes, handed to the page once; it sends them only when diagnostic reports are on.
+            "diagnostics.takeNativeCrashes" => NativeCrashStore.TakeAll(),
                 _ => throw new InvalidOperationException($"Unknown MauiWebber RPC method: {method}")
             });
             if (operation.Kind is PrayAdFree.Core.Contracts.RpcOperationKind.Command or PrayAdFree.Core.Contracts.RpcOperationKind.CompatibilityAdapter) {

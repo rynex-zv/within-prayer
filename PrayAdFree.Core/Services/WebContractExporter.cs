@@ -135,6 +135,7 @@ public static class WebContractExporter {
         "onboarding.getSnapshot",
         "onboarding.complete",
         "automation.writeReports",
+        "diagnostics.takeNativeCrashes",
         "mauiWebber.getRemoteUrl",
         "mauiWebber.trace",
         "mauiWebber.setRemoteUrl",
@@ -164,7 +165,7 @@ public static class WebContractExporter {
         "adhan.sound.addCustom" or "adhan.sound.preview" or "adhan.sound.stopPreview" or "adhan.sound.removeCustom" or
         "adhan.sound.download" or "adhan.sound.removeDownload" or
         "external.openEmail" or "external.call" or "external.openUrl" or "external.reportIssue" or
-        "automation.writeReports" or "mauiWebber.trace" or "mauiWebber.pullRemote" or "mauiWebber.useEmbedded" or "mauiWebber.clearSiteData" => RpcOperationKind.PlatformOperation,
+        "automation.writeReports" or "diagnostics.takeNativeCrashes" or "mauiWebber.trace" or "mauiWebber.pullRemote" or "mauiWebber.useEmbedded" or "mauiWebber.clearSiteData" => RpcOperationKind.PlatformOperation,
         _ => RpcOperationKind.Command
     };
 }

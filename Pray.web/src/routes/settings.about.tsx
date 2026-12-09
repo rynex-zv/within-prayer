@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
+import { DiagnosticReportsSetting } from "@/components/DiagnosticReportsSetting";
 import { ToggleSetting } from "@/components/SettingsFormControls";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { Mail, Globe, Bug, DownloadCloud, ShieldCheck, ChevronDown } from "lucide-react";
@@ -171,6 +172,10 @@ function AboutPage() {
           <p>{info.source}</p>
           <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
+        </Card>
+        <Card className="space-y-2">
+          <div className="text-sm font-semibold">{t("diagnosticReports")}</div>
+          <DiagnosticReportsSetting selectorPrefix="about" />
         </Card>
         <Card className="space-y-2">
           <div className="text-sm font-semibold">{info.contact}</div>
