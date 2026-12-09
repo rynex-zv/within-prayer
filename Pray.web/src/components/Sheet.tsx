@@ -6,7 +6,8 @@ import { useAppStore } from "@/state/appStore";
 /**
  * A sheet that settings open in, beside what they change: from the bottom on phones, as a panel on the side on wider
  * screens. Escape, the close button and a tap outside close it. With `steps`, arrows on both sides of the title go to
- * the previous and next item (the prayer sheet steps through the day's prayers); a missing side shows no arrow.
+ * the previous and next item (the prayer sheet steps through the day's prayers); a missing side shows no arrow. Such a
+ * sheet keeps one height, so the arrows stay under the finger whatever each item shows.
  */
 export type SheetSteps = { previous?: () => void; next?: () => void; previousLabel: string; nextLabel: string };
 
@@ -32,7 +33,7 @@ export function Sheet({ title, subtitle, onClose, selectorName, steps, children 
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${selectorName}-sheet-title`}
-        className="safe-bottom flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl md:h-full md:max-h-none md:w-[28rem] md:max-w-none md:rounded-none md:border-y-0 md:border-e-0"
+        className={`safe-bottom flex max-h-[88vh] w-full max-w-lg flex-col ${steps ? "h-[88vh]" : ""} overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl md:h-full md:max-h-none md:w-[28rem] md:max-w-none md:rounded-none md:border-y-0 md:border-e-0`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className={`flex justify-between gap-2 border-b border-border px-4 py-3 ${steps ? "items-center" : "items-start"}`}>
@@ -44,7 +45,7 @@ export function Sheet({ title, subtitle, onClose, selectorName, steps, children 
                 <StepButton onClick={steps.previous} label={steps.previousLabel} selectorName={`${selectorName}:previous`}>
                   {direction === "rtl" ? <ChevronRight className="h-6 w-6" /> : <ChevronLeft className="h-6 w-6" />}
                 </StepButton>
-                <div className="min-w-0 text-center">
+                <div className="w-32 shrink-0 truncate text-center">
                   <h2 id={`${selectorName}-sheet-title`} className="text-lg font-bold">{title}</h2>
                   {subtitle ? <div className="text-sm text-muted-foreground">{subtitle}</div> : null}
                 </div>
