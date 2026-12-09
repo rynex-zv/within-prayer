@@ -130,4 +130,23 @@ public sealed class IslamicOccasionTests {
             }
         }
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{\"calendar\":null}")]
+    [InlineData("{\"calendar\":{\"traditions\":null}}")]
+    public void Settings_saved_before_calendar_settings_read_as_defaults(string json) {
+        var store = new InMemorySettingsStore();
+        new SettingsService(store).Save(new AppSettings());
+        var saved = System.Text.Json.Nodes.JsonNode.Parse(store.Get("app_settings", ""))!.AsObject();
+        saved.Remove("calendar");
+        if (json.Length > 0) foreach (var (key, value) in System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject().ToList()) saved[key] = value?.DeepClone();
+        store.Set("app_settings", saved.ToJsonString());
+        var settings = new SettingsService(store).Load();
+        Assert.NotNull(settings.Calendar);
+        Assert.NotNull(settings.Calendar.Traditions);
+        Assert.Equal(MainCalendar.Hijri, settings.Calendar.Main);
+        Assert.Equal(OccasionAlertMode.Off, settings.Calendar.Alerts);
+        Assert.NotEmpty(IslamicOccasionCatalog.TraditionsOf(settings));
+    }
 }
