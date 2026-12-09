@@ -37,7 +37,10 @@ async function attach() {
 }
 
 async function launch() {
-  adb("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1");
+  const launcher = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+    "-c", "android.intent.category.LAUNCHER", pkg).split(/\r?\n/).find((line) => /^\S+\/\S+$/.test(line));
+  if (!launcher) throw new Error(`Could not resolve the launcher activity for ${pkg}.`);
+  adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", launcher);
   return attach();
 }
 
