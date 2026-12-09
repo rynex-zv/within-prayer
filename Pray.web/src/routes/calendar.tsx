@@ -3,13 +3,16 @@ import { useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
 import { executeProjectionCommand } from "@/client/applicationClient";
 import { Card } from "@/components/Card";
-import { ChevronLeft, ChevronRight, CalendarDays, X, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, X, Moon, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 import { useDeviceClass } from "@/domains/home/homeClient";
+import { useToday } from "@/domains/today/todayClient";
+import { dayOccasions, occasionLabel, occasionTone, OccasionCard, type Occasion } from "@/domains/calendar/occasions";
+import { CalendarSettingsSheet } from "@/domains/calendar/CalendarSettingsSheet";
 
 export const Route = createFileRoute("/calendar")({
   head: () => ({ meta: [] }),
@@ -29,8 +32,9 @@ type Day = {
   fajr: string; sunrise: string; dhuhr: string; asr: string; maghrib: string; isha: string;
   isToday?: boolean;
   occasionKey?: string | null;
-  occasionColor?: string | null;
   occasionImportance?: string | null;
+  occasionKind?: string | null;
+  occasions?: Occasion[];
 };
 
 type CalendarMonth = { number: number; year: number; startDate: string; startWeekday: number; dayCount: number };
@@ -57,20 +61,34 @@ type Snapshot = {
   todayDate: string;
   gregorian: CalendarPeriod;
   hijriPeriod: CalendarPeriod;
+  /** The main calendar of the calendar settings: the page opens on it. */
+  mainCalendar?: CalendarMode;
 };
 
 type ViewMode = "year" | "month" | "week" | "day";
 type CalendarMode = "gregorian" | "hijri";
+
+/**
+ * The calendar opens on the main calendar of its settings (the pencil); switching on the page holds while the app
+ * stays open (UI state is memory-only) and is dropped when the settings change.
+ */
+let lastMode: CalendarMode | null = null;
 
 function CalendarPage() {
   usePageLog("calendar");
   const t = useAppLabels();
   const language = useAppStore((state) => state.language);
   const direction = useAppStore((state) => state.direction);
-  const { data, setData } = useProjection<Snapshot>("calendar.getSnapshot");
+  const { data, setData, refresh } = useProjection<Snapshot>("calendar.getSnapshot");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [view, setView] = useState<ViewMode>("month");
-  const [mode, setMode] = useState<CalendarMode>("gregorian");
+  const [modeOverride, setModeOverride] = useState<CalendarMode | null>(() => lastMode);
+  const mode: CalendarMode = modeOverride ?? data?.mainCalendar ?? "hijri";
+  const setMode = (next: CalendarMode) => {
+    lastMode = next;
+    setModeOverride(next);
+  };
   const [selectedIso, setSelectedIso] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Desktop and wide screens show the selected day beside the month instead of a bottom sheet.
@@ -124,8 +142,22 @@ function CalendarPage() {
     <div className="calendar-page @container flex flex-col gap-4 pb-4" data-selector-name="calendar:page">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{t("calendar")}</h1>
-        <PageLog page="calendar" />
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setSettingsOpen(true)} aria-label={t("calSettings")} title={t("calSettings")}
+            data-selector-name="calendar:settings-open" className="rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground">
+            <Pencil className="h-4 w-4" />
+          </button>
+          <PageLog page="calendar" />
+        </div>
       </div>
+      {settingsOpen ? (
+        <CalendarSettingsSheet onClose={() => setSettingsOpen(false)} onSaved={() => {
+          // New traditions or main calendar: the page follows the settings again and reloads its occasions.
+          lastMode = null;
+          setModeOverride(null);
+          void refresh(true);
+        }} />
+      ) : null}
 
       <Card className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-5">
         <div className="flex items-center justify-between gap-2 xl:flex-1">
@@ -194,20 +226,17 @@ function CalendarPage() {
             {t("today")}
           </button>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1 text-xs">
-            <button
-              onClick={() => setMode("gregorian")}
-              data-selector-name="calendar:mode:gregorian"
-              className={cn("rounded-full px-3 py-1", mode === "gregorian" ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground")}
-            >
-              {t("calMode_gregorian")}
-            </button>
-            <button
-              onClick={() => setMode("hijri")}
-              data-selector-name="calendar:mode:hijri"
-              className={cn("rounded-full px-3 py-1", mode === "hijri" ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground")}
-            >
-              {t("calMode_hijri")}
-            </button>
+            {(["hijri", "gregorian"] as CalendarMode[]).map((value) => (
+              <button
+                key={value}
+                onClick={() => setMode(value)}
+                data-selector-name={`calendar:mode:${value}`}
+                aria-pressed={mode === value}
+                className={cn("rounded-full px-3 py-1", mode === value ? "bg-primary/15 font-semibold text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground")}
+              >
+                {t("calMode_" + value)}
+              </button>
+            ))}
           </div>
         </div>
       </Card>
@@ -222,7 +251,11 @@ function CalendarPage() {
         <div className={cn(sidePanel && "grid items-start gap-5 grid-cols-[minmax(0,1fr)_360px]", device === "wide" && "grid-cols-[minmax(0,1fr)_400px_340px]")}>
           <div className="min-w-0">
             {view === "month" ? (
-              <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} selectedIso={sidePanel ? anchorIso : null} />
+              <div className="flex flex-col gap-4">
+                <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} selectedIso={sidePanel ? anchorIso : null} />
+                {device !== "wide" ? <MonthOccasions days={visibleData.days} mode={mode} onSelect={setSelectedIso} t={t} /> : null}
+                {device === "tablet" ? <TabletTodayPrayers t={t} /> : null}
+              </div>
             ) : (
               <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
             )}
@@ -232,7 +265,7 @@ function CalendarPage() {
               <DayView day={selectedDay} mode={mode} t={t} />
             </aside>
           ) : null}
-          {device === "wide" ? <UpcomingOccasions days={data.contextDays} today={data.todayDate} mode={mode} t={t} /> : null}
+          {device === "wide" ? <MonthOccasions days={view === "month" ? visibleData.days : data.contextDays} mode={mode} onSelect={setSelectedIso} t={t} /> : null}
         </div>
       )}
 
@@ -274,19 +307,33 @@ function InstalledCalendarMonth({ data, setData }: { data: Snapshot; setData: (d
   );
 }
 
-function UpcomingOccasions({ days, today, mode, t }: { days: Day[]; today: string; mode: CalendarMode; t: (k: string) => string }) {
-  const upcoming = days.filter((day) => day.occasionKey && day.sourceDate >= today).slice(0, 8);
+/** The month's occasions in date order; a row opens its day. */
+function MonthOccasions({ days, mode, onSelect, t }: { days: Day[]; mode: CalendarMode; onSelect: (iso: string) => void; t: (k: string) => string }) {
+  const rows = days.flatMap((day) => dayOccasions(day).map((occasion) => ({ day, occasion })));
   return (
-    <Card className="flex flex-col gap-1" data-selector-name="calendar:occasions">
-      <h2 className="mb-2 text-base font-semibold">{t("calUpcomingOccasions")}</h2>
-      {upcoming.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : upcoming.map((day) => (
-        <div key={day.sourceDate} className="flex flex-col gap-0.5 border-b border-border py-3 last:border-0">
-          <span className="font-semibold">{t(day.occasionKey!)}</span>
-          <span className="text-sm text-muted-foreground">
-            {mode === "gregorian" ? day.date : `${day.hijriDay} ${localizedHijriMonth(day, t)} ${day.hijriYear}`}
-          </span>
-        </div>
-      ))}
+    <Card className="flex flex-col gap-2" data-selector-name="calendar:occasions">
+      <h2 className="text-base font-semibold">{t("calMonthOccasions")}</h2>
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : rows.map(({ day, occasion }) => {
+        const tone = occasionTone(occasion.kind);
+        const Icon = tone.icon;
+        return (
+          <button key={`${day.sourceDate}:${occasion.id}:${occasion.key}`} type="button" onClick={() => onSelect(day.sourceDate)}
+            data-selector-name={`calendar:occasion-row:${occasion.id}`}
+            className={cn("flex items-center gap-3 rounded-xl border px-3 py-2 text-start transition hover:brightness-110", tone.soft, day.isToday && "ring-1 ring-primary/50")}>
+            <span className="flex w-10 shrink-0 flex-col items-center leading-none">
+              <span className="text-lg font-bold tabular-nums">{mode === "hijri" ? day.hijriDay : day.dayNumber}</span>
+              <span className="mt-1 text-[0.625rem] text-muted-foreground">{t(weekdayKeys[day.weekday])}</span>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-sm font-semibold leading-snug">{occasionLabel(occasion, t)}</span>
+              <span className="truncate text-xs text-muted-foreground" dir="auto">
+                {mode === "hijri" ? day.date : `${day.hijriDay} ${localizedHijriMonth(day, t)}`}{occasion.eve ? ` · ${t("calOccasionEve")}` : ""}
+              </span>
+            </span>
+            <Icon className={cn("h-4 w-4 shrink-0", tone.text)} aria-hidden />
+          </button>
+        );
+      })}
     </Card>
   );
 }
@@ -308,8 +355,8 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
   return (
     <Card className="p-2">
       <div className="grid grid-cols-7 gap-1 pb-1">
-        {weekdayKeys.map((k) => (
-          <div key={k} className="text-center text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        {weekdayKeys.map((k, index) => (
+          <div key={k} className={cn("text-center text-[0.625rem] font-semibold uppercase tracking-wider", index === 5 ? "text-primary/80" : "text-muted-foreground")}>
             {t(k)}
           </div>
         ))}
@@ -319,39 +366,43 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
           if (!day) return <div key={i} className="h-12 @md:h-14 @2xl:h-16 @5xl:h-24" />;
           const primary = mode === "gregorian" ? day.dayNumber : day.hijriDay;
           const secondary = mode === "gregorian" ? day.hijriDay : day.dayNumber;
-          const hasOccasion = !!day.occasionKey;
-          const major = day.occasionImportance === "major";
+          const occasions = dayOccasions(day);
+          const main = occasions[0];
+          const tone = main ? occasionTone(main.kind) : null;
+          const major = main?.importance === "major";
           return (
             <button
               key={day.sourceDate}
               onClick={() => onSelect(day.sourceDate)}
               className={cn(
-                "relative h-12 rounded-lg border text-sm transition @md:h-14 @2xl:h-16 @5xl:h-24",
+                "relative h-12 overflow-hidden rounded-lg border text-sm transition @md:h-14 @2xl:h-16 @5xl:h-24",
                 selectedIso === day.sourceDate && !day.isToday && "ring-2 ring-card-foreground/60",
-                "flex flex-col items-center justify-center",
+                "flex flex-col items-center justify-center gap-0.5 px-0.5",
                 day.isToday
                   ? "border-primary bg-primary/10 ring-1 ring-primary/40"
-                  : hasOccasion
-                    ? "border-accent/40 bg-accent/5"
+                  : tone && major
+                    ? tone.soft
                     : "border-border/40 bg-card hover:bg-muted/60"
               )}
-              aria-label={day.date}
+              aria-label={[day.date, day.hijri, ...occasions.map((item) => occasionLabel(item, t))].join(" · ")}
               data-selector-name={`calendar:day:${day.sourceDate}`}
             >
-              <span className="absolute top-1 right-1 text-[0.5625rem] leading-none text-muted-foreground tabular-nums">
+              <span className="absolute top-1 end-1 text-[0.5625rem] leading-none text-muted-foreground tabular-nums">
                 {secondary}
               </span>
-              <span className={cn("text-base font-semibold tabular-nums @5xl:text-xl", day.isToday && "text-primary")}>
+              {main?.eve ? <Moon className={cn("absolute top-1 start-1 h-2.5 w-2.5", tone?.text)} aria-hidden /> : null}
+              <span className={cn("text-base font-semibold leading-none tabular-nums @5xl:text-xl", day.isToday && "text-primary")}>
                 {primary}
               </span>
-              {hasOccasion && (
-                <span
-                  className={cn(
-                    "absolute bottom-1 h-1 w-1 rounded-full",
-                    major ? "bg-primary" : "bg-accent"
-                  )}
-                />
-              )}
+              {main && tone ? (
+                <>
+                  {/* Wide cells name the occasion; narrow ones show its color as a bar (more than one: a bar each). */}
+                  <span className={cn("hidden w-full truncate text-center text-[0.625rem] font-medium leading-tight @2xl:block", tone.text)}>{occasionLabel(main, t)}</span>
+                  <span className="absolute inset-x-2 bottom-1 flex gap-0.5 @2xl:hidden">
+                    {occasions.slice(0, 3).map((item) => <span key={`${item.id}:${item.key}`} className={cn("h-1 flex-1 rounded-full", occasionTone(item.kind).bar)} />)}
+                  </span>
+                </>
+              ) : null}
             </button>
           );
         })}
@@ -370,7 +421,7 @@ function WeekView({ data, mode, anchorIso, onSelect, t }: { data: Snapshot; mode
     <div className="flex flex-col gap-2">
       {week.map((d) => (
         <Card key={d.sourceDate} className={cn("p-3", d.isToday && "ring-2 ring-primary")}>
-          <button onClick={() => onSelect(d.sourceDate)} className="w-full text-left">
+          <button onClick={() => onSelect(d.sourceDate)} className="w-full text-start">
             <div className="mb-2 flex items-center justify-between">
               <div>
                 <div className="text-sm font-semibold">
@@ -381,11 +432,15 @@ function WeekView({ data, mode, anchorIso, onSelect, t }: { data: Snapshot; mode
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {d.occasionKey && (
-                  <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[0.625rem] font-medium text-accent-foreground">
-                    <Star className="mr-1 inline h-3 w-3" />{t(d.occasionKey)}
-                  </span>
-                )}
+                {dayOccasions(d).slice(0, 1).map((occasion) => {
+                  const tone = occasionTone(occasion.kind);
+                  const Icon = tone.icon;
+                  return (
+                    <span key={`${occasion.id}:${occasion.key}`} className={cn("inline-flex max-w-44 items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[0.625rem] font-medium", tone.soft, tone.text)}>
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{occasionLabel(occasion, t)}</span>
+                    </span>
+                  );
+                })}
                 {d.isToday && (
                   <span className="rounded-full bg-primary px-2 py-0.5 text-[0.625rem] font-bold text-primary-foreground">
                     {t("todayBadge")}
@@ -418,10 +473,9 @@ function DayView({ day, mode, t }: { day: Day; mode: CalendarMode; t: (k: string
           <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">{t("todayBadge")}</span>
         )}
       </div>
-      {day.occasionKey && (
-        <div className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm">
-          <Star className="mr-2 inline h-4 w-4 text-accent" />
-          <span className="font-medium">{t(day.occasionKey)}</span>
+      {dayOccasions(day).length > 0 && (
+        <div className="flex flex-col gap-2">
+          {dayOccasions(day).map((occasion) => <OccasionCard key={`${occasion.id}:${occasion.key}`} occasion={occasion} t={t} />)}
         </div>
       )}
       <PrayerGrid day={day} t={t} />
@@ -517,21 +571,39 @@ function localizedHijriMonth(day: Day, t: (k: string) => string) {
     : day.hijriMonthName;
 }
 
-function PrayerGrid({ day, t }: { day: Day; t: (k: string) => string }) {
+type PrayerTimes = Pick<Day, "fajr" | "sunrise" | "dhuhr" | "asr" | "maghrib" | "isha">;
+
+function TabletTodayPrayers({ t }: { t: (key: string) => string }) {
+  const { data } = useToday();
+  if (!data?.todayTimings.length || data.error) return null;
+  const times = Object.fromEntries(data.todayTimings.map(({ id, time }) => [id, time]));
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="calendar:today-prayers">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">{t("today")}</h2>
+        <span className="text-xs text-muted-foreground">{data.gregorianDate}</span>
+      </header>
+      <PrayerGrid day={times} t={t} spacious />
+    </Card>
+  );
+}
+
+function PrayerGrid({ day, t, spacious = false }: { day: Partial<PrayerTimes>; t: (k: string) => string; spacious?: boolean }) {
+  const timeFor = (key: keyof PrayerTimes) => day[key] ?? "—";
   const rows: [string, string][] = [
-    [t("prayer_Fajr"), day.fajr],
-    [t("prayer_Sunrise"), day.sunrise],
-    [t("prayer_Dhuhr"), day.dhuhr],
-    [t("prayer_Asr"), day.asr],
-    [t("prayer_Maghrib"), day.maghrib],
-    [t("prayer_Isha"), day.isha],
+    [t("prayer_Fajr"), timeFor("fajr")],
+    [t("prayer_Sunrise"), timeFor("sunrise")],
+    [t("prayer_Dhuhr"), timeFor("dhuhr")],
+    [t("prayer_Asr"), timeFor("asr")],
+    [t("prayer_Maghrib"), timeFor("maghrib")],
+    [t("prayer_Isha"), timeFor("isha")],
   ];
   return (
-    <div className="grid grid-cols-3 gap-1.5 text-xs">
+    <div className={cn("grid grid-cols-3 gap-1.5 text-xs", spacious && "gap-2 @2xl:grid-cols-6")}>
       {rows.map(([label, time]) => (
-        <div key={label} className="rounded-md bg-muted/60 px-2 py-1.5">
+        <div key={label} className={cn("min-w-0 rounded-md bg-muted/60 px-2 py-1.5", spacious && "space-y-1 px-3 py-3")}>
           <div className="text-[0.625rem] uppercase text-muted-foreground">{label}</div>
-          <div className="font-medium tabular-nums" dir="ltr">{time}</div>
+          <div className={cn("font-medium tabular-nums", spacious && "text-base")} dir="auto">{time}</div>
         </div>
       ))}
     </div>
@@ -558,10 +630,9 @@ function DayBottomSheet({ day, mode, onClose, t }: { day: Day; mode: CalendarMod
             <X className="h-5 w-5" />
           </button>
         </div>
-        {day.occasionKey && (
-          <div className="mb-3 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm">
-            <Star className="mr-2 inline h-4 w-4 text-accent" />
-            <span className="font-medium">{t(day.occasionKey)}</span>
+        {dayOccasions(day).length > 0 && (
+          <div className="mb-3 flex flex-col gap-2">
+            {dayOccasions(day).map((occasion) => <OccasionCard key={`${occasion.id}:${occasion.key}`} occasion={occasion} t={t} compact />)}
           </div>
         )}
         <PrayerGrid day={day} t={t} />

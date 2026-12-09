@@ -84,13 +84,13 @@ export function QiblaCompass({ bearing, needleRotation, compassRotation, state, 
     return () => window.clearTimeout(timer);
   }, [startX, dragDelta, onDrag]);
 
-  const filterStyle =
-    visualFilter === "Night" ? { filter: "brightness(0.6) saturate(0.8)" } :
-    visualFilter === "Contrast" ? { filter: "contrast(1.4) saturate(1.2)" } : undefined;
+  const night = visualFilter === "Night";
+  const filterStyle = visualFilter === "Contrast" ? { filter: "contrast(1.4) saturate(1.2)" } : undefined;
 
   return (
     <div
       ref={ref}
+      data-selector-name="qibla:dial"
       onPointerDown={manual ? (e) => setStartX(e.clientX) : undefined}
       className={cn("relative mx-auto aspect-square w-full max-w-[280px] select-none touch-none", manual && "cursor-grab active:cursor-grabbing")}
       style={filterStyle}
@@ -101,7 +101,7 @@ export function QiblaCompass({ bearing, needleRotation, compassRotation, state, 
           // Only colours animate. Rotation is already smoothed by Core's filter; a CSS transition would add lag
           // and spin the long way round when the heading wraps from 359° to 0°.
           "absolute inset-0 rounded-full border-[3px] transition-[border-color,box-shadow] duration-300",
-          muted ? "border-muted" : aligned ? "border-success shadow-[0_0_40px_-8px_var(--color-success)]" : "border-border",
+          muted ? "border-muted" : aligned ? "border-success shadow-[inset_0_0_12px_-5px_var(--color-success)]" : "border-border",
         )}
         style={{ transform: `rotate(${ringRotation}deg)`, transformOrigin: "center" }}
       >
@@ -117,7 +117,7 @@ export function QiblaCompass({ bearing, needleRotation, compassRotation, state, 
       </div>
 
       {/* Center face */}
-      <div className="absolute inset-6 rounded-full bg-card shadow-inner" />
+      <div className={cn("absolute inset-6 rounded-full shadow-inner", night ? "bg-background" : "bg-card")} />
 
       {/* Cardinal letters: above the face, turning with the ring, each kept upright. */}
       <div className="pointer-events-none absolute inset-0" style={{ transform: `rotate(${ringRotation}deg)` }}>

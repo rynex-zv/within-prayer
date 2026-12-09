@@ -195,7 +195,12 @@ async function performBootstrap() {
   const backend = response.data.projections.shell as ShellSnapshot;
   const backendLanguage = interfaceLanguageObject(backend.language);
   // The program learns this update's languages before any page asks it for data, once per update.
-  if (backend.labelsVersion !== interfaceLanguagesVersion()) await sendInterfaceLanguages();
+  if (backend.labelsVersion !== interfaceLanguagesVersion()) {
+    await sendInterfaceLanguages();
+    // The snapshots that came with this bootstrap were built before the program had these texts, so any new key
+    // showed raw (e.g. the Home editor's device names) until a restart. Fetch them once more, now translated.
+    await appClient.bootstrap<BootstrapResult>({ domain: "app", projectionKey: "app.bootstrap" });
+  }
 
   updateState({
     source: "storage",
@@ -399,13 +404,18 @@ function interfaceLanguagesVersion(): string {
   return languagesVersion;
 }
 
-/** Sends every language of this update to the program. A program built before app.setLabels ignores it. */
-async function sendInterfaceLanguages() {
-  await executeCommand("app.setLabels", {
+/** Every language of this update, as app.setLabels takes it. */
+export function interfaceLabelsPayload() {
+  return {
     version: interfaceLanguagesVersion(),
     languages: interfaceLanguages,
     labels: Object.fromEntries(interfaceLanguages.map((item) => [item.code, bundledLabelsByLanguage[item.code]])),
-  });
+  };
+}
+
+/** Sends every language of this update to the program. A program built before app.setLabels ignores it. */
+async function sendInterfaceLanguages() {
+  await executeCommand("app.setLabels", interfaceLabelsPayload());
 }
 
 export async function setThemeField<T>(field: "themeMode" | "accentColor" | "textSize", value: T) {

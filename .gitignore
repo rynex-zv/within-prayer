@@ -384,3 +384,9 @@ FodyWeavers.xsd
 # Track the download manifest, but keep release binaries out of Git history.
 /Pray.web/src/public/downloads/android/*.apk
 /Pray.web/src/public/downloads/windows/*.zip
+
+# Signing keys never go in the repository (they were purged from history on 2026-12-10).
+*.jks
+*.keystore
+*.p12
+*.pfx

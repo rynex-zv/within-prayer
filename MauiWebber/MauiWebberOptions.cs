@@ -26,4 +26,10 @@ public sealed class MauiWebberOptions {
     public int RequiredContractVersion { get; init; }
     public TimeSpan UpdateGateWaitTimeout { get; init; } = TimeSpan.FromSeconds(3);
     public TimeSpan UpdateCheckTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// Changes whenever the app itself is installed or updated (version and install time). A new app starts with
+    /// the web interface it carries; downloaded ones are dropped unless kept for a custom web address.
+    /// Null: only a change of the carried web bundle counts.
+    /// </summary>
+    public Func<string>? AppInstallStamp { get; init; }
 }

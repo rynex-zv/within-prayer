@@ -22,8 +22,11 @@ public static class WidgetPieces {
         [WidgetTemplateKind.QadaActivity] = ["label", "week"],
         [WidgetTemplateKind.Ruler] = ["prayer", "countdown"],
         [WidgetTemplateKind.SunPath] = ["next", "countdown"],
-        [WidgetTemplateKind.CalendarMonth] = ["hijri", "weekdays"],
+        // "hijri" (shown as "main calendar"): the main calendar's month (off: the other one); "other": the other calendar's months as a subtitle.
+        [WidgetTemplateKind.CalendarMonth] = ["hijri", "other", "weekdays"],
         [WidgetTemplateKind.MoonPhase] = ["illumination", "upcoming"],
+        // The next occasions: "other" adds their date in the other calendar, "when" how far away they are.
+        [WidgetTemplateKind.Occasions] = ["other", "when"],
     };
 
     /// <summary>Groups where hiding every piece would leave an empty card.</summary>

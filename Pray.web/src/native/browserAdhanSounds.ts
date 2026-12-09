@@ -14,6 +14,11 @@ type StoredAdhanSound = {
 };
 
 let activeAudio: HTMLAudioElement | undefined;
+/**
+ * Bumped by every play and stop. Loading a sound takes time (file lookup, cache read); a play whose generation is
+ * no longer current when its file is ready never starts, so one page never plays two sounds at once.
+ */
+let playGeneration = 0;
 
 export type BrowserAdhanSoundInfo = {
   id: string;
@@ -93,38 +98,41 @@ export async function removeBrowserAdhanDownload(id: string): Promise<void> {
 
 export async function playBrowserAdhanSound(id: string, volume = 100): Promise<void> {
   stopActiveBrowserAdhanSound();
+  const generation = playGeneration;
   if (id === "qada_soft_knock") {
     // The qada reminder knock, the same file the native apps use.
-    await playUrl(resolveAppAssetUrl(`sounds/${id}.wav`).href, volume);
+    await playUrl(resolveAppAssetUrl(`sounds/${id}.wav`).href, volume, generation);
     return;
   }
   if (isBuiltinAdhan(id) && (!browserAdhanNeedsDownload(id) || (await downloadedBrowserAdhans()).has(id))) {
-    await playUrl(builtinAdhanUrl(id), volume);
+    await playUrl(builtinAdhanUrl(id), volume, generation);
     return;
   }
   const custom = id.startsWith("adhan_custom_") ? await getSound(id) : undefined;
   if (!custom) {
     // Default, and any adhan that is not on this device: the bundled one.
-    await playUrl(builtinAdhanUrl(BUNDLED_WEB_ADHAN), volume);
+    await playUrl(builtinAdhanUrl(BUNDLED_WEB_ADHAN), volume, generation);
     return;
   }
-  await playBlob(custom.blob, volume);
+  await playBlob(custom.blob, volume, generation);
 }
 
 /** Plays from Cache Storage when the file is there (offline, no range requests), else from the server. */
-async function playUrl(url: string, volume: number): Promise<void> {
+async function playUrl(url: string, volume: number, generation: number): Promise<void> {
   const cached = typeof caches !== "undefined" ? await caches.match(url).catch(() => undefined) : undefined;
   if (cached) {
-    await playBlob(await cached.blob(), volume);
+    await playBlob(await cached.blob(), volume, generation);
     return;
   }
+  if (generation !== playGeneration) return; // stopped, or another sound started meanwhile
   const audio = new Audio(url);
   activeAudio = audio;
   audio.volume = clampVolume(volume);
   await audio.play();
 }
 
-async function playBlob(blob: Blob, volume: number): Promise<void> {
+async function playBlob(blob: Blob, volume: number, generation: number): Promise<void> {
+  if (generation !== playGeneration) return; // stopped, or another sound started meanwhile
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   activeAudio = audio;
@@ -198,6 +206,7 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 export function stopActiveBrowserAdhanSound(): void {
+  playGeneration += 1;
   if (activeAudio) {
     activeAudio.pause();
     activeAudio.src = "";

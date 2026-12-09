@@ -21,7 +21,8 @@ const listeners = new Set<(value: WebUpdateSnapshot) => void>();
 async function loadApplication(): Promise<void> {
   // The version check only stages an update for later; it never gates this load. Fetch it alongside the main
   // bundle instead of before it (the update API is installed synchronously, before main can subscribe).
-  const update = isRemoteWeb ? initializeRemoteWebUpdate() : Promise.resolve();
+  const isStorePreview = import.meta.env.DEV && import.meta.env.MODE === "store-preview";
+  const update = isRemoteWeb && !isStorePreview ? initializeRemoteWebUpdate() : Promise.resolve();
   await Promise.all([update, import("./main")]);
 }
 
@@ -228,9 +229,18 @@ async function activateInitialWorker(registration: ServiceWorkerRegistration, ve
 }
 
 async function applyStagedUpdate(): Promise<void> {
-  const targetVersion = snapshot.availableVersion || metadata?.version || "";
-  if (!targetVersion) return;
   setSnapshot({ status: "applying", error: "" });
+  // Aim at what is published now: when a newer version came out after this one was staged, waiting for the staged
+  // version's worker would never finish (the server only serves the newest worker) and Update hung on "applying".
+  try {
+    const latest = await fetchVersionMetadata();
+    if (latest.version !== metadata?.version) {
+      metadata = latest;
+      registrationPromise = undefined;
+    }
+  } catch { /* offline: apply what was staged */ }
+  const targetVersion = metadata?.version || snapshot.availableVersion || "";
+  if (!targetVersion) return;
   let registration = await registrationPromise;
   registration ??= await navigator.serviceWorker.getRegistration("/");
   if (!registration) {

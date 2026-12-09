@@ -26,11 +26,11 @@ export type BrowserAlertRing = {
 };
 
 type TabMessage =
-  | { t: "hello"; from: string }
+  | { t: "hello"; from: string; active: boolean }
   | { t: "state"; from: string; active: boolean }
   | { t: "active"; from: string }
   | { t: "bye"; from: string }
-  | { t: "play"; from: string; to: string; id: string; ring: BrowserAlertRing }
+  | { t: "play"; from: string; to: string; id: string; sentAt: number; ring: BrowserAlertRing }
   | { t: "played"; to: string; id: string; ok: boolean }
   | { t: "pending"; ring: BrowserAlertRing; until: number }
   | { t: "heard"; tag: string }
@@ -47,11 +47,14 @@ const SNOOZE_MINUTES = 10; // the native apps' "Remind me after 10 minutes"
 const RELOAD_MS = 30 * 60 * 1000; // re-read the plan: midnight rollover, DST, missed changes
 const LATE_TOLERANCE_MS = 2 * 60 * 1000; // a throttled background timer may wake late; older alerts are skipped
 const MAX_TIMER_MS = 10 * 60 * 1000; // browsers clamp long timers in background tabs; re-arm in short hops
-const PLAY_ANSWER_MS = 2000; // how long the leader waits for another tab to say it started the sound
+const PLAY_ANSWER_MS = 2000; // how long the leader waits for another tab to take the sound
+const PLAY_ACCEPT_MS = 1500; // a request older than this is refused: the leader may already have given up and played
+// Mouse presses activate on pointerdown, touch and pen only on release; keys on keydown.
+const INTERACTION_EVENTS = ["pointerdown", "pointerup", "keydown"] as const;
 const PENDING_MS = 15 * 60 * 1000; // a blocked adhan still starts on a tap within this time (or until Stop)
 
 const CHANNEL_NAME = "pray-alerts:v1";
-const LEADER_LOCK = "pray-alerts-leader";
+const LEADER_LOCK = "pray-alerts-leader"; // never rename: tabs of different versions must share it to ring once
 const FIRED_KEEP_MS = 24 * 60 * 60 * 1000;
 
 const TAB_ID = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}_${Math.random().toString(16).slice(2)}`;
@@ -94,7 +97,7 @@ export function subscribeAdhanSoundGate(listener: (blocked: boolean) => void): (
 }
 
 function updateGate(): void {
-  const next = started && planHasSound && !hasBeenActive() && autoplayAllowed === false && activeTabs.size === 0;
+  const next = started && planHasSound && !canPlay() && autoplayAllowed === false && activeTabs.size === 0;
   if (next === soundBlocked) return;
   soundBlocked = next;
   gateListeners.forEach((listener) => listener(next));
@@ -114,12 +117,12 @@ export function startBrowserPrayerAlerts(): () => void {
   const onLeave = () => post({ t: "bye", from: TAB_ID });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pagehide", onLeave);
-  window.addEventListener("pointerdown", onInteraction, true);
-  window.addEventListener("keydown", onInteraction, true);
+  for (const name of INTERACTION_EVENTS) window.addEventListener(name, onInteraction, true);
   navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
-  if (hasBeenActive()) announceActive();
-  post({ t: "hello", from: TAB_ID }); // the other tabs answer whether they were tapped
-  void probeAutoplay().then((allowed) => { autoplayAllowed = allowed; updateGate(); });
+  announcedActive = canPlay();
+  // Says whether this tab can play; the other tabs answer the same about themselves.
+  post({ t: "hello", from: TAB_ID, active: announcedActive });
+  void probeAutoplay().then((allowed) => { autoplayAllowed = allowed; announceActive(); updateGate(); });
   void reload();
   becomeLeaderWhenFree();
   return () => {
@@ -132,8 +135,7 @@ export function startBrowserPrayerAlerts(): () => void {
     unsubscribe();
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pagehide", onLeave);
-    window.removeEventListener("pointerdown", onInteraction, true);
-    window.removeEventListener("keydown", onInteraction, true);
+    for (const name of INTERACTION_EVENTS) window.removeEventListener(name, onInteraction, true);
     navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
     onLeave();
     channel?.close();
@@ -202,7 +204,7 @@ async function fire(alert: UpcomingAlert): Promise<void> {
 async function deliver(ring: BrowserAlertRing): Promise<void> {
   await showAlertNotification(ring);
   if (ring.soundId === "adhan_silent") return;
-  if (!hasBeenActive()) {
+  if (!canPlay()) {
     // This tab was never tapped, so the browser would block its audio: ask the tabs that were, latest first.
     for (const tab of [...activeTabs].reverse()) {
       if (await askTabToPlay(tab, ring)) return;
@@ -277,7 +279,7 @@ function askTabToPlay(tab: string, ring: BrowserAlertRing): Promise<boolean> {
     };
     const timeout = window.setTimeout(() => done(false), PLAY_ANSWER_MS);
     playAnswers.set(id, done);
-    post({ t: "play", from: TAB_ID, to: tab, id, ring });
+    post({ t: "play", from: TAB_ID, to: tab, id, sentAt: Date.now(), ring });
   });
 }
 
@@ -300,7 +302,7 @@ function onInteraction(): void {
 }
 
 function announceActive(): void {
-  if (announcedActive || !hasBeenActive()) return;
+  if (announcedActive || !canPlay()) return;
   announcedActive = true;
   post({ t: "active", from: TAB_ID });
 }
@@ -309,7 +311,8 @@ function onTabMessage(message: TabMessage): void {
   if (!message || !started) return;
   switch (message.t) {
     case "hello":
-      post({ t: "state", from: TAB_ID, active: hasBeenActive() });
+      if (message.active) { activeTabs.delete(message.from); activeTabs.add(message.from); updateGate(); }
+      post({ t: "state", from: TAB_ID, active: canPlay() });
       if (leader) post({ t: "sync", to: message.from, fired: [...fired], snoozes });
       break;
     case "sync":
@@ -340,7 +343,14 @@ function onTabMessage(message: TabMessage): void {
       break;
     case "play":
       if (message.to !== TAB_ID) break;
-      void playHere(message.ring).then((ok) => post({ t: "played", to: message.from, id: message.id, ok }));
+      // Answer before loading the sound (a background tab can take seconds to read the file), so the leader never
+      // gives up and plays too; a late request is refused for the same reason. This tab owns the sound from here.
+      if (!canPlay() || Date.now() - message.sentAt > PLAY_ACCEPT_MS) {
+        post({ t: "played", to: message.from, id: message.id, ok: false });
+        break;
+      }
+      post({ t: "played", to: message.from, id: message.id, ok: true });
+      void playHere(message.ring).then((ok) => { if (!ok) holdUntilTap(message.ring); });
       break;
     case "played":
       if (message.to === TAB_ID) playAnswers.get(message.id)?.(message.ok);
@@ -465,6 +475,11 @@ const SILENT_WAV = (() => {
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
   return `data:audio/wav;base64,${btoa(binary)}`;
 })();
+
+/** This tab may start sound now: it was tapped, or the browser allows the site to play without a tap. */
+function canPlay(): boolean {
+  return hasBeenActive() || autoplayAllowed === true;
+}
 
 function hasBeenActive(): boolean {
   // Without the User Activation API there is no way to know: try to play and fall back to the first tap.
