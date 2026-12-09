@@ -53,7 +53,7 @@ const PIECES: Record<WidgetTemplate, string[]> = {
   QadaActivity: ["label", "week"],
   Ruler: ["prayer", "countdown"],
   SunPath: ["next", "countdown"],
-  CalendarMonth: ["hijri", "weekdays"],
+  CalendarMonth: ["hijri", "other", "weekdays"],
   MoonPhase: ["illumination", "upcoming"],
 };
 

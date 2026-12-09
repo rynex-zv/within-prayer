@@ -60,8 +60,10 @@ public sealed record WidgetProjection {
     public string QadaNextPrayerName { get; init; } = "";
     /// <summary>The qada tracker's Home cards (record taps, remaining, by prayer, today's plan, activity).</summary>
     public WidgetQadaData? Qada { get; init; }
-    /// <summary>This month's calendar card.</summary>
+    /// <summary>This month's calendar card, Gregorian month.</summary>
     public WidgetCalendarData? Calendar { get; init; }
+    /// <summary>This month's calendar card, Hijri month (the card's default; the "hijri" piece off shows <see cref="Calendar"/>).</summary>
+    public WidgetCalendarData? HijriCalendar { get; init; }
     /// <summary>The moon phase card.</summary>
     public WidgetMoonData? Moon { get; init; }
     /// <summary>Sun, moon and shadow for the Qibla dial (as on the Qibla page), at the time the widget was drawn.</summary>
@@ -109,9 +111,12 @@ public sealed record WidgetQadaPrayer {
 
 public sealed record WidgetCalendarData {
     public string MonthTitle { get; init; } = "";
+    /// <summary>The same days in the other calendar (the Hijri months of a Gregorian grid, and the reverse).</summary>
     public string HijriTitle { get; init; } = "";
     /// <summary>Short weekday names, Sunday first.</summary>
     public IReadOnlyList<string> Weekdays { get; init; } = [];
+    /// <summary>Full weekday names, Sunday first, for a card wide enough to show them.</summary>
+    public IReadOnlyList<string> WeekdaysLong { get; init; } = [];
     /// <summary>Empty cells before day 1 (0 = the month starts on Sunday).</summary>
     public int Leading { get; init; }
     public IReadOnlyList<WidgetCalendarDay> Days { get; init; } = [];
@@ -122,6 +127,8 @@ public sealed record WidgetCalendarDay {
     public bool IsToday { get; init; }
     /// <summary>An Islamic occasion falls on this day.</summary>
     public bool IsOccasion { get; init; }
+    /// <summary>The kind of its main occasion (eid, night, fast, holy, birth, remembrance, event, season), or empty.</summary>
+    public string Kind { get; init; } = "";
 }
 
 public sealed record WidgetMoonData {
