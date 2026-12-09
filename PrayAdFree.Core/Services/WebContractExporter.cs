@@ -138,6 +138,7 @@ public static class WebContractExporter {
         "mauiWebber.getRemoteUrl",
         "mauiWebber.trace",
         "mauiWebber.setRemoteUrl",
+        "mauiWebber.setKeepAfterAppUpdate",
         "mauiWebber.clearSiteData",
         "mauiWebber.pullRemote",
         "mauiWebber.useEmbedded"

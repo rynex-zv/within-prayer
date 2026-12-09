@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
+import { ToggleSetting } from "@/components/SettingsFormControls";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { Mail, Globe, Bug, DownloadCloud, DatabaseZap, ShieldCheck, ChevronDown } from "lucide-react";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -12,6 +13,8 @@ import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hook
 import { useWebUpdate } from "@/hooks/useWebUpdate";
 import { useAppStore } from "@/state/appStore";
 import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl } from "@/native/legacyWindowsUpdate";
+
+type RemoteUrlState = { url?: string; isCustom?: boolean; keepAfterAppUpdate?: boolean };
 
 export const Route = createFileRoute("/settings/about")({
   component: AboutPage,
@@ -24,6 +27,8 @@ function AboutPage() {
   const [pullStatus, setPullStatus] = useState("");
   const [isPullingRemote, setIsPullingRemote] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState("");
+  // Apps only: a web interface from a custom address can be kept when the app updates (otherwise the app's own wins).
+  const [customWeb, setCustomWeb] = useState({ isCustom: false, keepAfterAppUpdate: false });
   const [isClearingData, setIsClearingData] = useState(false);
   const webVersion = useWebVersion();
   const webUpdate = useWebUpdate();
@@ -33,11 +38,12 @@ function AboutPage() {
 
   useEffect(() => {
     console.info("[pray.about] mounted");
-    void executeCommand<{ url?: string }>("mauiWebber.getRemoteUrl").then((res) => {
+    void executeCommand<RemoteUrlState>("mauiWebber.getRemoteUrl").then((res) => {
       console.info("[pray.about] getRemoteUrl result", res);
       if (res.ok && res.data.url) {
         setRemoteUrl(res.data.url);
       }
+      if (res.ok) setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
     });
   }, []);
 
@@ -55,7 +61,7 @@ function AboutPage() {
   const saveRemoteUrl = async (url: string) => {
     console.info("[pray.about] saveRemoteUrl start", { url });
     setPullStatus(t("savingRemoteWebUrl"));
-    const res = await executeCommand<{ url?: string }>("mauiWebber.setRemoteUrl", { url });
+    const res = await executeCommand<RemoteUrlState>("mauiWebber.setRemoteUrl", { url });
     console.info("[pray.about] saveRemoteUrl result", res);
     if (!res.ok) {
       setPullStatus(res.error || t("invalidRemoteWebUrl"));
@@ -63,8 +69,14 @@ function AboutPage() {
     }
 
     setRemoteUrl(res.data.url ?? url);
+    setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
     setPullStatus(`${t("remoteWebUrlSaved")}: ${res.data.url ?? url}`);
     return true;
+  };
+
+  const setKeepAfterAppUpdate = async (keep: boolean) => {
+    const res = await executeCommand<RemoteUrlState>("mauiWebber.setKeepAfterAppUpdate", { keep });
+    if (res.ok) setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
   };
 
   const pullRemote = async () => {
@@ -227,6 +239,19 @@ function AboutPage() {
           >
             {t("resetToDefault")}
           </button>
+          {nativeBackendReady() && customWeb.isCustom ? (
+            <div className="grid gap-1">
+              <ToggleSetting
+                label={t("keepCustomWebAfterUpdate")}
+                checked={customWeb.keepAfterAppUpdate}
+                onChange={(keep) => void setKeepAfterAppUpdate(keep)}
+                selectorName="about:keep-custom-web"
+                onLabel={t("enabled")}
+                offLabel={t("disabled")}
+              />
+              <p className="text-xs text-muted-foreground">{t("keepCustomWebAfterUpdateHint")}</p>
+            </div>
+          ) : null}
         </div>
         {pullStatus ? <div data-selector-name="about:pull-remote-status" className="text-center text-xs text-muted-foreground">{pullStatus}</div> : null}
         <div className="space-y-3 rounded-md border border-border p-3">
