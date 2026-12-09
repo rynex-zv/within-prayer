@@ -1,6 +1,6 @@
 {
   "email": "rynex@rynex.nl",
-  "updated": "2026-12-05",
+  "updated": "2026-12-10",
   "en": {
     "title": "Privacy policy",
     "intro": "This policy describes how Within Prayer – Muslim Companion, published by Rynex, handles information in its native apps and web version.",
@@ -18,6 +18,10 @@
       {
         "heading": "Updates and network connections",
         "body": "The native app can contact pray.rynex.nl, or an alternate update address you set, to check for and download updates to the interface. Network requests to the website and update server include your IP address and ordinary connection information. Prayer and qada records and custom audio are not sent as part of those requests."
+      },
+      {
+        "heading": "Diagnostic reports (optional, off by default)",
+        "body": "If you turn on “Send diagnostic errors to improve the app for everyone” in Permissions or About, the app sends Rynex an anonymous report when it crashes or becomes very slow, to api-app.rynex.nl. A report contains the error and where it happened in the code, how long the slow operation took, the app version, the system (for example Android 15), phone, tablet or desktop, the interface language, and the last steps before the problem (pages opened and the names of buttons pressed). It never contains your location, prayer settings, qada or tasbih records, anything you typed, an account or device identifier, or your device model. Text in error messages is cleaned of e-mail addresses, file paths with your user name, coordinates and long numbers before it leaves the device. The server receives your IP address as part of the request. You can turn this off at any time; turning it off also deletes reports waiting on the device."
       },
       {
         "heading": "Your choices and local data",
@@ -42,6 +46,10 @@
       {
         "heading": "التحديثات والاتصالات عبر الإنترنت",
         "body": "قد يتصل التطبيق بموقع pray.rynex.nl، أو بعنوان تحديث بديل تختاره، للتحقق من تحديثات الواجهة وتنزيلها. تتضمن طلبات الموقع وخادم التحديث عنوان IP ومعلومات الاتصال المعتادة. لا تشمل هذه الطلبات سجلات الصلاة أو القضاء أو ملفات الأذان التي استوردتها."
+      },
+      {
+        "heading": "تقارير الأخطاء (اختيارية ومتوقفة افتراضيًا)",
+        "body": "إذا فعّلت «إرسال أخطاء التشخيص لتحسين التطبيق للجميع» في الأذونات أو حول التطبيق، يرسل التطبيق إلى Rynex تقريرًا مجهول الهوية عندما يتعطل أو يصبح بطيئًا جدًا، إلى api-app.rynex.nl. يحتوي التقرير على الخطأ ومكان حدوثه في الشيفرة، ومدة العملية البطيئة، وإصدار التطبيق، والنظام (مثل Android 15)، ونوع الجهاز (هاتف أو جهاز لوحي أو حاسوب)، ولغة الواجهة، وآخر الخطوات قبل المشكلة (الصفحات المفتوحة وأسماء الأزرار المضغوطة). لا يحتوي أبدًا على موقعك أو إعدادات الصلاة أو سجلات القضاء أو التسبيح أو أي شيء كتبته أو أي معرّف لحساب أو جهاز أو طراز جهازك. تُنظَّف نصوص رسائل الأخطاء من عناوين البريد ومسارات الملفات التي تحمل اسم المستخدم والإحداثيات والأرقام الطويلة قبل أن تغادر الجهاز. يستلم الخادم عنوان IP الخاص بك كجزء من الطلب. يمكنك إيقاف هذا الخيار في أي وقت، وإيقافه يحذف أيضًا التقارير المنتظرة على الجهاز."
       },
       {
         "heading": "خياراتك والبيانات المحلية",

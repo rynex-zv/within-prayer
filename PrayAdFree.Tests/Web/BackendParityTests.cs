@@ -13,6 +13,7 @@ public sealed partial class BackendParityTests {
     private static readonly HashSet<string> NativeOnly = new(StringComparer.Ordinal) {
         "mauiWebber.trace",          // bridge diagnostics, never sent to Core
         "automation.writeReports",   // automation harness writes files on the device
+        "diagnostics.takeNativeCrashes", // native crash files; the browser has no native side to crash
         "mauiWebber.clearSiteData",  // web clears its own caches in lib/siteDataReset.ts without an RPC
     };
 
