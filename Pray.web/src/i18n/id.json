@@ -1231,5 +1231,8 @@
   "durationMinutes": "{0} mnt",
   "durationHoursMinutes": "{0} j {1} mnt",
   "permissionWarning": "Azan mungkin tidak berbunyi: {0} tidak diizinkan.",
-  "permissionWarningFix": "Perbaiki"
+  "permissionWarningFix": "Perbaiki",
+  "clockAm": "AM",
+  "clockPm": "PM",
+  "previousPrayer": "Salat sebelumnya"
 }

@@ -531,7 +531,7 @@ function PrayerGrid({ day, t }: { day: Day; t: (k: string) => string }) {
       {rows.map(([label, time]) => (
         <div key={label} className="rounded-md bg-muted/60 px-2 py-1.5">
           <div className="text-[0.625rem] uppercase text-muted-foreground">{label}</div>
-          <div className="font-medium tabular-nums" dir="ltr">{time}</div>
+          <div className="font-medium tabular-nums" dir="auto">{time}</div>
         </div>
       ))}
     </div>

@@ -1231,5 +1231,8 @@
   "durationMinutes": "{0} د",
   "durationHoursMinutes": "{0} س {1} د",
   "permissionWarning": "قد لا يعمل الأذان. لم يُسمح بـ: {0}",
-  "permissionWarningFix": "إصلاح"
+  "permissionWarningFix": "إصلاح",
+  "clockAm": "ص",
+  "clockPm": "م",
+  "previousPrayer": "الصلاة السابقة"
 }

@@ -21,33 +21,33 @@ public sealed class CalendarMonthPresenter {
                 Date = day.Date.ToDateTime(TimeOnly.MinValue).ToString("dd MMM", culture),
                 Hijri = day.Hijri.Date,
 
-                Fajr = FormatTime(day.Timings.Fajr, settings.ClockFormat, culture),
-                FajrBase = FormatTime(day.Timings.Fajr.AddMinutes(-settings.Offsets.Fajr), settings.ClockFormat, culture),
+                Fajr = FormatTime(day.Timings.Fajr, settings.ClockFormat, culture, settings.Language),
+                FajrBase = FormatTime(day.Timings.Fajr.AddMinutes(-settings.Offsets.Fajr), settings.ClockFormat, culture, settings.Language),
                 ShowFajrBase = settings.Offsets.Fajr != 0,
-                Sunrise = FormatTime(day.Timings.Sunrise, settings.ClockFormat, culture),
+                Sunrise = FormatTime(day.Timings.Sunrise, settings.ClockFormat, culture, settings.Language),
 
-                Dhuhr = FormatTime(day.Timings.Dhuhr, settings.ClockFormat, culture),
-                DhuhrBase = FormatTime(day.Timings.Dhuhr.AddMinutes(-settings.Offsets.Dhuhr), settings.ClockFormat, culture),
+                Dhuhr = FormatTime(day.Timings.Dhuhr, settings.ClockFormat, culture, settings.Language),
+                DhuhrBase = FormatTime(day.Timings.Dhuhr.AddMinutes(-settings.Offsets.Dhuhr), settings.ClockFormat, culture, settings.Language),
                 ShowDhuhrBase = settings.Offsets.Dhuhr != 0,
 
-                Asr = FormatTime(day.Timings.Asr, settings.ClockFormat, culture),
-                AsrBase = FormatTime(day.Timings.Asr.AddMinutes(-settings.Offsets.Asr), settings.ClockFormat, culture),
+                Asr = FormatTime(day.Timings.Asr, settings.ClockFormat, culture, settings.Language),
+                AsrBase = FormatTime(day.Timings.Asr.AddMinutes(-settings.Offsets.Asr), settings.ClockFormat, culture, settings.Language),
                 ShowAsrBase = settings.Offsets.Asr != 0,
 
-                Maghrib = FormatTime(day.Timings.Maghrib, settings.ClockFormat, culture),
-                MaghribBase = FormatTime(day.Timings.Maghrib.AddMinutes(-settings.Offsets.Maghrib), settings.ClockFormat, culture),
+                Maghrib = FormatTime(day.Timings.Maghrib, settings.ClockFormat, culture, settings.Language),
+                MaghribBase = FormatTime(day.Timings.Maghrib.AddMinutes(-settings.Offsets.Maghrib), settings.ClockFormat, culture, settings.Language),
                 ShowMaghribBase = settings.Offsets.Maghrib != 0,
 
-                Isha = FormatTime(day.Timings.Isha, settings.ClockFormat, culture),
-                IshaBase = FormatTime(day.Timings.Isha.AddMinutes(-settings.Offsets.Isha), settings.ClockFormat, culture),
+                Isha = FormatTime(day.Timings.Isha, settings.ClockFormat, culture, settings.Language),
+                IshaBase = FormatTime(day.Timings.Isha.AddMinutes(-settings.Offsets.Isha), settings.ClockFormat, culture, settings.Language),
                 ShowIshaBase = settings.Offsets.Isha != 0
             })
             .ToList();
     }
 
-    private static string FormatTime(DateTime time, ClockFormat format, CultureInfo culture) {
+    private static string FormatTime(DateTime time, ClockFormat format, CultureInfo culture, string language) {
         return format switch {
-            ClockFormat.TwelveHour => time.ToString("h:mm tt", culture),
+            ClockFormat.TwelveHour => ClockText.TwelveHour(time, language),
             ClockFormat.TwentyFourHour => time.ToString("HH:mm", culture),
             _ => time.ToString("t", culture)
         };

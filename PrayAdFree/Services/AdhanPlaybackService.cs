@@ -514,7 +514,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         var reminderText = ResolveRandomAlarmReminderText(settings);
 
         return new AlarmPresentationModel(
-            PrayerClock: TimeFormatHelper.FormatTime(payload.BasePrayerTime, settings.ClockFormat),
+            PrayerClock: TimeFormatHelper.FormatTime(payload.BasePrayerTime, settings.ClockFormat, settings.Language),
             DelayFromBase: delayLabel,
             PrayerName: LocalizationManager.TranslatePrayer(payload.Prayer),
             ReminderText: reminderText,

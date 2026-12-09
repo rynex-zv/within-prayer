@@ -57,7 +57,7 @@ function SheetLink({ to = "/", search, label, selectorName }: { to?: "/" | "/qib
 }
 
 function Clock({ children, className }: { children: ReactNode; className?: string }) {
-  return <span dir="ltr" className={cn("tabular-nums", className)}>{children}</span>;
+  return <span dir="auto" className={cn("tabular-nums", className)}>{children}</span>;
 }
 
 // ---------- Next prayer ----------
