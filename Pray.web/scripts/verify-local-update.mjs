@@ -70,8 +70,11 @@ export async function verifyLocalUpdateBundle(dist){
     const windowsContext=await browser.newContext({serviceWorkers:'block'});
     await windowsContext.addInitScript(()=>{window.__testUpdateBase='https://native-updates.test/';});
     let updateChecks=0;
+    // Always newer than the bundle under test (a fixed number stops working once releases pass it).
+    const newer=String(Number(manifest.version)+1);
+    assert.ok(Number(newer)>1,'The update manifest must carry a numeric version');
     await windowsContext.route('https://native-updates.test/webber-manifest.json**',async route=>{
-      updateChecks++;await route.fulfill({json:{version:'900',displayVersion:'0.0.3.900'},headers:{'Access-Control-Allow-Origin':'*'}});
+      updateChecks++;await route.fulfill({json:{version:newer,displayVersion:`0.0.3.${newer}`},headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await windowsContext.addInitScript({content:`setTimeout(${installLegacyArabicBackend.toString()}, 3000);`});
     await windowsContext.route('https://app.prayadfree.local/**',async route=>{
@@ -105,10 +108,10 @@ export async function verifyLocalUpdateBundle(dist){
     await windowsPage.setViewportSize({width:430,height:932});
     await windowsPage.locator('[data-selector-name="tab:settings"] [data-selector-name="update:badge"]').waitFor();
     if(process.env.PRAY_UPDATE_EVIDENCE) await windowsPage.screenshot({path:resolve(process.env.PRAY_UPDATE_EVIDENCE,'mobile-update-badge.png')});
-    await windowsPage.evaluate(()=>{
-      document.querySelector('meta[name="pray-web-version"]').content='0.0.3.900';
+    await windowsPage.evaluate((version)=>{
+      document.querySelector('meta[name="pray-web-version"]').content=`0.0.3.${version}`;
       document.dispatchEvent(new Event('visibilitychange'));
-    });
+    },newer);
     await windowsPage.waitForFunction(()=>!document.querySelector('[data-selector-name="update:badge"]'));
     assert.ok(updateChecks>1,'Resume must recheck and clear the badge after the new document is running');
     // Relative Vite assets must also work when a browser opens a nested route.

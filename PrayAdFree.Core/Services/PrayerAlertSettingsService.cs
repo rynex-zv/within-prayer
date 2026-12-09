@@ -106,10 +106,12 @@ public sealed class PrayerAlertSettingsService {
 
     // ---------------------------------------------------------------- calendar
 
-    /// <summary>The Calendar page's settings: chosen traditions (empty = from the calculation method), main calendar, alerts.</summary>
+    /// <summary>The Calendar page's settings: traditions (chosen = set by the user, may be none = common occasions only;
+    /// not chosen = from the calculation method), main calendar, alerts.</summary>
     private static object CalendarSection(AppSettings settings) {
         var calendar = settings.Calendar ?? new CalendarSettings();
         return new {
+            chosen = calendar.HasChosenTraditions,
             traditions = calendar.Traditions.Where(System.Enum.IsDefined).Distinct().Select(Lower).ToArray(),
             methodTradition = Lower(IslamicOccasionCatalog.TraditionOf(settings)),
             effectiveTraditions = IslamicOccasionCatalog.TraditionsOf(settings).Select(Lower).ToArray(),
@@ -122,7 +124,10 @@ public sealed class PrayerAlertSettingsService {
 
     private static CalendarSettings ApplyCalendar(CalendarSettings? current, JsonElement patch) {
         var next = current ?? new CalendarSettings();
-        if (patch.TryGetProperty("traditions", out var traditions)) {
+        if (patch.TryGetProperty("traditions", out var traditions) && traditions.ValueKind == JsonValueKind.Null) {
+            // null: back to following the calculation method.
+            next = next with { Traditions = new(), TraditionsChosen = false };
+        } else if (patch.TryGetProperty("traditions", out traditions)) {
             if (traditions.ValueKind != JsonValueKind.Array) throw new ArgumentException("calendar.traditions must be a list.", "value");
             var list = new List<OccasionTradition>();
             foreach (var item in traditions.EnumerateArray()) {
@@ -131,7 +136,7 @@ public sealed class PrayerAlertSettingsService {
                 }
                 if (!list.Contains(tradition)) list.Add(tradition);
             }
-            next = next with { Traditions = list };
+            next = next with { Traditions = list, TraditionsChosen = true };
         }
         if (patch.TryGetProperty("main", out var main)) next = next with { Main = ParseEnum<MainCalendar>(main, "calendar.main") };
         if (patch.TryGetProperty("alerts", out var alerts)) next = next with { Alerts = ParseEnum<OccasionAlertMode>(alerts, "calendar.alerts") };

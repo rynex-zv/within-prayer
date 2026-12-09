@@ -1,6 +1,6 @@
 namespace PrayAdFree.Core.Models;
 
-/// <summary>Whose occasions are shown (<see cref="CalendarSettings.Traditions"/>; none chosen: from the calculation method).</summary>
+/// <summary>Whose occasions are shown (<see cref="CalendarSettings.Traditions"/>; never chosen: from the calculation method; chosen none: common occasions only).</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<OccasionTradition>))]
 public enum OccasionTradition { Sunni, Shia }
 

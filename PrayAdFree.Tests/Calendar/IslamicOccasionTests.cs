@@ -100,6 +100,7 @@ public sealed class IslamicOccasionTests {
         Assert.Equal(OccasionAlertMode.Sound, settings.Calendar.Alerts);
         settings = PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":[]}"""));
         Assert.Empty(settings.Calendar.Traditions);
+        Assert.True(settings.Calendar.TraditionsChosen);
         Assert.Equal(MainCalendar.Gregorian, settings.Calendar.Main);
         Assert.Throws<ArgumentException>(() => PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"alerts":"loud"}""")));
         Assert.Throws<ArgumentException>(() => PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":["ismaili"]}""")));
@@ -148,5 +149,30 @@ public sealed class IslamicOccasionTests {
         Assert.Equal(MainCalendar.Hijri, settings.Calendar.Main);
         Assert.Equal(OccasionAlertMode.Off, settings.Calendar.Alerts);
         Assert.NotEmpty(IslamicOccasionCatalog.TraditionsOf(settings));
+    }
+
+    [Fact]
+    public void Traditions_never_chosen_follow_the_method_both_off_show_the_common_occasions_only() {
+        JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+        var shiaMethod = new AppSettings { Method = CalculationMethod.Jafari };
+        Assert.Equal([OccasionTradition.Shia], IslamicOccasionCatalog.TraditionsOf(shiaMethod));
+
+        // Saving the main calendar alone leaves the traditions automatic.
+        var settings = PrayerAlertSettingsService.Apply("calendar", shiaMethod, Json("""{"main":"gregorian"}"""));
+        Assert.False(settings.Calendar.HasChosenTraditions);
+        Assert.Equal([OccasionTradition.Shia], IslamicOccasionCatalog.TraditionsOf(settings));
+
+        // Both off: Ramadan, the two Eids, Arafah and the new year, nothing of either tradition.
+        settings = PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":[]}"""));
+        Assert.Empty(IslamicOccasionCatalog.TraditionsOf(settings));
+        var common = new IslamicOccasionCatalog().For([]).Select(o => o.Id).OrderBy(id => id).ToArray();
+        Assert.Equal(["arafah", "eid_adha", "eid_fitr", "new_year", "ramadan_start"], common);
+        var ashura = new DateOnly(2027, 6, 15); // 10 Muharram 1449 (Umm al-Qura)
+        Assert.Empty(new IslamicOccasionCatalog().Days(IslamicOccasionCatalog.TraditionsOf(settings), ashura));
+
+        // null: follow the method again.
+        settings = PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":null}"""));
+        Assert.False(settings.Calendar.HasChosenTraditions);
+        Assert.Equal([OccasionTradition.Shia], IslamicOccasionCatalog.TraditionsOf(settings));
     }
 }
