@@ -161,6 +161,12 @@ function QiblaPage() {
             {statusMessage}
           </div>
         )}
+        {auto && view.heading !== null && (
+          <div className="mt-2 space-y-1 text-sm text-muted-foreground" data-selector-name="qibla:calibration-tips">
+            <p>{L.qiblaCalibrationTips}</p>
+            {live.chargerConnected && <p>{L.qiblaDisconnectCharger}</p>}
+          </div>
+        )}
       </Card>
 
       <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">

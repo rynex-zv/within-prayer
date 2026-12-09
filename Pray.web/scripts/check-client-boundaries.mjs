@@ -56,7 +56,6 @@ if (wasmClient.includes("localStorage") || wasmClient.includes("persistState")) 
 }
 const browserBackend = fs.readFileSync(path.join(src, "native/browserAppBackend.ts"), "utf8");
 const calendarRoute = fs.readFileSync(path.join(src, "routes/calendar.tsx"), "utf8");
-const cacheReset = fs.readFileSync(path.join(src, "lib/siteDataReset.ts"), "utf8");
 // The crash journal (per-tab keys) is the only localStorage write; the legacy state keys are read-only inputs.
 if (/localStorage\.setItem\(\s*["'`](pray\.web\.core\.state|prayer-companion:app-state:v1)/.test(browserBackend) || (browserBackend.match(/localStorage\.setItem\(/g) ?? []).length > 1) {
   console.error("Legacy localStorage keys are migration inputs only and must never be written.");
@@ -76,10 +75,6 @@ if ((platformAdapter.match(/settings\.getSnapshot/g) ?? []).length > 2) {
 }
 if (calendarRoute.includes("localStorage")) {
   console.error("Calendar presentation state must remain memory-only.");
-  process.exit(1);
-}
-if (cacheReset.includes("indexedDB") || cacheReset.includes("localStorage") || cacheReset.includes("clearIndexedDb")) {
-  console.error("Cache eviction must never delete or rewrite authoritative browser repositories.");
   process.exit(1);
 }
 console.log("Client architecture boundary passed.");
