@@ -90,7 +90,13 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
       onClose={onClose}
       selectorName="prayer"
     >
-      {!item ? (
+      {!alerts.ready ? (
+        // Still loading: never say "no adhan" for a prayer that has one.
+        <div className="flex flex-col gap-3" aria-busy="true" data-selector-name="prayer:loading">
+          <div className="h-10 animate-pulse rounded-xl bg-muted" />
+          <div className="h-24 animate-pulse rounded-xl bg-muted" />
+        </div>
+      ) : !item ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t("prayerAlertNoAdhan")}</p>
           {alerts.data ? timeAdjust : null}

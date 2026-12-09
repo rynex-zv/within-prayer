@@ -132,7 +132,19 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
       };
       window.addEventListener("mauiwebber:sensor", onSensor);
       void executeCommand("qibla.startSensor");
+      // The compass runs only while the page can be seen: left on in the background it kept sending samples the
+      // paused page could not take (and used battery). Back in view it starts again; the watchdog gets a fresh start.
+      const onVisibility = () => {
+        if (document.visibilityState === "hidden") {
+          void executeCommand("qibla.stopSensor");
+        } else {
+          lastSampleAt = performance.now();
+          void executeCommand("qibla.startSensor");
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibility);
       cleanups.push(() => {
+        document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("mauiwebber:sensor", onSensor);
         void executeCommand("qibla.stopSensor");
       });

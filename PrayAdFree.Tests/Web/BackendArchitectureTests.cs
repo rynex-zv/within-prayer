@@ -502,6 +502,20 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
+    public void Compass_relay_never_piles_up_unanswered_scripts_and_stops_while_hidden() {
+        // 25,000 unanswered sample scripts filled Android's JNI global reference table (51,200) and killed the app.
+        var root = FindRepoRoot();
+        var webber = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberPage.cs"));
+        var heading = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "useLiveHeading.ts"));
+
+        Assert.Contains("if (Volatile.Read(ref _sensorStalled) is { IsCompleted: false }) return;", webber, StringComparison.Ordinal);
+        Assert.Contains("Volatile.Write(ref _sensorStalled, send);", webber, StringComparison.Ordinal);
+        Assert.Contains("ResumeSensorDispatch(null);", webber, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener(\"visibilitychange\", onVisibility);", heading, StringComparison.Ordinal);
+        Assert.Contains("void executeCommand(\"qibla.stopSensor\");", heading, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Alarm_uses_the_main_react_webview_and_inactive_route_hands_over_to_today_after_a_fresh_check() {
         var root = FindRepoRoot();
         var playback = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "AdhanPlaybackService.cs"));
