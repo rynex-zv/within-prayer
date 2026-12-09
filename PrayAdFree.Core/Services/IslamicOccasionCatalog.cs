@@ -41,10 +41,12 @@ public sealed class IslamicOccasionCatalog {
         }
     }
 
-    /// <summary>The traditions chosen in the calendar settings, else the calculation method's.</summary>
+    /// <summary>The traditions chosen in the calendar settings (may be none: the common occasions only);
+    /// never chosen: the calculation method's.</summary>
     public static IReadOnlyList<OccasionTradition> TraditionsOf(AppSettings settings) {
-        var chosen = settings.Calendar?.Traditions?.Where(Enum.IsDefined).Distinct().ToArray() ?? [];
-        return chosen.Length > 0 ? chosen : [TraditionOf(settings)];
+        var calendar = settings.Calendar;
+        if (!calendar.HasChosenTraditions) return [TraditionOf(settings)];
+        return calendar.Traditions.Where(Enum.IsDefined).Distinct().ToArray();
     }
 
     /// <summary>Jafari and Tehran (the Shia methods) show the Shia occasions; every other method the Sunni ones.</summary>
