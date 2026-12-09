@@ -128,62 +128,193 @@ export function ForecastLine({ t, forecast }: { t: T; forecast: NonNullable<Qada
   );
 }
 
+/** Shade steps for one day in the Year view, by how many were made up (five is one full day). */
+const YEAR_STEPS = [
+  { min: 1, label: "1–4", tone: "bg-primary/25" },
+  { min: 5, label: "5–9", tone: "bg-primary/50" },
+  { min: 10, label: "10–19", tone: "bg-primary/75" },
+  { min: 20, label: "20+", tone: "bg-primary" },
+] as const;
+const yearTone = (count: number) => [...YEAR_STEPS].reverse().find((step) => count >= step.min)?.tone ?? "bg-muted";
+
 /**
- * Six months of made-up prayers, one cell per day (weeks as columns, Monday on top). A single soft hue that
- * deepens with the count; empty days stay neutral, never red.
+ * Progress said plainly: three figures (this week, a week on average, days with qada), then one of three views.
+ * Weeks and Months are bars with their number on top (the current one solid). Year is one row per month, newest
+ * on top, one square per day lined up by date, and the month's total at the end; the legend gives real numbers.
+ * Empty days stay neutral, never red. An older app may send fewer days: what it lacks simply stays blank.
  */
 export function ActivityCard({ t, data }: { t: T; data: QadaSnapshot }) {
   const language = useAppStore((state) => state.language);
+  const [view, setView] = useState<"weeks" | "months" | "year">("weeks");
   const activity = data.activity;
   if (!activity) return null;
-  const start = new Date(`${activity.from}T00:00:00Z`);
-  // Pad to Monday so each column is one week.
-  const lead = (start.getUTCDay() + 6) % 7;
-  const cells: ({ day: string; count: number } | null)[] = [
-    ...Array.from({ length: lead }, () => null),
-    ...activity.counts.map((count, index) => {
-      const date = new Date(start);
-      date.setUTCDate(start.getUTCDate() + index);
-      return { day: date.toISOString().slice(0, 10), count };
-    }),
+  const days = activity.counts.map((count, index) => ({ day: addDays(activity.from, index), count }));
+  const byDay = new Map(days.map((item) => [item.day, item.count]));
+  const weekOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const group = (keyOf: (day: string) => string) => {
+    const out: { key: string; count: number }[] = [];
+    for (const item of days) {
+      const key = keyOf(item.day);
+      const last = out[out.length - 1];
+      if (last?.key === key) last.count += item.count;
+      else out.push({ key, count: item.count });
+    }
+    return out;
+  };
+  const weeks = group(weekOf).slice(-12);
+  const months = group((day) => day.slice(0, 7)).slice(-6);
+  const currentWeek = weekOf(data.today);
+  const currentMonth = data.today.slice(0, 7);
+  const thisWeek = weeks.find((week) => week.key === currentWeek)?.count ?? 0;
+  const recent = days.slice(-182);
+  const recentTotal = recent.reduce((sum, item) => sum + item.count, 0);
+  const recentDays = recent.filter((item) => item.count > 0).length;
+  const average = weeks.length ? Math.round(weeks.reduce((sum, week) => sum + week.count, 0) / weeks.length) : 0;
+  const yearTotal = days.reduce((sum, item) => sum + item.count, 0);
+  const yearDays = days.filter((item) => item.count > 0).length;
+
+  const weekFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "short", timeZone: "UTC" });
+  const monthFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { month: "short", timeZone: "UTC" });
+  const dayFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const summary = (key: string, n: number, d: number) => t(key).replace("{n}", String(n)).replace("{days}", String(d));
+
+  const stats = [
+    { key: "thisWeek", value: thisWeek, label: t("qadaActivityThisWeek") },
+    { key: "average", value: average, label: t("qadaActivityAverage") },
+    { key: "days", value: recentDays, label: t("qadaActivityDays") },
   ];
-  const weeks = Math.ceil(cells.length / 7);
-  const max = Math.max(...activity.counts, 0);
-  const level = (count: number) => (count <= 0 || max <= 0 ? 0 : Math.min(4, Math.ceil((count / max) * 4)));
-  const shade = ["bg-muted", "bg-primary/25", "bg-primary/45", "bg-primary/70", "bg-primary"];
-  const format = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  const label = (cell: { day: string; count: number }) => t("qadaActivityDay")
-    .replace("{date}", format.format(new Date(`${cell.day}T00:00:00Z`))).replace("{n}", String(cell.count));
-  const total = activity.counts.reduce((sum, count) => sum + count, 0);
-  const days = activity.counts.filter((count) => count > 0).length;
   return (
     <Card className="flex flex-col gap-3" data-selector-name="qada:activity">
-      <CardTitle>{t("qadaActivity")}</CardTitle>
-      <p className="text-xs text-muted-foreground">{t("qadaActivityNote")}</p>
-      <div
-        className="grid grid-flow-col gap-[2px]"
-        style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)" }}
-        role="img"
-        aria-label={t("qadaActivitySummary").replace("{n}", String(total)).replace("{days}", String(days))}
-        data-selector-name="qada:activity-grid"
-      >
-        {cells.map((cell, index) => (
-          <div
-            key={cell?.day ?? `pad-${index}`}
-            title={cell ? label(cell) : undefined}
-            className={cn("aspect-square rounded-[2px]", cell ? shade[level(cell.count)] : "bg-transparent")}
-          />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>{t("qadaActivity")}</CardTitle>
+        <SegmentedControl
+          value={view}
+          onChange={(id) => setView(id as "weeks" | "months" | "year")}
+          options={[
+            { id: "weeks", label: t("qadaActivityWeeks") },
+            { id: "months", label: t("qadaActivityMonths") },
+            { id: "year", label: t("qadaActivityYear") },
+          ]}
+          selectorPrefix="qada:activity-view"
+          className="text-xs"
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {stats.map((stat) => (
+          <div key={stat.key} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/60 px-3 py-2" data-selector-name={`qada:activity-${stat.key}`}>
+            <Num value={stat.value} className="text-xl font-bold" />
+            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{stat.label}</span>
+          </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{fill(t("qadaActivitySummary"), { n: total, days })}</span>
-        <span className="flex items-center gap-1">
-          {t("qadaActivityLess")}
-          {shade.map((tone) => <span key={tone} className={cn("inline-block h-2.5 w-2.5 rounded-[2px]", tone)} />)}
-          {t("qadaActivityMore")}
-        </span>
+      <p className="text-xs text-muted-foreground">{t(view === "weeks" ? "qadaActivityPerWeek" : view === "months" ? "qadaActivityPerMonth" : "qadaActivityPerDay")}</p>
+      {view === "year" ? (
+        <YearGrid t={t} today={data.today} byDay={byDay} monthLabel={(key) => monthFormat.format(new Date(`${key}-01T00:00:00Z`))} dayLabel={(day) => dayFormat.format(new Date(`${day}T00:00:00Z`))} />
+      ) : (
+        <ActivityBars
+          bars={view === "weeks" ? weeks : months}
+          current={view === "weeks" ? currentWeek : currentMonth}
+          label={(key) => view === "weeks" ? weekFormat.format(new Date(`${key}T00:00:00Z`)) : monthFormat.format(new Date(`${key}-01T00:00:00Z`))}
+          // Twelve week labels do not fit a phone: every other week, counted back from this one so it is labelled.
+          labelled={(index, count) => view === "months" || (count - 1 - index) % 2 === 0}
+          ariaLabel={summary("qadaActivitySummary", recentTotal, recentDays)}
+        />
+      )}
+      <div className="text-xs text-muted-foreground" data-selector-name="qada:activity-summary">
+        {view === "year"
+          ? fill(t("qadaActivityYearSummary"), { n: yearTotal, days: yearDays })
+          : fill(t("qadaActivitySummary"), { n: recentTotal, days: recentDays })}
       </div>
     </Card>
+  );
+}
+
+function ActivityBars({ bars, current, label, labelled, ariaLabel }: {
+  bars: { key: string; count: number }[]; current: string; label: (key: string) => string;
+  labelled: (index: number, count: number) => boolean; ariaLabel: string;
+}) {
+  const max = Math.max(...bars.map((bar) => bar.count), 1);
+  return (
+    <div className="flex h-36 items-stretch gap-1" role="img" aria-label={ariaLabel} data-selector-name="qada:activity-chart">
+      {bars.map((bar, index) => {
+        const now = bar.key === current;
+        return (
+          <div key={bar.key} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${label(bar.key)}: ${bar.count}`}>
+            <div className="flex w-full flex-1 flex-col items-center justify-end gap-0.5">
+              {bar.count > 0 ? <Num value={bar.count} className={cn("text-[10px] leading-none", now ? "font-bold text-primary" : "text-muted-foreground")} /> : null}
+              <div
+                className={cn("w-full max-w-8 rounded-t-[3px]", bar.count > 0 ? (now ? "bg-primary" : "bg-primary/45") : "bg-muted")}
+                style={{ height: bar.count > 0 ? `${Math.max(4, (bar.count / max) * 100)}%` : "2px" }}
+              />
+            </div>
+            {/* Only every other bar is labelled, so a label may spill into its unlabelled neighbours. */}
+            <span className={cn("relative h-3 w-full text-[10px] leading-3", now ? "font-semibold text-foreground" : "text-muted-foreground")}>
+              {labelled(index, bars.length) ? <bdi className="absolute start-1/2 top-0 -translate-x-1/2 whitespace-nowrap rtl:translate-x-1/2">{label(bar.key)}</bdi> : null}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function YearGrid({ t, today, byDay, monthLabel, dayLabel }: {
+  t: T; today: string; byDay: Map<string, number>; monthLabel: (key: string) => string; dayLabel: (day: string) => string;
+}) {
+  const [year, month] = today.split("-").map(Number);
+  // This month and the eleven before it, newest on top.
+  const months = Array.from({ length: 12 }, (_, back) => {
+    const date = new Date(Date.UTC(year, month - 1 - back, 1));
+    const key = date.toISOString().slice(0, 7);
+    const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    const cells = Array.from({ length }, (_, index) => {
+      const day = `${key}-${String(index + 1).padStart(2, "0")}`;
+      return { day, count: day > today ? undefined : byDay.get(day) };
+    });
+    return { key, cells, total: cells.reduce((sum, cell) => sum + (cell.count ?? 0), 0) };
+  });
+  const row = "grid grid-cols-[3.25rem_minmax(0,1fr)_3rem] items-center gap-2";
+  const days = "grid gap-[2px]";
+  const columns = { gridTemplateColumns: "repeat(31, minmax(0, 1fr))" };
+  return (
+    <div className="flex flex-col gap-1" data-selector-name="qada:activity-year">
+      <div className={cn(row, "text-[10px] text-muted-foreground")} aria-hidden="true">
+        <span />
+        <div className={days} style={columns}>
+          {Array.from({ length: 31 }, (_, index) => (
+            <span key={index} className="text-center leading-3">{[1, 10, 20, 31].includes(index + 1) ? <Num value={index + 1} /> : null}</span>
+          ))}
+        </div>
+        <span className="text-end">{t("qadaActivityTotal")}</span>
+      </div>
+      {months.map((item, index) => (
+        <Fragment key={item.key}>
+        {/* The year heads its months (top row, and wherever it changes), so a month label never reads as a date. */}
+        {index === 0 || months[index - 1].key.slice(0, 4) !== item.key.slice(0, 4) ? (
+          <div className={cn("text-xs font-semibold", index > 0 && "mt-1.5")}><Num value={item.key.slice(0, 4)} /></div>
+        ) : null}
+        <div className={row} data-selector-name={`qada:activity-month:${item.key}`}>
+          <span className="truncate text-xs text-muted-foreground"><bdi>{monthLabel(item.key)}</bdi></span>
+          <div className={days} style={columns}>
+            {item.cells.map((cell) => (
+              <span
+                key={cell.day}
+                title={cell.count === undefined ? undefined : `${dayLabel(cell.day)}: ${cell.count}`}
+                className={cn("h-3 rounded-[2px]", cell.count === undefined ? "border border-dashed border-border/60" : yearTone(cell.count))}
+              />
+            ))}
+          </div>
+          <Num value={item.total} className={cn("text-end text-xs", item.total > 0 ? "font-semibold" : "text-muted-foreground")} />
+        </div>
+        </Fragment>
+      ))}
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-muted" />{t("qadaActivityNone")}</span>
+        {YEAR_STEPS.map((step) => (
+          <span key={step.min} className="flex items-center gap-1"><span className={cn("inline-block h-2.5 w-2.5 rounded-[2px]", step.tone)} /><Num value={step.label} /></span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -289,133 +420,122 @@ export function useTapQueue(qada: Qada, t: T, onUndoable: (s: QadaSnapshot | nul
   };
 }
 
-/** Column span in the 6-column narrow grid: rows of three, with a shorter last row stretched to the full width. */
-export function tapSpan(index: number, count: number) {
-  const left = count % 3;
-  if (left === 2 && index >= count - 2) return "col-span-3";
-  if (left === 1 && index === count - 1) return "col-span-6";
-  return "col-span-2";
-}
-
-export function TodayCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; qada: Qada; onUndoable: (s: QadaSnapshot | null, m: string) => void }) {
+/**
+ * Today and By prayer in one card: each prayer is one row with its overall progress (made up / estimated) and
+ * today's count, and the + on the row records one. Full day and a session sit above the rows.
+ */
+export function PrayersCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; qada: Qada; onUndoable: (s: QadaSnapshot | null, m: string) => void }) {
   const taps = useTapQueue(qada, t, onUndoable);
-  return (
-    <Card className="flex flex-col gap-3" data-selector-name="qada:today">
-      <div className="flex items-center justify-between gap-2">
-        <CardTitle>{t("qadaToday")}</CardTitle>
-        <span className="text-sm text-muted-foreground">{fill(t("qadaPrayedTodayCount"), { n: data.totals.prayedToday })}</span>
-      </div>
-      <TodayPlanLine t={t} plan={data.todayPlan ?? null} />
-      <Link
-        to="/qada/session"
-        data-selector-name="qada:session"
-        className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
-      >
-        {t("qadaSessionStart")}
-      </Link>
-      <button
-        type="button"
-        data-selector-name="qada:full-day"
-        onClick={taps.fullDay}
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90 active:scale-[0.99]"
-      >
-        <Check className="h-4 w-4" />
-        {t("qadaFullDay")}
-      </button>
-      {/* Narrow: three per row, and a shorter last row splits the width evenly (5 prayers = 3 + 2), so no empty
-          slot. Wide enough for all: one even row. */}
-      <div className="@container">
-      <div className="grid grid-cols-6 gap-2 @[34rem]:auto-cols-fr @[34rem]:grid-flow-col @[34rem]:grid-cols-none">
-        {data.prayers.map((prayer, index, all) => (
-          <button
-            key={prayer.id}
-            type="button"
-            data-selector-name={`qada:pray:${prayer.id}`}
-            onClick={() => taps.pray(prayer.id)}
-            className={`${tapSpan(index, all.length)} flex min-w-0 flex-col items-center gap-0.5 rounded-xl border border-border bg-card px-2 py-2.5 hover:bg-muted/60 active:scale-95 @[34rem]:col-span-1`}
-          >
-            <span className="flex items-center gap-1 text-sm font-semibold"><Plus className="h-3.5 w-3.5" />{prayerLabel(t, prayer.id)}</span>
-            <Num value={planMark(prayer.prayedToday, data.todayPlan?.counts[prayer.id])} className="text-xs text-muted-foreground" />
-          </button>
-        ))}
-      </div>
-      </div>
-    </Card>
-  );
-}
-
-export function BucketsCard({ t, data, qada, onUndoable }: { t: T; data: QadaSnapshot; qada: Qada; onUndoable: (s: QadaSnapshot | null, m: string) => void }) {
   const quiet = data.preferences.quietMode;
   const [editingId, setEditingId] = useState<QadaPrayerId | null>(null);
   const [value, setValue] = useState("");
   const once = useSingleFlight();
   return (
-    <Card className="flex flex-col gap-3" data-selector-name="qada:buckets">
-      <CardTitle>{t("qadaByPrayer")}</CardTitle>
-      <ul className="flex flex-col gap-3">
-        {data.prayers.map((prayer) => (
-          <li key={prayer.id} className="flex flex-col gap-1.5">
-            <BucketRow t={t} prayer={prayer} quiet={quiet} onEdit={() => { setEditingId(prayer.id); setValue(String(prayer.owed ?? 0)); }} />
-            {editingId === prayer.id ? (
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={`${t("qadaEditTotal")} · ${prayerLabel(t, prayer.id)}`} className="min-w-0 flex-1">
-                  <NumberInput value={value} onChange={setValue} min={0} selectorName={`qada:owed-input:${prayer.id}`} />
-                </Field>
+    <Card className="flex flex-col gap-3" data-selector-name="qada:today">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <CardTitle>{t("qadaToday")}</CardTitle>
+        <span className="text-sm text-muted-foreground">{fill(t("qadaPrayedTodayCount"), { n: data.totals.prayedToday })}</span>
+      </div>
+      <TodayPlanLine t={t} plan={data.todayPlan ?? null} />
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          data-selector-name="qada:full-day"
+          onClick={taps.fullDay}
+          className="inline-flex min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 active:scale-[0.99]"
+        >
+          <Check className="h-4 w-4 shrink-0" />
+          <span className="truncate">{t("qadaFullDay")}</span>
+        </button>
+        <Link
+          to="/qada/session"
+          data-selector-name="qada:session"
+          className="inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
+        >
+          <span className="truncate">{t("qadaSessionStart")}</span>
+        </Link>
+      </div>
+      <p className="text-xs text-muted-foreground">{t(quiet ? "qadaRowsHintQuiet" : "qadaRowsHint")}</p>
+      <ul className="flex flex-col divide-y divide-border" data-selector-name="qada:buckets">
+        {data.prayers.map((prayer) => {
+          const owed = prayer.owed ?? 0;
+          const done = owed > 0 ? Math.min(prayer.prayed, owed) / owed : prayer.prayed > 0 ? 1 : 0;
+          return (
+            <li key={prayer.id} className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0">
+              <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate font-semibold">{prayerLabel(t, prayer.id)}</span>
+                    <span className="flex shrink-0 items-center gap-1">
+                      {quiet ? (
+                        <Num value={prayer.prayed} className="font-semibold" />
+                      ) : (
+                        <span className="text-muted-foreground">
+                          <Num value={`${prayer.prayed} / ${owed}`} className="font-semibold text-foreground" />
+                          {(prayer.extra ?? 0) > 0 ? <span className="ms-2 text-xs">{fill(t("qadaExtraShort"), { n: prayer.extra })}</span> : null}
+                        </span>
+                      )}
+                      {!quiet ? (
+                        <button
+                          type="button"
+                          aria-label={`${t("qadaEditTotal")} · ${prayerLabel(t, prayer.id)}`}
+                          data-selector-name={`qada:edit-owed:${prayer.id}`}
+                          onClick={() => { setEditingId(prayer.id); setValue(String(owed)); }}
+                          className="rounded-full p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </span>
+                  </div>
+                  {!quiet ? (
+                    <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${done * 100}%` }} />
+                    </span>
+                  ) : null}
+                  <span className="text-xs text-muted-foreground" data-selector-name={`qada:today-count:${prayer.id}`}>
+                    {fill(t("qadaTodayCount"), { n: planMark(prayer.prayedToday, data.todayPlan?.counts[prayer.id]) })}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  data-selector-name={`qada:owed-save:${prayer.id}`}
-                  disabled={once.pending}
-                  className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                  onClick={() => once.run(async () => {
-                    const next = Number.parseInt(value, 10);
-                    if (!Number.isFinite(next) || next < 0) return;
-                    const snapshot = await qada.setOwed(prayer.id, next);
-                    if (snapshot) { setEditingId(null); onUndoable(snapshot, t("qadaRecordedEdit")); }
-                  })}
+                  aria-label={`${t("qadaRecordOne")} · ${prayerLabel(t, prayer.id)}`}
+                  data-selector-name={`qada:pray:${prayer.id}`}
+                  onClick={() => taps.pray(prayer.id)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 active:scale-95"
                 >
-                  {t("save")}
-                </button>
-                <button type="button" className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted/60" onClick={() => setEditingId(null)}>
-                  {t("qadaCancel")}
+                  <Plus className="h-5 w-5" />
                 </button>
               </div>
-            ) : null}
-          </li>
-        ))}
+              {editingId === prayer.id ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label={`${t("qadaEditTotal")} · ${prayerLabel(t, prayer.id)}`} className="min-w-0 flex-1">
+                    <NumberInput value={value} onChange={setValue} min={0} selectorName={`qada:owed-input:${prayer.id}`} />
+                  </Field>
+                  <button
+                    type="button"
+                    data-selector-name={`qada:owed-save:${prayer.id}`}
+                    disabled={once.pending}
+                    className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    onClick={() => once.run(async () => {
+                      const next = Number.parseInt(value, 10);
+                      if (!Number.isFinite(next) || next < 0) return;
+                      const snapshot = await qada.setOwed(prayer.id, next);
+                      if (snapshot) { setEditingId(null); onUndoable(snapshot, t("qadaRecordedEdit")); }
+                    })}
+                  >
+                    {t("save")}
+                  </button>
+                  <button type="button" className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted/60" onClick={() => setEditingId(null)}>
+                    {t("qadaCancel")}
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </Card>
-  );
-}
-
-export function BucketRow({ t, prayer, quiet, onEdit }: { t: T; prayer: QadaPrayer; quiet: boolean; onEdit: () => void }) {
-  const owed = prayer.owed ?? 0;
-  const done = owed > 0 ? Math.min(prayer.prayed, owed) / owed : prayer.prayed > 0 ? 1 : 0;
-  return (
-    <>
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="font-medium">{prayerLabel(t, prayer.id)}</span>
-        <span className="flex items-center gap-2">
-          {quiet ? (
-            <Num value={prayer.prayed} className="font-semibold" />
-          ) : (
-            <span className="text-muted-foreground">
-              <Num value={`${prayer.prayed} / ${owed}`} className="font-semibold text-foreground" />
-              {(prayer.extra ?? 0) > 0 ? <span className="ms-2 text-xs">{fill(t("qadaExtraShort"), { n: prayer.extra })}</span> : null}
-            </span>
-          )}
-          {!quiet ? (
-            <button type="button" aria-label={t("qadaEditTotal")} data-selector-name={`qada:edit-owed:${prayer.id}`} onClick={onEdit} className="rounded-full p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-        </span>
-      </div>
-      {!quiet ? (
-        <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${done * 100}%` }} />
-        </span>
-      ) : null}
-    </>
   );
 }
 

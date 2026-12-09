@@ -458,17 +458,20 @@ public sealed class QadaService {
 
     // ---------- Activity ----------
 
-    /// <summary>Days shown in the activity heatmap (26 weeks).</summary>
+    /// <summary>Days shown in the home-widget activity heatmap (26 weeks).</summary>
     public const int ActivityDays = 182;
 
-    /// <summary>Prayers made up per local day for the last <see cref="ActivityDays"/> days, oldest first (never below 0).</summary>
+    /// <summary>Days sent to the Qada page: a full year of weeks (53), so its Year view can show twelve whole months.</summary>
+    public const int ActivityPageDays = 371;
+
+    /// <summary>Prayers made up per local day for the last <see cref="ActivityPageDays"/> days, oldest first (never below 0).</summary>
     private static object Activity(QadaSettings qada, DateTime today) {
-        var from = today.AddDays(1 - ActivityDays);
-        var counts = new long[ActivityDays];
+        var from = today.AddDays(1 - ActivityPageDays);
+        var counts = new long[ActivityPageDays];
         foreach (var entry in qada.Entries) {
             if (entry.Kind != "prayed" || !DateTime.TryParseExact(entry.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
             var index = (int)(day - from).TotalDays;
-            if (index is >= 0 and < ActivityDays) counts[index] += entry.Counts.Values.Sum(value => (long)value);
+            if (index is >= 0 and < ActivityPageDays) counts[index] += entry.Counts.Values.Sum(value => (long)value);
         }
         return new { from = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), counts = counts.Select(count => (int)Math.Clamp(count, 0, int.MaxValue)).ToArray() };
     }
