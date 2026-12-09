@@ -1,5 +1,5 @@
 export type WidgetTemplate = "NextPrayer" | "DailyPrayer" | "Fasting" | "Tasbih" | "DateAndPrayer" | "QiblaBearing" | "Qada"
-  | "QadaTap" | "QadaRemaining" | "QadaByPrayer" | "QadaPlan" | "QadaActivity" | "Ruler" | "SunPath" | "CalendarMonth" | "MoonPhase";
+  | "QadaTap" | "QadaRemaining" | "QadaByPrayer" | "QadaPlan" | "QadaActivity" | "Ruler" | "SunPath" | "CalendarMonth" | "MoonPhase" | "Occasions";
 export type WidgetDensity = "Auto" | "Compact" | "Standard" | "Detailed";
 export type WidgetTextScale = "Auto" | "Small" | "Normal" | "Large" | "ExtraLarge";
 export type WidgetPlatform = "Preview" | "Android" | "Ios" | "WindowsSystem" | "WindowsCompanion";

@@ -107,7 +107,10 @@ public sealed class WindowsBoardCardRenderer {
                 SunPathCard(projection, look, family, nowUnixMilliseconds, Show, body);
                 break;
             case WidgetTemplateKind.CalendarMonth:
-                CalendarCard(Show("hijri") ? projection.HijriCalendar ?? projection.Calendar : projection.Calendar, look, Show, body);
+                CalendarCard(Show("hijri") == projection.MainCalendarIsHijri ? projection.HijriCalendar ?? projection.Calendar : projection.Calendar, look, Show, body);
+                break;
+            case WidgetTemplateKind.Occasions:
+                OccasionsCard(projection.Occasions, look, family, Show, body);
                 break;
             case WidgetTemplateKind.MoonPhase:
                 MoonCard(projection.Moon, look, family, Show, body);
@@ -405,6 +408,19 @@ public sealed class WindowsBoardCardRenderer {
             picture.Moon(WidgetPicture.Color.Parse("#EEF2F7"), WidgetPicture.Color.Parse("#3B4A5A"), x, y, s * 8, sky.MoonIllumination, sky.MoonWaxing, sky.Southern);
         }
         return picture.ToDataUrl();
+    }
+
+    /// <summary>The next occasions: name, date in the main calendar (and the other), how far away.</summary>
+    private static void OccasionsCard(WidgetOccasionsData? occasions, Look look, WidgetFamily family, Func<string, bool> show, JsonArray body) {
+        if (occasions is null) return;
+        body.Add(Text(occasions.Title, look, muted: true, size: "Small", weight: "Bolder"));
+        var count = family switch { WidgetFamily.Small => 1, WidgetFamily.Medium => 3, _ => 6 };
+        foreach (var item in occasions.Items.Take(count)) {
+            var date = show("other") ? $"{item.Date} · {item.OtherDate}" : item.Date;
+            var name = Text(item.Label, look, size: "Small", weight: "Bolder", wrap: family == WidgetFamily.Small);
+            body.Add(Spaced(Columns(name, show("when") ? Text(item.When, look, accent: item.DaysAway <= 1, size: "Small", end: true) : null), "Small"));
+            body.Add(Spaced(Text(date, look, muted: true, size: "Small", wrap: family == WidgetFamily.Small), "None"));
+        }
     }
 
     private static void MoonCard(WidgetMoonData? moon, Look look, WidgetFamily family, Func<string, bool> show, JsonArray body) {
