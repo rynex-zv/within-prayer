@@ -9,12 +9,13 @@ import "@fontsource/inter/700.css";
 import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 import "./styles.css";
-import "@/state/appStore";
+import { interfaceLabelsPayload } from "@/state/appStore";
 
 import { getRouter } from "./router";
 import { automationEnabled, latchAutomationRuntime } from "./automation/config";
 import { preloadBrowserBackend } from "./native/browserAppBackend";
 import { completeWebBoot, reportWebBoot } from "./native/webBoot";
+import { startDiagnostics } from "./diagnostics";
 
 const root = document.getElementById("app");
 
@@ -23,9 +24,24 @@ if (!root) {
 }
 
 async function startApplication() {
+  const preview = import.meta.env.DEV && import.meta.env.MODE === "store-preview" && window.location.hostname === "127.0.0.1"
+    ? await import("./storePreview")
+    : undefined;
+  if (preview?.isPreviewSettings()) {
+    createRoot(root!).render(<preview.StorePreviewSettings />);
+    completeWebBoot();
+    return;
+  }
+  if (preview?.isLockWidgetsPreview()) {
+    createRoot(root!).render(<preview.StoreLockWidgetsPreview />);
+    completeWebBoot();
+    return;
+  }
+
   if (!window.mauiWebber && window.location.protocol !== "file:" && window.location.hostname !== "app.prayadfree.local") {
     reportWebBoot("loading", undefined, "Initializing shared calculation engine");
-    await preloadBrowserBackend();
+    await preloadBrowserBackend(interfaceLabelsPayload(), preview?.isPreviewPage() ? preview.prepareStorePreview : undefined);
+    if (preview?.isPreviewPage()) await preview.prepareStorePreviewCalendar();
   }
 
   const shouldRunAutomation = import.meta.env.VITE_PRAY_AUTOMATION === "true" && automationEnabled();
@@ -33,12 +49,20 @@ async function startApplication() {
     latchAutomationRuntime();
   }
 
+  const router = getRouter(preview?.isPreviewPage() ? preview.previewRewrite : undefined);
   createRoot(root!).render(
     <StrictMode>
-      <RouterProvider router={getRouter()} />
+      <RouterProvider router={router} />
     </StrictMode>,
   );
   completeWebBoot();
+  // Opt-in crash and performance reports; installs nothing unless the person turned them on.
+  if (!preview) {
+    startDiagnostics({
+      bootMs: typeof performance !== "undefined" ? performance.now() : undefined,
+      subscribeRoute: (onRoute) => router.subscribe("onResolved", (event) => onRoute(event.toLocation.pathname)),
+    });
+  }
 
   if (shouldRunAutomation) {
     const { startAutomationRun } = await import("./automation/runner");

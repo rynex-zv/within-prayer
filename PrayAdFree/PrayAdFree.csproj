@@ -30,7 +30,7 @@
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>0.0.507</ApplicationDisplayVersion>
-		<ApplicationVersion>11</ApplicationVersion>
+		<ApplicationVersion>12</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -97,7 +97,13 @@
 		     first screen at ~1.1 s instead of ~1.25 s with the default profiled AOT. -->
 		<RunAOTCompilation>true</RunAOTCompilation>
 		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+		<!-- R8 instead of D8 only to write mapping.txt for Google Play (see Platforms/Android/proguard.cfg: no shrinking or renaming). -->
+		<AndroidLinkTool>r8</AndroidLinkTool>
 	</PropertyGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<ProguardConfiguration Include="Platforms\Android\proguard.cfg" />
+	</ItemGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Debug'">
 		<!-- Avoid stale Fast Deployment override folders causing launch crashes after adb/VS deploys. -->

@@ -16,6 +16,7 @@ import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { reportRenderCrash } from "@/diagnostics";
 import { AppShell } from "../components/AppShell";
 import { traceClientEvent } from "@/client/applicationClient";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -43,7 +44,10 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const getLabel = useAppLabels();
   const router = useRouter();
-  useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
+  useEffect(() => {
+    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportRenderCrash(error);
+  }, [error]);
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md text-center">

@@ -55,7 +55,7 @@ export async function verifyLocalUpdateBundle(dist){
     assert.deepEqual(failures,[],'Published assets must load from a downloaded file:// update');
     assert.ok(await page.locator('#app').evaluate(e=>e.childElementCount>0),'Application module must render from the local update');
     assert.ok(await page.evaluate(()=>[...document.styleSheets].some(s=>s.href?.includes('/assets/main-'))),'Lazy-loaded application CSS must load from the local update');
-    await page.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
+    await page.getByText('اللغة والمظهر',{exact:true}).waitFor();
     assert.ok(!(await page.locator('#app').innerText()).includes('Home screen'),'Old Arabic backend must not force new UI labels into English');
     const recovery=await browser.newPage();
     await recovery.addInitScript(()=>{
@@ -70,8 +70,11 @@ export async function verifyLocalUpdateBundle(dist){
     const windowsContext=await browser.newContext({serviceWorkers:'block'});
     await windowsContext.addInitScript(()=>{window.__testUpdateBase='https://native-updates.test/';});
     let updateChecks=0;
+    // Always newer than the bundle under test (a fixed number stops working once releases pass it).
+    const newer=String(Number(manifest.version)+1);
+    assert.ok(Number(newer)>1,'The update manifest must carry a numeric version');
     await windowsContext.route('https://native-updates.test/webber-manifest.json**',async route=>{
-      updateChecks++;await route.fulfill({json:{version:'900',displayVersion:'0.0.3.900'},headers:{'Access-Control-Allow-Origin':'*'}});
+      updateChecks++;await route.fulfill({json:{version:newer,displayVersion:`0.0.3.${newer}`},headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await windowsContext.addInitScript({content:`setTimeout(${installLegacyArabicBackend.toString()}, 3000);`});
     await windowsContext.route('https://app.prayadfree.local/**',async route=>{
@@ -89,8 +92,9 @@ export async function verifyLocalUpdateBundle(dist){
     await windowsPage.waitForFunction(()=>document.documentElement.lang==='ar',null,{timeout:15000});
     assert.ok(!(await windowsPage.locator('#app').innerText()).includes('404'),'Windows cold start must select hash routing before the native bridge arrives');
     await windowsPage.locator('[data-selector-name="side-tab:settings"]').click();
-    await windowsPage.getByText('الشاشة الرئيسية',{exact:true}).waitFor();
-    await windowsPage.getByRole('button',{name:/^الشاشة الرئيسية/}).click();
+    await windowsPage.getByText('اللغة والمظهر',{exact:true}).waitFor();
+    // Home is edited in place now (Home's Edit button); open the editor at its address.
+    await windowsPage.evaluate(()=>{location.hash='#/?edit=true';});
     await windowsPage.locator('[data-selector-name="feature:unavailable"]').waitFor();
     assert.ok((await windowsPage.locator('[data-selector-name="feature:unavailable"]').innerText()).includes('غير مدعومة'));
     assert.equal(await windowsPage.locator('.animate-pulse:visible').count(),0,'Unsupported Home backend must not leave a loading skeleton');
@@ -104,10 +108,10 @@ export async function verifyLocalUpdateBundle(dist){
     await windowsPage.setViewportSize({width:430,height:932});
     await windowsPage.locator('[data-selector-name="tab:settings"] [data-selector-name="update:badge"]').waitFor();
     if(process.env.PRAY_UPDATE_EVIDENCE) await windowsPage.screenshot({path:resolve(process.env.PRAY_UPDATE_EVIDENCE,'mobile-update-badge.png')});
-    await windowsPage.evaluate(()=>{
-      document.querySelector('meta[name="pray-web-version"]').content='0.0.3.900';
+    await windowsPage.evaluate((version)=>{
+      document.querySelector('meta[name="pray-web-version"]').content=`0.0.3.${version}`;
       document.dispatchEvent(new Event('visibilitychange'));
-    });
+    },newer);
     await windowsPage.waitForFunction(()=>!document.querySelector('[data-selector-name="update:badge"]'));
     assert.ok(updateChecks>1,'Resume must recheck and clear the badge after the new document is running');
     // Relative Vite assets must also work when a browser opens a nested route.

@@ -140,6 +140,7 @@ public sealed class WebCoreRpcDispatcher {
             "mauiWebber.setRemoteUrl" => SetRemoteUrl(GetString(payload, "url", _state.RemoteWebUrl)),
             "mauiWebber.pullRemote" => BrowserUnavailable(T("webRemotePullUnavailable")),
             "mauiWebber.useEmbedded" => BrowserUnavailable(T("webEmbeddedResetUnavailable")),
+            "mauiWebber.setKeepAfterAppUpdate" => BrowserUnavailable(T("webEmbeddedResetUnavailable")),
             _ => throw new InvalidOperationException($"No web core handler for \"{method}\".")
         };
         if (operationKind is RpcOperationKind.Command or RpcOperationKind.CompatibilityAdapter) {
@@ -241,7 +242,7 @@ public sealed class WebCoreRpcDispatcher {
         return section switch {
             "locations" => _location.Snapshot(CurrentLanguage),
             "theme" => _shell.ThemeSection(),
-            "adhan" or "notifications" or "alarmReminders" => _alerts.Snapshot(section, CurrentLanguage),
+            "adhan" or "notifications" or "alarmReminders" or "calendar" => _alerts.Snapshot(section, CurrentLanguage),
             "permissions" => PermissionsSnapshot(),
             "about" => AboutSnapshot(),
             null or "" => new { locations = SettingsSnapshot("locations"), theme = SettingsSnapshot("theme"), adhan = SettingsSnapshot("adhan") },
@@ -284,7 +285,10 @@ public sealed class WebCoreRpcDispatcher {
     private object RemoteUrlSnapshot() => new {
         url = _state.RemoteWebUrl,
         manifestUrl = BuildManifestUrl(_state.RemoteWebUrl),
-        lastPulledVersion = "browser"
+        lastPulledVersion = "browser",
+        // The browser has no app update that could replace its interface.
+        isCustom = false,
+        keepAfterAppUpdate = false
     };
 
     private object AboutSnapshot() => new {
@@ -315,7 +319,7 @@ public sealed class WebCoreRpcDispatcher {
     };
 
     private object PermissionItems() => WebCatalog.BrowserPermissionItems
-        .Select(item => new { id = item.Id, isGranted = false, title = item.Title, role = item.Role, description = item.Description, fallback = item.Fallback, status = item.Status, action = item.Action })
+        .Select(item => new { id = item.Id, isGranted = false, title = T(item.Title), role = item.Role, description = T(item.Description), fallback = T(item.Fallback), status = T(item.Status), action = T(item.Action) })
         .ToArray();
 
     /// <summary>Prayer calculation input: the shared settings with the effective UI language.</summary>

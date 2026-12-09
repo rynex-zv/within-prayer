@@ -46,7 +46,7 @@ public static class InterfaceLabelStore {
                 ["AlarmScreenTitle"] = "Prayer alarm", ["AlarmStopButton"] = "Stop", ["AlarmSnoozeButton"] = "Snooze",
                 ["AdhanPlaybackStopHint"] = "Adhan is playing. Tap Stop to silence.", ["Stop"] = "Stop", ["StopAdhan"] = "Stop adhan",
                 ["AdhanReminder"] = "Adhan reminder", ["Notification_PrayerTitle"] = "Prayer time: {0}",
-                ["Notification_PrayerBody"] = "It is time for {0}", ["TrayExitApp"] = "Exit app"
+                ["Notification_PrayerBody"] = "It is time for {0}", ["TrayExitApp"] = "Exit app", ["clockAm"] = "AM", ["clockPm"] = "PM"
             },
             ["ar"] = new Dictionary<string, string>(StringComparer.Ordinal) {
                 ["AppTitle"] = "في رحب الصلاة – رفيق المسلم", ["appShortTitle"] = "في رحب الصلاة",
@@ -55,7 +55,7 @@ public static class InterfaceLabelStore {
                 ["AlarmScreenTitle"] = "منبّه الصلاة", ["AlarmStopButton"] = "إيقاف", ["AlarmSnoozeButton"] = "تأخير",
                 ["AdhanPlaybackStopHint"] = "الأذان قيد التشغيل. اضغط إيقاف لكتمه.", ["Stop"] = "إيقاف", ["StopAdhan"] = "إيقاف الأذان",
                 ["AdhanReminder"] = "تذكير الأذان", ["Notification_PrayerTitle"] = "وقت الصلاة: {0}",
-                ["Notification_PrayerBody"] = "حان وقت {0}", ["TrayExitApp"] = "إغلاق البرنامج"
+                ["Notification_PrayerBody"] = "حان وقت {0}", ["TrayExitApp"] = "إغلاق البرنامج", ["clockAm"] = "ص", ["clockPm"] = "م"
             }
         };
 

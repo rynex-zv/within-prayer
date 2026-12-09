@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace PrayAdFree.Core.Models;
 
 [JsonConverter(typeof(JsonStringEnumConverter<WidgetTemplateKind>))]
-public enum WidgetTemplateKind { NextPrayer, DailyPrayer, Fasting, Tasbih, DateAndPrayer, QiblaBearing, Qada, QadaTap, QadaRemaining, QadaByPrayer, QadaPlan, QadaActivity, Ruler, SunPath, CalendarMonth, MoonPhase }
+public enum WidgetTemplateKind { NextPrayer, DailyPrayer, Fasting, Tasbih, DateAndPrayer, QiblaBearing, Qada, QadaTap, QadaRemaining, QadaByPrayer, QadaPlan, QadaActivity, Ruler, SunPath, CalendarMonth, MoonPhase, Occasions }
 
 [JsonConverter(typeof(JsonStringEnumConverter<WidgetDensity>))]
 public enum WidgetDensity { Auto, Compact, Standard, Detailed }

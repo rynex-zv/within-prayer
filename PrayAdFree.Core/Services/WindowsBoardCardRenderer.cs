@@ -107,7 +107,10 @@ public sealed class WindowsBoardCardRenderer {
                 SunPathCard(projection, look, family, nowUnixMilliseconds, Show, body);
                 break;
             case WidgetTemplateKind.CalendarMonth:
-                CalendarCard(projection.Calendar, look, Show, body);
+                CalendarCard(Show("hijri") == projection.MainCalendarIsHijri ? projection.HijriCalendar ?? projection.Calendar : projection.Calendar, look, Show, body);
+                break;
+            case WidgetTemplateKind.Occasions:
+                OccasionsCard(projection.Occasions, look, family, Show, body);
                 break;
             case WidgetTemplateKind.MoonPhase:
                 MoonCard(projection.Moon, look, family, Show, body);
@@ -341,7 +344,7 @@ public sealed class WindowsBoardCardRenderer {
 
     private static void CalendarCard(WidgetCalendarData? calendar, Look look, Func<string, bool> show, JsonArray body) {
         if (calendar is null || calendar.Days.Count == 0) return;
-        body.Add(Columns(Text(calendar.MonthTitle, look, size: "Small", weight: "Bolder"), show("hijri") ? Text(calendar.HijriTitle, look, muted: true, size: "Small", end: true) : null));
+        body.Add(Columns(Text(calendar.MonthTitle, look, size: "Small", weight: "Bolder"), show("other") ? Text(calendar.HijriTitle, look, muted: true, size: "Small", end: true) : null));
         var cells = new List<JsonObject>();
         if (show("weekdays")) {
             cells.AddRange(calendar.Weekdays.Select((name, index) => Text(name, look, accent: index == 5, muted: index != 5, size: "Small", weight: "Bolder", center: true)));
@@ -349,7 +352,8 @@ public sealed class WindowsBoardCardRenderer {
         for (var pad = 0; pad < calendar.Leading; pad++) cells.Add(Text(" ", look, size: "Small"));
         foreach (var day in calendar.Days) {
             var text = Text(day.Day.ToString(CultureInfo.InvariantCulture), look, size: "Small", weight: day.IsToday ? "Bolder" : "Default", center: true);
-            if (day.IsOccasion && !day.IsToday) text["color"] = "Warning";
+            if (day.IsOccasion && !day.IsToday) text["color"] = day.Kind == "remembrance" ? "Default" : "Warning";
+            if (day.IsOccasion && !day.IsToday && day.Kind == "remembrance") text["isSubtle"] = true;
             if (day.IsToday) text["color"] = look.AccentColor;
             cells.Add(text);
         }
@@ -404,6 +408,19 @@ public sealed class WindowsBoardCardRenderer {
             picture.Moon(WidgetPicture.Color.Parse("#EEF2F7"), WidgetPicture.Color.Parse("#3B4A5A"), x, y, s * 8, sky.MoonIllumination, sky.MoonWaxing, sky.Southern);
         }
         return picture.ToDataUrl();
+    }
+
+    /// <summary>The next occasions: name, date in the main calendar (and the other), how far away.</summary>
+    private static void OccasionsCard(WidgetOccasionsData? occasions, Look look, WidgetFamily family, Func<string, bool> show, JsonArray body) {
+        if (occasions is null) return;
+        body.Add(Text(occasions.Title, look, muted: true, size: "Small", weight: "Bolder"));
+        var count = family switch { WidgetFamily.Small => 1, WidgetFamily.Medium => 3, _ => 6 };
+        foreach (var item in occasions.Items.Take(count)) {
+            var date = show("other") ? $"{item.Date} · {item.OtherDate}" : item.Date;
+            var name = Text(item.Label, look, size: "Small", weight: "Bolder", wrap: family == WidgetFamily.Small);
+            body.Add(Spaced(Columns(name, show("when") ? Text(item.When, look, accent: item.DaysAway <= 1, size: "Small", end: true) : null), "Small"));
+            body.Add(Spaced(Text(date, look, muted: true, size: "Small", wrap: family == WidgetFamily.Small), "None"));
+        }
     }
 
     private static void MoonCard(WidgetMoonData? moon, Look look, WidgetFamily family, Func<string, bool> show, JsonArray body) {

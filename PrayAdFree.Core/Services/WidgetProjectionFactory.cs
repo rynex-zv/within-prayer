@@ -36,18 +36,18 @@ public sealed class WidgetProjectionFactory {
             GregorianDate = now.ToString("dddd, dd MMMM yyyy", culture),
             NextPrayerId = daily.NextPrayerId.ToString(),
             NextPrayerName = PrayerName(daily.NextPrayerId, normalizedLanguage),
-            NextPrayerTime = FormatClock(daily.NextPrayerTime, settings.ClockFormat, culture),
+            NextPrayerTime = FormatClock(daily.NextPrayerTime, settings.ClockFormat, culture, settings.Language),
             NextPrayerAtUnixMilliseconds = ToUnixMilliseconds(daily.NextPrayerTime, settings.Location.TimeZoneId),
             IsNextPrayerTomorrow = daily.IsNextPrayerTomorrow,
             PrayerRows = daily.Entries.Select(entry => new WidgetPrayerRow {
                 Id = entry.Prayer.ToString(),
                 Name = PrayerName(entry.Prayer, normalizedLanguage),
-                Time = FormatClock(entry.AdjustedTime, settings.ClockFormat, culture),
+                Time = FormatClock(entry.AdjustedTime, settings.ClockFormat, culture, settings.Language),
                 TargetUnixMilliseconds = ToUnixMilliseconds(entry.AdjustedTime, settings.Location.TimeZoneId),
                 IsNext = entry.IsNext
             }).ToArray(),
-            ImsakTime = FormatClock(fasting.ImsakTime, settings.ClockFormat, culture),
-            IftarTime = FormatClock(fasting.IftarTime, settings.ClockFormat, culture),
+            ImsakTime = FormatClock(fasting.ImsakTime, settings.ClockFormat, culture, settings.Language),
+            IftarTime = FormatClock(fasting.IftarTime, settings.ClockFormat, culture, settings.Language),
             FastingTargetName = fasting.IsIftarNext ? Text("iftar", normalizedLanguage) : Text("imsak", normalizedLanguage),
             FastingTargetAtUnixMilliseconds = ToUnixMilliseconds(fasting.NextTargetTime, settings.Location.TimeZoneId),
             TasbihPresetName = tasbihPresetName ?? "",
@@ -108,8 +108,8 @@ public sealed class WidgetProjectionFactory {
     } : prayer.ToString();
 
     /// <summary>The same clock text as the in-app Home (PrayerScheduleService): "06:27", or "6:27 AM" in 12-hour mode.</summary>
-    private static string FormatClock(DateTime value, ClockFormat format, CultureInfo culture) => format switch {
-        ClockFormat.TwelveHour => value.ToString("h:mm tt", CultureInfo.InvariantCulture),
+    private static string FormatClock(DateTime value, ClockFormat format, CultureInfo culture, string language) => format switch {
+        ClockFormat.TwelveHour => ClockText.TwelveHour(value, language),
         _ => value.ToString("HH:mm", CultureInfo.InvariantCulture)
     };
 

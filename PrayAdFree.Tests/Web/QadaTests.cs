@@ -418,7 +418,7 @@ public sealed class QadaTests {
     }
 
     [Fact]
-    public void Activity_counts_each_day_net_of_undo_for_the_last_26_weeks() {
+    public void Activity_counts_each_day_net_of_undo_for_the_last_53_weeks() {
         var service = NewService(out var repository);
         Run(service, "qada.addManual", new { counts = new { fajr = 100 } });
         new QadaService(repository, () => Now.AddDays(-3)).Execute("qada.pray", Json(new { counts = new { fajr = 4 } }), "en");
@@ -427,8 +427,8 @@ public sealed class QadaTests {
         Run(service, "qada.undo", new { entryId = tap.GetProperty("lastAction").GetProperty("entryId").GetString(), counts = new { fajr = 1 } });
         var activity = Run(service, "qada.getSnapshot", new { }).GetProperty("activity");
         var counts = activity.GetProperty("counts").EnumerateArray().Select(item => item.GetInt32()).ToArray();
-        Assert.Equal(QadaService.ActivityDays, counts.Length);
-        Assert.Equal(Now.AddDays(1 - QadaService.ActivityDays).ToString("yyyy-MM-dd"), activity.GetProperty("from").GetString());
+        Assert.Equal(QadaService.ActivityPageDays, counts.Length);
+        Assert.Equal(Now.AddDays(1 - QadaService.ActivityPageDays).ToString("yyyy-MM-dd"), activity.GetProperty("from").GetString());
         Assert.Equal(2, counts[^1]);
         Assert.Equal(4, counts[^4]);
         Assert.Equal(6, counts.Sum());

@@ -91,14 +91,11 @@ public sealed class BackendArchitectureTests {
     [Fact]
     public void Cache_eviction_preserves_authoritative_browser_repository_and_ui_state_is_memory_only() {
         var root = FindRepoRoot();
-        var reset = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "lib", "siteDataReset.ts"));
+        // The interface's cache reset button is gone (dc6c0e5); the native host still clears only its disk cache.
+        Assert.False(File.Exists(Path.Combine(root, "Pray.web", "src", "lib", "siteDataReset.ts")));
         var calendar = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "calendar.tsx"));
         var nativeHost = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberPage.cs"));
-        Assert.DoesNotContain("indexedDB", reset, StringComparison.Ordinal);
-        Assert.DoesNotContain("localStorage", reset, StringComparison.Ordinal);
-        Assert.DoesNotContain("clearIndexedDb", reset, StringComparison.Ordinal);
         Assert.DoesNotContain("localStorage", calendar, StringComparison.Ordinal);
-        Assert.Contains("clearCacheStorage", reset, StringComparison.Ordinal);
         Assert.DoesNotContain("DeleteAllData", nativeHost, StringComparison.Ordinal);
         Assert.DoesNotContain("AllWebsiteDataTypes", nativeHost, StringComparison.Ordinal);
         Assert.DoesNotContain("RemoveAllCookies", nativeHost, StringComparison.Ordinal);
@@ -165,6 +162,28 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("const DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === \"true\" && automationEnabled()", browserBackend, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Snapshots built before the program has the interface texts carry raw keys (the Home editor showed
+    /// "homeDevice_phone"). The browser's program starts every load without texts, so they go in before the bootstrap;
+    /// the apps keep theirs in a file, so there the bootstrap is fetched again right after new texts were sent.
+    /// </summary>
+    [Fact]
+    public void Interface_texts_reach_the_program_before_bootstrap_snapshots_are_used() {
+        var root = FindRepoRoot();
+        var browserBackend = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "browserAppBackend.ts"));
+        var store = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "state", "appStore.ts"));
+        var main = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "main.tsx"));
+
+        var setLabels = browserBackend.IndexOf("await executeOperation(\"app.setLabels\", labels);", StringComparison.Ordinal);
+        var bootstrap = browserBackend.IndexOf("preloadedBootstrap ??= await executeOperation(\"app.bootstrap\"", StringComparison.Ordinal);
+        Assert.True(setLabels > 0 && bootstrap > setLabels, "The browser preload must send the interface texts before it builds the bootstrap.");
+        Assert.Contains("preloadBrowserBackend(interfaceLabelsPayload()", main, StringComparison.Ordinal);
+
+        var send = store.IndexOf("await sendInterfaceLanguages();", StringComparison.Ordinal);
+        var refetch = store.IndexOf("await appClient.bootstrap<BootstrapResult>", send, StringComparison.Ordinal);
+        Assert.True(send > 0 && refetch > send, "After sending new texts, the bootstrap snapshots must be fetched again.");
+    }
+
     [Fact]
     public void Automatic_location_refresh_does_not_request_windows_gps() {
         var root = FindRepoRoot();
@@ -174,7 +193,7 @@ public sealed class BackendArchitectureTests {
         var shell = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "AppShell.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
         var prayerData = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "PrayerDataService.cs"));
-        var locationSettings = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.locations.tsx"));
+        var locationSettings = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
 
         Assert.Contains("resolveAutomaticLocationSource(permissions.location", adapter, StringComparison.Ordinal);
         Assert.Contains("if (permission === \"granted\") return \"gps\"", resumePolicy, StringComparison.Ordinal);
@@ -204,7 +223,7 @@ public sealed class BackendArchitectureTests {
         var adapter = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "native", "webPlatformAdapter.ts"));
         var store = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "state", "appStore.ts"));
         var today = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "index.tsx"));
-        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
+        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "PermissionsSection.tsx"));
         var onboarding = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "onboarding.tsx"));
         var shell = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "AppShell.tsx"));
 
@@ -230,14 +249,15 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Today_exposes_the_web_bundle_version_and_device_downloads_never_fail_silently() {
+    public void About_exposes_the_web_bundle_version_and_device_downloads_never_fail_silently() {
         var root = FindRepoRoot();
         var today = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "index.tsx"));
         var about = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.about.tsx"));
         var manifest = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "public", "downloads", "manifest.json"));
 
-        Assert.Contains("today:version", today, StringComparison.Ordinal);
-        Assert.Contains("useWebVersion", today, StringComparison.Ordinal);
+        Assert.DoesNotContain("today:version", today, StringComparison.Ordinal);
+        Assert.DoesNotContain("useWebVersion", today, StringComparison.Ordinal);
+        Assert.Contains("about:web-version", about, StringComparison.Ordinal);
         Assert.Contains("about:download-native-app-status", about, StringComparison.Ordinal);
         Assert.Contains("detectDevicePlatform", about, StringComparison.Ordinal);
         Assert.Contains("contentType.includes(\"html\")", about, StringComparison.Ordinal);
@@ -255,7 +275,7 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Android_native_version_has_one_visible_contract_across_project_manifest_and_downloads() {
+    public void Android_native_version_defaults_live_in_project_and_match_downloads() {
         var root = FindRepoRoot();
         var project = File.ReadAllText(Path.Combine(root, "PrayAdFree", "PrayAdFree.csproj"));
         var androidManifest = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Platforms", "Android", "AndroidManifest.xml"));
@@ -267,8 +287,8 @@ public sealed class BackendArchitectureTests {
         var code = defaults.SelectMany(group => group.Elements("ApplicationVersion")).Single().Value;
         Assert.True(Version.TryParse(version, out _));
         Assert.True(int.TryParse(code, out var versionCode) && versionCode > 0);
-        Assert.Contains($"android:versionCode=\"{code}\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains($"android:versionName=\"{version}\"", androidManifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("android:versionCode=", androidManifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("android:versionName=", androidManifest, StringComparison.Ordinal);
         using var downloads = System.Text.Json.JsonDocument.Parse(downloadManifest.TrimStart('\uFEFF'));
         var android = downloads.RootElement.GetProperty("files").EnumerateArray()
             .Single(file => file.GetProperty("platform").GetString() == "android");
@@ -280,7 +300,7 @@ public sealed class BackendArchitectureTests {
     public void Native_custom_adhan_import_requires_a_name_and_returns_the_confirmed_projection() {
         var root = FindRepoRoot();
         var backend = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
-        var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.adhan.tsx"));
+        var route = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "AdhanSoundLibrary.tsx"));
 
         Assert.Contains("PromptForCustomAdhanSoundNameAsync", backend, StringComparison.Ordinal);
         Assert.Contains("CustomAdhanNamePrompt", backend, StringComparison.Ordinal);
@@ -315,10 +335,10 @@ public sealed class BackendArchitectureTests {
     [Fact]
     public void Platform_specific_settings_projections_are_total_and_mobile_safe() {
         var root = FindRepoRoot();
-        var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.locations.tsx"));
-        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.permissions.tsx"));
-        var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.notifications.tsx"));
-        var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.tasbih.tsx"));
+        var locations = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "LocationSheet.tsx"));
+        var permissions = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "PermissionsSection.tsx"));
+        var notifications = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "components", "alerts", "NotificationSections.tsx"));
+        var tasbih = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "tasbih_.edit.tsx"));
         var native = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
 
         Assert.Contains("Array.isArray(data.countries)", locations, StringComparison.Ordinal);
@@ -412,7 +432,7 @@ public sealed class BackendArchitectureTests {
         var normalizedPlayback = playback.ReplaceLineEndings("\n");
 
         Assert.Contains("ResolvePrayerEffectiveSoundKey", sounds, StringComparison.Ordinal);
-        Assert.Contains("ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings?.SoundKey)", scheduling, StringComparison.Ordinal);
+        Assert.Contains("ResolvePrayerEffectiveSoundKey(settings.Notifications, overrideSettings.AlertSoundKey())", scheduling, StringComparison.Ordinal);
         Assert.Contains("ReturningData = openAlarmScreen", scheduling, StringComparison.Ordinal);
         Assert.Contains("AdhanAlarmPayload.Build(item.Prayer, effectiveSoundKey, item.Time, item.Time)", scheduling, StringComparison.Ordinal);
         Assert.DoesNotContain("ReturningData = isSilent", scheduling, StringComparison.Ordinal);
@@ -480,7 +500,21 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Alarm_uses_the_main_react_webview_and_inactive_route_stays_on_alarm_page() {
+    public void Compass_relay_never_piles_up_unanswered_scripts_and_stops_while_hidden() {
+        // 25,000 unanswered sample scripts filled Android's JNI global reference table (51,200) and killed the app.
+        var root = FindRepoRoot();
+        var webber = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberPage.cs"));
+        var heading = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "domains", "qibla", "useLiveHeading.ts"));
+
+        Assert.Contains("if (Volatile.Read(ref _sensorStalled) is { IsCompleted: false }) return;", webber, StringComparison.Ordinal);
+        Assert.Contains("Volatile.Write(ref _sensorStalled, send);", webber, StringComparison.Ordinal);
+        Assert.Contains("ResumeSensorDispatch(null);", webber, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener(\"visibilitychange\", onVisibility);", heading, StringComparison.Ordinal);
+        Assert.Contains("void executeCommand(\"qibla.stopSensor\");", heading, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Alarm_uses_the_main_react_webview_and_inactive_route_hands_over_to_today_after_a_fresh_check() {
         var root = FindRepoRoot();
         var playback = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "AdhanPlaybackService.cs"));
         var backend = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Services", "WebAppRpcHandler.cs"));
@@ -500,7 +534,9 @@ public sealed class BackendArchitectureTests {
         Assert.DoesNotContain("PushModalAsync", playback, StringComparison.Ordinal);
         Assert.Contains("public async Task<bool> NavigateToRouteAsync", webber, StringComparison.Ordinal);
         Assert.DoesNotContain("navigate({ to: \"/\", replace: true })", alarm, StringComparison.Ordinal);
-        Assert.Contains("data-selector-name=\"alarm:inactive\"", alarm, StringComparison.Ordinal);
+        Assert.Contains("if (!data.isActive) return <Navigate to=\"/\" replace />;", alarm, StringComparison.Ordinal);
+        // Only after the first fresh snapshot: a cached inactive one must never send a just-started adhan away.
+        Assert.True(alarm.IndexOf("!entryRefreshComplete", StringComparison.Ordinal) < alarm.IndexOf("<Navigate to=\"/\"", StringComparison.Ordinal));
         Assert.Contains("entryRefreshComplete", alarm, StringComparison.Ordinal);
         Assert.Contains("alarmActiveRef.current", alarm, StringComparison.Ordinal);
         Assert.Contains("void poll();", alarm, StringComparison.Ordinal);

@@ -219,18 +219,23 @@ namespace Pray_Ad_Free {
         }
 
         private void RegisterExceptionHandlers() {
+            // Each crash is also kept as a small file (NativeCrashStore) for the opt-in diagnostic reports.
             AppDomain.CurrentDomain.UnhandledException += (_, args) => {
-                if (args.ExceptionObject is Exception exception) {
-                    _logger.LogException(exception, "AppDomain.UnhandledException");
-                } else {
-                    _logger.LogException(new Exception("Unknown unhandled exception"), "AppDomain.UnhandledException");
-                }
+                var exception = args.ExceptionObject as Exception ?? new Exception("Unknown unhandled exception");
+                _logger.LogException(exception, "AppDomain.UnhandledException");
+                NativeCrashStore.Save(exception, "AppDomain.UnhandledException", fatal: args.IsTerminating);
             };
 
             TaskScheduler.UnobservedTaskException += (_, args) => {
                 _logger.LogException(args.Exception, "TaskScheduler.UnobservedTaskException");
+                NativeCrashStore.Save(args.Exception, "TaskScheduler.UnobservedTaskException", fatal: false);
                 args.SetObserved();
             };
+#if ANDROID
+            Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, args) => {
+                NativeCrashStore.Save(args.Exception, "Android.UnhandledException", fatal: true);
+            };
+#endif
         }
 
         private AppSettings LoadSettingsSafe() {

@@ -20,7 +20,12 @@ export type QiblaSensorParams = {
 };
 
 export type LiveHeadingStatus = "searching" | "live" | "calibrate" | "unsupported" | "permission";
-export type LiveHeading = { heading: number | null; status: LiveHeadingStatus; requestPermission: () => Promise<void> };
+export type LiveHeading = {
+  heading: number | null;
+  status: LiveHeadingStatus;
+  chargerConnected: boolean;
+  requestPermission: () => Promise<void>;
+};
 
 type Sample = DeviceHeading & { reference: HeadingReference; accuracy: number | null };
 type SensorEventDetail =
@@ -40,6 +45,7 @@ type OrientationSensorConstructor = new (options: { frequency: number; reference
 export function useLiveHeading(enabled: boolean, declination: number, params: QiblaSensorParams | undefined): LiveHeading {
   const [heading, setHeading] = useState<number | null>(null);
   const [status, setStatus] = useState<LiveHeadingStatus>("searching");
+  const [chargerConnected, setChargerConnected] = useState(false);
   const [permissionNonce, setPermissionNonce] = useState(0);
   const declinationRef = useRef(declination);
   declinationRef.current = declination;
@@ -63,6 +69,7 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     if (!enabled) {
       setHeading(null);
       setStatus("searching");
+      setChargerConnected(false);
       return;
     }
 
@@ -110,6 +117,13 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     cleanups.push(() => window.clearInterval(watchdog));
     lastSampleAt = performance.now();
 
+    const onPowerSourceChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ type: string; payload?: { chargerConnected?: boolean } }>).detail;
+      if (detail?.type === "qibla.power") setChargerConnected(detail.payload?.chargerConnected === true);
+    };
+    window.addEventListener("mauiwebber:app-event", onPowerSourceChanged);
+    cleanups.push(() => window.removeEventListener("mauiwebber:app-event", onPowerSourceChanged));
+
     if (nativeBackendReady()) {
       const onSensor = (event: Event) => {
         const detail = (event as CustomEvent<SensorEventDetail>).detail;
@@ -132,7 +146,19 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
       };
       window.addEventListener("mauiwebber:sensor", onSensor);
       void executeCommand("qibla.startSensor");
+      // The compass runs only while the page can be seen: left on in the background it kept sending samples the
+      // paused page could not take (and used battery). Back in view it starts again; the watchdog gets a fresh start.
+      const onVisibility = () => {
+        if (document.visibilityState === "hidden") {
+          void executeCommand("qibla.stopSensor");
+        } else {
+          lastSampleAt = performance.now();
+          void executeCommand("qibla.startSensor");
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibility);
       cleanups.push(() => {
+        document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("mauiwebber:sensor", onSensor);
         void executeCommand("qibla.stopSensor");
       });
@@ -147,7 +173,7 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     };
   }, [enabled, timeConstantMs, deadbandDegrees, calibrateAbove, unavailableAfterMs, permissionNonce]);
 
-  return { heading, status, requestPermission };
+  return { heading, status, chargerConnected, requestPermission };
 }
 
 function attachBrowserSources(accept: (sample: Sample) => void, cleanups: Array<() => void>): void {

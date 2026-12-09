@@ -7,7 +7,6 @@ import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation
 import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
-import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { AdhanSoundBar } from "./AdhanSoundBar";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
@@ -16,7 +15,7 @@ const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"]
 /** Routes without app navigation (full-screen flows). */
 const CHROMELESS_ROUTES = ["/onboarding", "/alarm", "/widget-companion"];
 /** Routes whose layout uses the whole window width on large screens; the rest stay at a readable width. */
-const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings/home"];
+const FULL_WIDTH_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada"];
 const INSPECTABLE_ROUTES = [
   "/",
   "/calendar",
@@ -24,15 +23,24 @@ const INSPECTABLE_ROUTES = [
   "/tasbih",
   "/qada",
   "/qada/session",
+  "/qada/add",
+  "/qada/plan",
+  "/qada/history",
+  "/qada/settings",
   "/settings",
+  // Old addresses of pages that moved (native links and scripts still use them): each redirects to the new place.
   "/settings/home",
+  "/settings/tasbih",
+  "/settings/alarms",
   "/settings/locations",
   "/settings/theme",
   "/settings/adhan",
   "/settings/notifications",
   "/settings/permissions",
-  "/settings/alarms",
-  "/settings/tasbih",
+  "/settings/alerts",
+  "/tasbih/edit",
+  "/alarm/adhkar",
+  "/settings/adhkar",
   "/settings/about",
   "/settings/credits",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets" as const] : []),
@@ -366,7 +374,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : holdPage ? null : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
           </div>
         </main>
-        <ShakeDataResetButton />
         {showTabs ? <BottomTabs labels={languageProxy} /> : null}
       </div>
     </div>

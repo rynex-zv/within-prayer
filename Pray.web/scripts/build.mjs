@@ -7,6 +7,7 @@ import { writePrivacyPage } from './write-privacy-page.mjs';
 
 const args = new Set(process.argv.slice(2));
 const phone = args.has('--phone');
+const stageOnly = args.has('--stage-only');
 // --love: Lovable-managed build. Skips native manifest and MAUI asset sync;
 // emits to Pray.web/.lovable-dist (gitignored) so it doesn't
 // clash with the local dist/ used by the desktop/phone shells.
@@ -380,7 +381,7 @@ await run('node', ['scripts/generate-manifest.mjs', ...(phone ? ['--phone'] : []
 if (!phone) {
   await writePrivacyPage(resolve(process.cwd(), distDir, 'privacy.html'));
 }
-if (!love) {
+if (!love && (!stageOnly || phone)) {
   await run('node', ['scripts/sync-maui-assets.mjs', ...(phone ? ['--phone'] : [])]);
 }
 if (!phone && !love) {
@@ -388,6 +389,6 @@ if (!phone && !love) {
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-legacy-windows-update.mjs']);
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-native-update-monitor.mjs']);
   await run(process.execPath, ['scripts/test-update-integrity.mjs']);
-  await publishWebBundle(distDir, 'dist');
+  if (!stageOnly) await publishWebBundle(distDir, 'dist');
 }
 writeFileSync(buildStampPath, new Date().toISOString());
