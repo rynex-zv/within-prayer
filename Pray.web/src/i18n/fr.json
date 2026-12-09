@@ -1262,7 +1262,5 @@
   "occasionKind_season": "Début de période",
   "calOccasionEve": "Commence au Maghrib de ce jour",
   "calMonthOccasions": "Occasions du mois",
-  "calTradition_sunni": "Occasions sunnites · selon votre méthode de calcul",
-  "calTradition_shia": "Occasions chiites · selon votre méthode de calcul",
   "widgetPiece_CalendarMonth_other": "Mois dans l'autre calendrier"
 }
