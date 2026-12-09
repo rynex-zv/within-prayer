@@ -121,6 +121,9 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
   const [anim, setAnim] = useState<Anim>({ from: count, to: count, t: 1, offset: 0 });
   /** How far a sideways drag has carried the bead under the finger toward the bead opposite (0 to 1). */
   const [drag, setDrag] = useState(0);
+  /** How far the whole strand has been pulled along the string by a drag the other way, or while beads are moving. */
+  const [follow, setFollow] = useState(0);
+  const followRaf = useRef(0);
 
   const raf = useRef(0);
   const releaseStart = useRef(0);
@@ -208,7 +211,7 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     if (!running.current) startNext();
   }, [count]);
 
-  useEffect(() => () => { cancelAnimationFrame(raf.current); cancelAnimationFrame(dragRaf.current); window.clearTimeout(dragClear.current); }, []);
+  useEffect(() => () => { cancelAnimationFrame(followRaf.current); cancelAnimationFrame(raf.current); cancelAnimationFrame(dragRaf.current); window.clearTimeout(dragClear.current); }, []);
 
   // Every tap counts: taps that arrive while one is in flight are queued and sent in order.
   const incrementOnce = async () => {
@@ -294,6 +297,7 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
         s = atContact + (s1 - atContact) * pushOut(p2);
       }
     }
+    s += follow;
     const p = pos(s, lift);
     const rotate = kind === "bead" ? "" : ` rotate(${p.deg.toFixed(2)})`;
     beads.push({ id, kind, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})${rotate} scale(${(geo.scale * grow).toFixed(3)})` });
@@ -321,14 +325,34 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     if (!p) return;
     p.dx = e.clientX - p.x;
     p.dy = e.clientY - p.y;
-    // A sideways drag carries only the bead under the finger toward the bead opposite; the strand stays where it is.
     cancelAnimationFrame(dragRaf.current);
-    setDrag(Math.abs(p.dx) > Math.abs(p.dy) ? clamp((-p.dx * direction) / geo.gap, 0, 1) : 0);
+    cancelAnimationFrame(followRaf.current);
+    const along = Math.abs(p.dx) > Math.abs(p.dy) ? p.dx * direction : 0;
+    if (along < 0 && !running.current) {
+      // Toward the counted beads: only the bead under the finger is carried toward the bead opposite.
+      setDrag(clamp(-along / geo.gap, 0, 1));
+      setFollow(0);
+    } else {
+      // The other way, or while beads are still moving: the strand gives a little under the finger, as beads do.
+      setDrag(0);
+      setFollow(clamp(along * 0.6, -geo.d * 0.6, geo.d * 0.6));
+    }
   };
   const handlePointerUp = () => {
     const p = pointer.current;
     pointer.current = null;
     const counted = !!p && Math.max(Math.abs(p.dx), Math.abs(p.dy)) > SWIPE_THRESHOLD;
+    // A strand pulled by the finger springs back to its place.
+    const pulled = follow;
+    if (pulled !== 0) {
+      const f0 = performance.now();
+      const springBack = (time: number) => {
+        const k = clamp01((time - f0) / 260);
+        setFollow(pulled * (1 - easeOut(k)));
+        if (k < 1) followRaf.current = requestAnimationFrame(springBack);
+      };
+      followRaf.current = requestAnimationFrame(springBack);
+    }
     if (counted) {
       ignoreNextClick.current = true;
       // Keep the bead where the finger left it; the count's stroke picks it up from there.
