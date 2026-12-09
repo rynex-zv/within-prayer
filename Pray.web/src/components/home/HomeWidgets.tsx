@@ -582,10 +582,15 @@ export function QiblaWidget(_: WidgetProps) {
 
 type CalendarDay = { sourceDate: string; weekday: number; dayNumber: number; hijriDay: number; isToday?: boolean; occasionKey?: string | null; occasionKind?: string | null };
 type HomeGrid = { title: string; otherTitle: string; weekdays: string[]; weekdaysLong: string[]; leading: number; days: { day: number; isToday: boolean; isOccasion: boolean; kind: string }[] };
-type CalendarSnapshot = { selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[]; homeMonth?: { gregorian: HomeGrid; hijri: HomeGrid } | null };
+type UpcomingOccasion = { label: string; kind: string; eve: boolean; date: string; otherDate: string; weekday: string; daysAway: number; when: string };
+type CalendarSnapshot = {
+  selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[];
+  homeMonth?: { gregorian: HomeGrid; hijri: HomeGrid; mainIsHijri?: boolean; upcoming?: UpcomingOccasion[] } | null;
+};
 
 /**
- * This month, Hijri by default ("hijri" piece off: the Gregorian month), with the other calendar's months beside it.
+ * This month in the main calendar of the calendar settings ("hijri" piece, shown as "main calendar", off: the other
+ * calendar), with the other calendar's months beside it.
  * Core sends it as homeMonth so the card stays on today's month while the Calendar page browses others; a program
  * built before that sends only the browsed month, which is then shown as before.
  */
@@ -594,7 +599,7 @@ export function CalendarMonthWidget(_: WidgetProps) {
   const show = useShow();
   const { data } = useProjection<CalendarSnapshot>("calendar.getSnapshot");
   const grid: HomeGrid | null = data?.homeMonth
-    ? (show("hijri") ? data.homeMonth.hijri : data.homeMonth.gregorian)
+    ? (show("hijri") === (data.homeMonth.mainIsHijri ?? true) ? data.homeMonth.hijri : data.homeMonth.gregorian)
     : data?.days?.length ? {
       title: data.selectedMonth,
       otherTitle: data.hijriMonthLabel,
@@ -631,6 +636,45 @@ export function CalendarMonthWidget(_: WidgetProps) {
             {day?.isOccasion && !day.isToday ? <span className={cn("absolute bottom-0.5 h-0.5 w-3 rounded-full", occasionTone(day.kind).bar)} /> : null}
           </span>
         ))}
+      </div>
+    </WidgetFrame>
+  );
+}
+
+// ---------- Occasions ----------
+
+/** The next occasions (of the chosen traditions), dated in the main calendar first; as many as the card has room for. */
+export function OccasionsWidget({ width, height }: WidgetProps) {
+  const L = useAppLabels();
+  const show = useShow();
+  const { data } = useProjection<CalendarSnapshot>("calendar.getSnapshot");
+  const items = data?.homeMonth?.upcoming;
+  if (!items) return <WidgetSkeleton label={L("homeWidget_occasions")} />;
+  const room = height >= 2 ? (width >= 2 ? 4 : 3) : width >= 2 ? 2 : 1;
+  const single = room === 1;
+  return (
+    <WidgetFrame label={L("homeWidget_occasions")} className="gap-2">
+      <SheetLink to="/calendar" label={L("homeWidget_occasions")} selectorName="home:occasions-open" />
+      <span className="text-xs font-semibold text-muted-foreground">{L("homeWidget_occasions")}</span>
+      {items.length === 0 ? <span className="text-sm text-muted-foreground">—</span> : null}
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-2", single ? "justify-center" : "justify-start")}>
+        {items.slice(0, room).map((item, index) => {
+          const tone = occasionTone(item.kind);
+          return (
+            <div key={`${item.label}:${item.date}:${index}`} className="flex min-w-0 items-stretch gap-2" data-selector-name="home:occasion">
+              <span className={cn("w-1 shrink-0 rounded-full", tone.bar)} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className={cn("truncate font-semibold", single ? "text-base" : "text-sm")}>{item.label}</span>
+                  {show("when") ? <span className={cn("shrink-0 text-xs font-semibold", item.daysAway <= 1 ? "text-primary" : "text-muted-foreground")}>{item.when}</span> : null}
+                </div>
+                <span className="truncate text-xs text-muted-foreground" dir="auto">
+                  {item.date}{show("other") ? ` · ${item.otherDate}` : ""}
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </WidgetFrame>
   );
@@ -729,6 +773,7 @@ export const HOME_WIDGET_FOR_TEMPLATE: Record<WidgetTemplate, string> = {
   SunPath: "sunPath",
   CalendarMonth: "calendarMonth",
   MoonPhase: "moonPhase",
+  Occasions: "occasions",
 };
 
 export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
@@ -748,4 +793,5 @@ export const HOME_WIDGETS: Record<string, ComponentType<WidgetProps>> = {
   qibla: QiblaWidget,
   calendarMonth: CalendarMonthWidget,
   moonPhase: MoonPhaseWidget,
+  occasions: OccasionsWidget,
 };

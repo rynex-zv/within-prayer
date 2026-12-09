@@ -100,7 +100,8 @@ public sealed class WidgetProfileService {
         Card(WidgetTemplateKind.Ruler, "homeWidget_ruler"),
         Card(WidgetTemplateKind.SunPath, "homeWidget_sunPath"),
         Card(WidgetTemplateKind.CalendarMonth, "homeWidget_calendarMonth"),
-        Card(WidgetTemplateKind.MoonPhase, "homeWidget_moonPhase")
+        Card(WidgetTemplateKind.MoonPhase, "homeWidget_moonPhase"),
+        Card(WidgetTemplateKind.Occasions, "homeWidget_occasions")
     ];
 
     public WidgetProfileDocument Snapshot() { lock (_sync) return _document; }

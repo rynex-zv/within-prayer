@@ -44,7 +44,7 @@ public sealed record PrayerAlertPlatform(
 /// Formerly the browser stored these sections as raw UI JSON and the native host had its own implementation.
 /// </summary>
 public sealed class PrayerAlertSettingsService {
-    public static readonly string[] Sections = ["adhan", "notifications", "alarmReminders"];
+    public static readonly string[] Sections = ["adhan", "notifications", "alarmReminders", "calendar"];
     private static readonly PrayerId[] AlertPrayers = [PrayerId.Fajr, PrayerId.Dhuhr, PrayerId.Asr, PrayerId.Maghrib, PrayerId.Isha];
     public const string DefaultSoundKey = "adhan_default";
     public const string SilentSoundKey = "adhan_silent";
@@ -65,7 +65,8 @@ public sealed class PrayerAlertSettingsService {
             "offsets", "fasting", "imsakReminders", "iftarReminders", "clockFormat"],
         ["notifications"] = ["enableAdhan", "mobilePrimaryAdhanType", "vibration", "hideOnCloseWindows", "runBackgroundServiceWindows",
             "minutesBefore", "vibrationStrength", "vibrationPattern", "reminderScope", "reminderPrayer", "reminders"],
-        ["alarmReminders"] = ["builtIn", "userReminders"]
+        ["alarmReminders"] = ["builtIn", "userReminders"],
+        ["calendar"] = ["traditions", "main", "alerts"]
     };
 
     public object Snapshot(string section, string language) {
@@ -74,6 +75,7 @@ public sealed class PrayerAlertSettingsService {
             "adhan" => Adhan(settings, language),
             "notifications" => Notifications(settings, language),
             "alarmReminders" => AlarmReminders(settings, language),
+            "calendar" => CalendarSection(settings),
             _ => throw new ArgumentException($"Unknown settings section '{section}'.", nameof(section))
         };
     }
@@ -98,8 +100,48 @@ public sealed class PrayerAlertSettingsService {
         "adhan" => ApplyAdhan(settings, patch),
         "notifications" => settings with { Notifications = ApplyNotifications(settings.Notifications, patch) },
         "alarmReminders" => settings with { AlarmReminders = ApplyAlarmReminders(settings.AlarmReminders, patch) },
+        "calendar" => settings with { Calendar = ApplyCalendar(settings.Calendar, patch) },
         _ => throw new ArgumentException($"Unknown settings section '{section}'.", nameof(section))
     };
+
+    // ---------------------------------------------------------------- calendar
+
+    /// <summary>The Calendar page's settings: chosen traditions (empty = from the calculation method), main calendar, alerts.</summary>
+    private static object CalendarSection(AppSettings settings) {
+        var calendar = settings.Calendar ?? new CalendarSettings();
+        return new {
+            traditions = calendar.Traditions.Where(System.Enum.IsDefined).Distinct().Select(Lower).ToArray(),
+            methodTradition = Lower(IslamicOccasionCatalog.TraditionOf(settings)),
+            effectiveTraditions = IslamicOccasionCatalog.TraditionsOf(settings).Select(Lower).ToArray(),
+            main = Lower(calendar.Main),
+            alerts = Lower(calendar.Alerts)
+        };
+    }
+
+    private static string Lower<T>(T value) where T : struct, System.Enum => value.ToString().ToLowerInvariant();
+
+    private static CalendarSettings ApplyCalendar(CalendarSettings? current, JsonElement patch) {
+        var next = current ?? new CalendarSettings();
+        if (patch.TryGetProperty("traditions", out var traditions)) {
+            if (traditions.ValueKind != JsonValueKind.Array) throw new ArgumentException("calendar.traditions must be a list.", "value");
+            var list = new List<OccasionTradition>();
+            foreach (var item in traditions.EnumerateArray()) {
+                if (item.ValueKind != JsonValueKind.String || !System.Enum.TryParse<OccasionTradition>(item.GetString(), true, out var tradition) || !System.Enum.IsDefined(tradition)) {
+                    throw new ArgumentException($"Unknown occasion tradition '{item}'.", "value");
+                }
+                if (!list.Contains(tradition)) list.Add(tradition);
+            }
+            next = next with { Traditions = list };
+        }
+        if (patch.TryGetProperty("main", out var main)) next = next with { Main = ParseEnum<MainCalendar>(main, "calendar.main") };
+        if (patch.TryGetProperty("alerts", out var alerts)) next = next with { Alerts = ParseEnum<OccasionAlertMode>(alerts, "calendar.alerts") };
+        return next;
+    }
+
+    private static T ParseEnum<T>(JsonElement value, string name) where T : struct, System.Enum =>
+        value.ValueKind == JsonValueKind.String && System.Enum.TryParse<T>(value.GetString(), true, out var parsed) && System.Enum.IsDefined(parsed)
+            ? parsed
+            : throw new ArgumentException($"Invalid {name} '{value}'.", "value");
 
     // ---------------------------------------------------------------- projections
 

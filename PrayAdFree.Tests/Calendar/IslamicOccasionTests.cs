@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using PrayAdFree.Core.Models;
 using PrayAdFree.Core.Services;
 
@@ -41,6 +42,67 @@ public sealed class IslamicOccasionTests {
         Assert.Equal(["qadr_23"], Ids(OccasionTradition.Shia, Date(1447, 9, 22)));
         // Sunni: 27 Rajab is the eve of nothing, the 26th the eve of the Isra.
         Assert.Contains("isra_miraj", Ids(OccasionTradition.Sunni, Date(1448, 7, 26)));
+    }
+
+    [Fact]
+    public void TheDaysOfAshuraLastFromTheFirstToTheTenth() {
+        for (var day = 1; day <= 9; day++) {
+            var item = _catalog.Days([OccasionTradition.Shia], Date(1448, 1, day)).Single(o => o.Occasion.Id == "ashura_days");
+            Assert.Equal(day, item.N);
+            Assert.Equal($"Days of Ashura · day {day}", item.Label("en"));
+        }
+        Assert.Equal(["ashura"], Ids(OccasionTradition.Shia, Date(1448, 1, 10)));
+        Assert.Empty(Ids(OccasionTradition.Shia, Date(1448, 1, 11)));
+        // The ninth is not called Tasu'a; Sunni keep its fast.
+        Assert.Equal("occasion_muharram_9_fast", _catalog.On(OccasionTradition.Sunni, Date(1448, 1, 9)).Single().LabelKey);
+    }
+
+    [Fact]
+    public void SeveralTraditionsShowEachOnceAndBothOwnDays() {
+        var both = new[] { OccasionTradition.Sunni, OccasionTradition.Shia };
+        var eid = _catalog.Days(both, Date(1447, 10, 1)).Select(o => o.Occasion.Id).ToArray();
+        Assert.Equal(["eid_fitr"], eid);
+        Assert.Contains(_catalog.Days(both, Date(1447, 12, 18)), o => o.Occasion.Id == "ghadir");
+        Assert.Contains(_catalog.Days(both, Date(1448, 3, 12)), o => o.Occasion.Id == "mawlid");
+        Assert.Contains(_catalog.Days(both, Date(1448, 3, 17)), o => o.Occasion.Id == "mawlid");
+        // A chosen list wins over the calculation method; none chosen follows it.
+        var settings = new AppSettings { Method = CalculationMethod.Jafari };
+        Assert.Equal([OccasionTradition.Shia], IslamicOccasionCatalog.TraditionsOf(settings));
+        Assert.Equal(both, IslamicOccasionCatalog.TraditionsOf(settings with { Calendar = new CalendarSettings { Traditions = [.. both] } }));
+    }
+
+    [Fact]
+    public void AlertsComeOnTheDayAndNightsAtMaghrib() {
+        PrayerDay Day(DateOnly date) => new() {
+            Date = date, TimeZoneId = "UTC", Hijri = new HijriDate(),
+            Timings = new PrayerTimings { Maghrib = date.ToDateTime(new TimeOnly(18, 12)) }
+        };
+        var settings = new AppSettings { Method = CalculationMethod.MuslimWorldLeague };
+        Assert.Empty(_catalog.Alerts(settings, Day(Date(1447, 10, 1)), "en"));
+        settings = settings with { Calendar = new CalendarSettings { Alerts = OccasionAlertMode.Vibrate } };
+        var eid = _catalog.Alerts(settings, Day(Date(1447, 10, 1)), "en").Single();
+        Assert.Equal(new TimeOnly(9, 0), TimeOnly.FromDateTime(eid.Time));
+        Assert.Equal(OccasionAlertMode.Vibrate, eid.Mode);
+        var qadr = _catalog.Alerts(settings, Day(Date(1447, 9, 26)), "en").Single();
+        Assert.Equal(new TimeOnly(18, 12), TimeOnly.FromDateTime(qadr.Time));
+        // Several days: only the first one notifies.
+        var shia = settings with { Calendar = settings.Calendar with { Traditions = [OccasionTradition.Shia] } };
+        Assert.Single(_catalog.Alerts(shia, Day(Date(1448, 1, 1)), "en"), a => a.Title.StartsWith("Days of Ashura"));
+        Assert.Empty(_catalog.Alerts(shia, Day(Date(1448, 1, 2)), "en"));
+    }
+
+    [Fact]
+    public void CalendarSettingsArePatchedAndChecked() {
+        JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+        var settings = PrayerAlertSettingsService.Apply("calendar", new AppSettings(), Json("""{"traditions":["shia","sunni"],"main":"gregorian","alerts":"sound"}"""));
+        Assert.Equal([OccasionTradition.Shia, OccasionTradition.Sunni], settings.Calendar.Traditions);
+        Assert.Equal(MainCalendar.Gregorian, settings.Calendar.Main);
+        Assert.Equal(OccasionAlertMode.Sound, settings.Calendar.Alerts);
+        settings = PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":[]}"""));
+        Assert.Empty(settings.Calendar.Traditions);
+        Assert.Equal(MainCalendar.Gregorian, settings.Calendar.Main);
+        Assert.Throws<ArgumentException>(() => PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"alerts":"loud"}""")));
+        Assert.Throws<ArgumentException>(() => PrayerAlertSettingsService.Apply("calendar", settings, Json("""{"traditions":["ismaili"]}""")));
     }
 
     [Theory]

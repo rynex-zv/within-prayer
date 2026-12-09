@@ -213,15 +213,15 @@ public sealed class PrayerScheduleService {
         };
         var rows = _calendar.BuildRows(month, settings, CultureInfo.InvariantCulture);
         string Time(CalendarDayRow row, string value) => unavailable.Contains(row.SourceDate) ? "—" : value;
-        var tradition = IslamicOccasionCatalog.TraditionOf(settings);
+        var traditions = IslamicOccasionCatalog.TraditionsOf(settings);
 
         var contextDays = rows.Select((row, index) => {
             var hijri = month.Days[index].Hijri;
             var hijriDay = int.TryParse(hijri.Day, out var parsedDay) ? parsedDay : 0;
             var hijriMonth = HijriMonthNumber(hijri.Month);
             var hijriYear = int.TryParse(hijri.Year, out var parsedYear) ? parsedYear : 0;
-            var dayOccasions = _occasions.On(tradition, row.SourceDate);
-            var occasion = dayOccasions.FirstOrDefault();
+            var dayOccasions = _occasions.Days(traditions, row.SourceDate);
+            var occasion = dayOccasions.FirstOrDefault()?.Occasion;
             return new {
                 sourceDate = row.SourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 weekday = (int)row.SourceDate.DayOfWeek,
@@ -241,9 +241,13 @@ public sealed class PrayerScheduleService {
                 isToday = row.SourceDate == today,
                 // occasionKey/occasionImportance: the first occasion, for interfaces built before `occasions`.
                 occasionKey = occasion?.LabelKey,
+                occasionLabel = dayOccasions.FirstOrDefault()?.Label(language),
                 occasionImportance = occasion?.Importance,
                 occasionKind = occasion?.Kind,
-                occasions = dayOccasions.Select(item => new { id = item.Id, key = item.LabelKey, kind = item.Kind, importance = item.Importance, eve = item.Eve }).ToArray()
+                occasions = dayOccasions.Select(item => new {
+                    id = item.Occasion.Id, key = item.Occasion.LabelKey, label = item.Label(language), kind = item.Occasion.Kind,
+                    importance = item.Occasion.Importance, eve = item.Occasion.Eve, n = item.N
+                }).ToArray()
             };
         }).ToArray();
 
@@ -271,7 +275,9 @@ public sealed class PrayerScheduleService {
             gregorian,
             hijriPeriod,
             madhhab = settings.Madhhab.ToString(),
-            tradition = tradition.ToString().ToLowerInvariant(),
+            traditions = traditions.Select(item => item.ToString().ToLowerInvariant()).ToArray(),
+            // The calendar settings (pencil on the page): main calendar, chosen traditions (empty = from the method), alerts.
+            mainCalendar = settings.Calendar.Main == MainCalendar.Gregorian ? "gregorian" : "hijri",
             // This month on its own, for the Home card: the page above follows the month being browsed.
             homeMonth = HomeMonth(settings, language),
             isRtl = WebCatalog.IsRtl(language)
@@ -291,7 +297,13 @@ public sealed class PrayerScheduleService {
         };
         return new {
             gregorian = Grid(WidgetCardData.Calendar(settings, now, language)),
-            hijri = Grid(WidgetCardData.HijriCalendar(settings, now, language))
+            hijri = Grid(WidgetCardData.HijriCalendar(settings, now, language)),
+            mainIsHijri = settings.Calendar.Main == MainCalendar.Hijri,
+            // The next occasions, for the occasions card.
+            upcoming = WidgetCardData.Occasions(settings, now, language).Items.Select(item => new {
+                label = item.Label, kind = item.Kind, eve = item.Eve, date = item.Date, otherDate = item.OtherDate,
+                weekday = item.Weekday, daysAway = item.DaysAway, when = item.When
+            }).ToArray()
         };
     }
 
