@@ -22,7 +22,8 @@ public static class WidgetPieces {
         [WidgetTemplateKind.QadaActivity] = ["label", "week"],
         [WidgetTemplateKind.Ruler] = ["prayer", "countdown"],
         [WidgetTemplateKind.SunPath] = ["next", "countdown"],
-        [WidgetTemplateKind.CalendarMonth] = ["hijri", "weekdays"],
+        // "hijri": the Hijri month's grid (off: the Gregorian month's); "other": the other calendar's months as a subtitle.
+        [WidgetTemplateKind.CalendarMonth] = ["hijri", "other", "weekdays"],
         [WidgetTemplateKind.MoonPhase] = ["illumination", "upcoming"],
     };
 

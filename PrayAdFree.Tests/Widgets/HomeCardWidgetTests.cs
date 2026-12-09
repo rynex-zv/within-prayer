@@ -125,9 +125,14 @@ public sealed class HomeCardWidgetTests {
         var renderer = new WindowsBoardCardRenderer();
         Assert.Contains("Dhuhr · ⁦12:31⁩", Texts(renderer.Render(Profile(WidgetTemplateKind.Ruler), Projection(), WidgetFamily.Medium, Now)));
         Assert.DoesNotContain("Dhuhr · ⁦12:31⁩", Texts(renderer.Render(Profile(WidgetTemplateKind.Ruler, "prayer"), Projection(), WidgetFamily.Medium, Now)));
-        var calendar = Projection().Calendar!;
-        Assert.Contains(calendar.HijriTitle, Texts(renderer.Render(Profile(WidgetTemplateKind.CalendarMonth), Projection(), WidgetFamily.Medium, Now)));
-        Assert.DoesNotContain(calendar.HijriTitle, Texts(renderer.Render(Profile(WidgetTemplateKind.CalendarMonth, "hijri"), Projection(), WidgetFamily.Medium, Now)));
+        // The calendar card shows the Hijri month by default, the Gregorian months it spans as its subtitle.
+        var hijri = Projection().HijriCalendar!;
+        var gregorian = Projection().Calendar!;
+        var card = Texts(renderer.Render(Profile(WidgetTemplateKind.CalendarMonth), Projection(), WidgetFamily.Medium, Now));
+        Assert.Contains(hijri.MonthTitle, card);
+        Assert.Contains(hijri.HijriTitle, card);
+        Assert.DoesNotContain(hijri.HijriTitle, Texts(renderer.Render(Profile(WidgetTemplateKind.CalendarMonth, "other"), Projection(), WidgetFamily.Medium, Now)));
+        Assert.Contains(gregorian.MonthTitle, Texts(renderer.Render(Profile(WidgetTemplateKind.CalendarMonth, "hijri"), Projection(), WidgetFamily.Medium, Now)));
         var moon = Projection().Moon!;
         Assert.DoesNotContain(moon.Illuminated, Texts(renderer.Render(Profile(WidgetTemplateKind.MoonPhase, "illumination"), Projection(), WidgetFamily.Medium, Now)));
     }
@@ -140,6 +145,13 @@ public sealed class HomeCardWidgetTests {
         Assert.Equal(2, calendar.Leading); // 1 December 2026 is a Tuesday
         Assert.True(calendar.Days[3].IsToday);
         Assert.Equal(7, calendar.Weekdays.Count);
+        Assert.Equal("Sunday", calendar.WeekdaysLong[0]);
+        // The Hijri month around 4 December 2026 (Umm al-Qura): 24 Jumada al-Thani 1448; 1 Rajab is 10 December 2026.
+        var hijri = Projection().HijriCalendar!;
+        Assert.StartsWith("Jumada", hijri.MonthTitle);
+        Assert.Contains("1448", hijri.MonthTitle);
+        Assert.Single(hijri.Days, day => day.IsToday);
+        Assert.Equal(1, hijri.Days[0].Day);
     }
 
     [Fact]

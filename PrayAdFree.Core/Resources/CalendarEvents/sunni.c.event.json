@@ -1,0 +1,18 @@
+[
+  { "id": "tasua",          "hijriMonth": 1,  "hijriDay": 9,  "labelKey": "occasion_tasua_fast",     "importance": "minor", "kind": "fast" },
+  { "id": "ashura",         "hijriMonth": 1,  "hijriDay": 10, "labelKey": "occasion_ashura",         "importance": "major", "kind": "fast" },
+  { "id": "mawlid",         "hijriMonth": 3,  "hijriDay": 12, "labelKey": "occasion_mawlid",         "importance": "major", "kind": "birth" },
+  { "id": "isra_miraj",     "hijriMonth": 7,  "hijriDay": 27, "labelKey": "occasion_isra_miraj",     "importance": "major", "kind": "night", "eve": true },
+  { "id": "midshaban",      "hijriMonth": 8,  "hijriDay": 15, "labelKey": "occasion_midshaban",      "importance": "minor", "kind": "night", "eve": true },
+  { "id": "badr",           "hijriMonth": 9,  "hijriDay": 17, "labelKey": "occasion_badr",           "importance": "minor", "kind": "event" },
+  { "id": "qadr_21",        "hijriMonth": 9,  "hijriDay": 21, "labelKey": "occasion_laylat_al_qadr", "importance": "minor", "kind": "night", "eve": true },
+  { "id": "qadr_23",        "hijriMonth": 9,  "hijriDay": 23, "labelKey": "occasion_laylat_al_qadr", "importance": "minor", "kind": "night", "eve": true },
+  { "id": "qadr_25",        "hijriMonth": 9,  "hijriDay": 25, "labelKey": "occasion_laylat_al_qadr", "importance": "minor", "kind": "night", "eve": true },
+  { "id": "qadr_27",        "hijriMonth": 9,  "hijriDay": 27, "labelKey": "occasion_laylat_al_qadr", "importance": "major", "kind": "night", "eve": true },
+  { "id": "qadr_29",        "hijriMonth": 9,  "hijriDay": 29, "labelKey": "occasion_laylat_al_qadr", "importance": "minor", "kind": "night", "eve": true },
+  { "id": "dhulhijjah_ten", "hijriMonth": 12, "hijriDay": 1,  "labelKey": "occasion_dhulhijjah_ten", "importance": "minor", "kind": "season" },
+  { "id": "tarwiyah",       "hijriMonth": 12, "hijriDay": 8,  "labelKey": "occasion_tarwiyah",       "importance": "minor", "kind": "holy" },
+  { "id": "tashreeq_1",     "hijriMonth": 12, "hijriDay": 11, "labelKey": "occasion_tashreeq",       "importance": "minor", "kind": "eid" },
+  { "id": "tashreeq_2",     "hijriMonth": 12, "hijriDay": 12, "labelKey": "occasion_tashreeq",       "importance": "minor", "kind": "eid" },
+  { "id": "tashreeq_3",     "hijriMonth": 12, "hijriDay": 13, "labelKey": "occasion_tashreeq",       "importance": "minor", "kind": "eid" }
+]

@@ -64,7 +64,7 @@ internal sealed class AndroidCardPainter {
             case HomeWidgetKind.QadaActivity: QadaActivity(projection.Qada); break;
             case HomeWidgetKind.Ruler: Ruler(projection, now); break;
             case HomeWidgetKind.SunPath: SunPath(projection, now); break;
-            case HomeWidgetKind.Calendar: Calendar(projection.Calendar); break;
+            case HomeWidgetKind.Calendar: Calendar(Show("hijri") ? projection.HijriCalendar ?? projection.Calendar : projection.Calendar); break;
             case HomeWidgetKind.Moon: Moon(projection.Moon); break;
         }
     }
@@ -472,8 +472,8 @@ internal sealed class AndroidCardPainter {
     private void Calendar(WidgetCalendarData? calendar) {
         if (calendar is null || calendar.Days.Count == 0) return;
         var pad = Dp(16);
-        var hijriWidth = Show("hijri") ? Math.Min(Measure(calendar.HijriTitle, 12) + Dp(8), (Width - 2 * pad) / 2) : 0;
-        if (Show("hijri")) Line(calendar.HijriTitle, pad, Width - pad, pad + Dp(2), 12, _palette.Muted, align: Align.End);
+        var hijriWidth = Show("other") ? Math.Min(Measure(calendar.HijriTitle, 12) + Dp(8), (Width - 2 * pad) / 2) : 0;
+        if (Show("other")) Line(calendar.HijriTitle, pad, Width - pad, pad + Dp(2), 12, _palette.Muted, align: Align.End);
         var titleHeight = Line(calendar.MonthTitle, _rtl ? pad + hijriWidth : pad, _rtl ? Width - pad : Width - pad - hijriWidth, pad, 14, _palette.Foreground, true);
         var top = pad + titleHeight + Dp(6);
         var cells = new List<WidgetCalendarDay?>();
@@ -487,14 +487,17 @@ internal sealed class AndroidCardPainter {
         var size = Math.Clamp(cellHeight / _sp * 0.5f, 9f, 13f);
         var row = 0;
         if (Show("weekdays")) {
+            // Full names when every one of them fits its column, else the short ones.
+            var full = calendar.WeekdaysLong.Count == 7 && calendar.WeekdaysLong.All(name => Measure(name, size) + Dp(4) <= cellWidth);
+            var names = full ? calendar.WeekdaysLong : calendar.Weekdays;
             for (var index = 0; index < 7; index++) {
-                var name = calendar.Weekdays.ElementAtOrDefault(index) ?? "";
+                var name = names.ElementAtOrDefault(index) ?? "";
                 Line(name, Column(index), Column(index) + cellWidth, top + (cellHeight - LineHeight(name, size, true)) / 2, size, index == 5 ? _palette.Accent : _palette.Muted, true, Align.Center);
             }
             row = 1;
         }
         using var circle = new Paint(PaintFlags.AntiAlias) { Color = _palette.Accent };
-        var occasion = AColor.ParseColor("#FCD34D");
+
         for (var index = 0; index < cells.Count; index++) {
             if (cells[index] is not { } day) continue;
             var left = Column(index % 7);
@@ -506,10 +509,19 @@ internal sealed class AndroidCardPainter {
                 _canvas.DrawCircle(left + cellWidth / 2, y + cellHeight / 2, radius, circle);
             }
             Line(text, left, left + cellWidth, y + (cellHeight - textHeight) / 2, size,
-                day.IsToday ? _palette.OnAccent : day.IsOccasion ? occasion : _palette.Foreground, day.IsToday, Align.Center);
+                day.IsToday ? _palette.OnAccent : day.IsOccasion ? OccasionColor(day.Kind) : _palette.Foreground, day.IsToday, Align.Center);
         }
         Description = $"{calendar.MonthTitle}. {calendar.HijriTitle}";
     }
+
+    /// <summary>The occasion colors of the in-app calendar (calendar.tsx OCCASION_TONE): gold eids, violet nights, green births, muted remembrance.</summary>
+    private AColor OccasionColor(string kind) => kind switch {
+        "eid" => AColor.ParseColor("#FBBF24"),
+        "night" => AColor.ParseColor("#A78BFA"),
+        "birth" => AColor.ParseColor("#34D399"),
+        "remembrance" => _palette.Muted,
+        _ => AColor.ParseColor("#38BDF8")
+    };
 
     // ---------- Moon ----------
 

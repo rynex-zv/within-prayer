@@ -11,6 +11,7 @@ import { useSkyGuides } from "@/domains/qibla/useSkyGuides";
 import { moonPhase, moonPhaseName, upcomingMoonPhases } from "@/domains/qibla/sky";
 import { useLookStyle, useShow } from "./widgetLook";
 import type { WidgetTemplate } from "@/domains/widgets/types";
+import { occasionTone } from "@/domains/calendar/occasions";
 import { QadaActivityWidget, QadaByPrayerWidget, QadaPlanWidget, QadaRemainingWidget, QadaTapWidget, useQadaWidgetData } from "./QadaWidgets";
 
 export type WidgetProps = { width: number; height: number };
@@ -95,15 +96,28 @@ export function NextPrayerWidget(_: WidgetProps) {
 
 // ---------- Hijri date ----------
 
+/** Today's weekday at the location, in the interface language. */
+function weekdayName(timeZoneId?: string | null) {
+  const lang = document.documentElement.lang || undefined;
+  try {
+    return new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: timeZoneId || undefined }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat(lang, { weekday: "long" }).format(new Date());
+  }
+}
+
 export function HijriDateWidget(_: WidgetProps) {
   const L = useAppLabels();
   const show = useShow();
   const { data } = useToday();
+  useNow(60_000);
   if (!data) return <WidgetSkeleton label={L("homeWidget_hijriDate")} />;
+  // The Gregorian line already starts with the weekday; without it, the card names the day in that line's place.
+  const weekday = show("gregorian") ? null : weekdayName(data.timeZoneId);
   return (
     <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-between">
       <SheetLink search={{ location: true }} label={L("changeLocation")} selectorName="home:hijri-open" />
-      {show("gregorian") ? <span className="text-xs text-muted-foreground">{data.gregorianDate}</span> : <span />}
+      {show("gregorian") ? <span className="text-xs text-muted-foreground">{data.gregorianDate}</span> : weekday ? <span className="text-sm font-semibold text-primary" data-selector-name="home:hijri-weekday">{weekday}</span> : <span />}
       <span className="font-arabic text-xl font-bold leading-snug @[260px]:text-3xl">{data.hijriDate}</span>
       {show("location") ? <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span> : <span />}
     </WidgetFrame>
@@ -566,30 +580,55 @@ export function QiblaWidget(_: WidgetProps) {
 
 // ---------- Calendar month ----------
 
-type CalendarDay = { sourceDate: string; weekday: number; dayNumber: number; hijriDay: number; isToday?: boolean; occasionKey?: string | null };
+type CalendarDay = { sourceDate: string; weekday: number; dayNumber: number; hijriDay: number; isToday?: boolean; occasionKey?: string | null; occasionKind?: string | null };
+type HomeGrid = { title: string; otherTitle: string; weekdays: string[]; weekdaysLong: string[]; leading: number; days: { day: number; isToday: boolean; isOccasion: boolean; kind: string }[] };
+type CalendarSnapshot = { selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[]; homeMonth?: { gregorian: HomeGrid; hijri: HomeGrid } | null };
 
+/**
+ * This month, Hijri by default ("hijri" piece off: the Gregorian month), with the other calendar's months beside it.
+ * Core sends it as homeMonth so the card stays on today's month while the Calendar page browses others; a program
+ * built before that sends only the browsed month, which is then shown as before.
+ */
 export function CalendarMonthWidget(_: WidgetProps) {
   const L = useAppLabels();
   const show = useShow();
-  const { data } = useProjection<{ selectedMonth: string; hijriMonthLabel: string; days: CalendarDay[] }>("calendar.getSnapshot");
-  if (!data?.days?.length) return <WidgetSkeleton label={L("homeWidget_calendarMonth")} />;
-  const cells: (CalendarDay | null)[] = [...Array(data.days[0].weekday).fill(null), ...data.days];
+  const { data } = useProjection<CalendarSnapshot>("calendar.getSnapshot");
+  const grid: HomeGrid | null = data?.homeMonth
+    ? (show("hijri") ? data.homeMonth.hijri : data.homeMonth.gregorian)
+    : data?.days?.length ? {
+      title: data.selectedMonth,
+      otherTitle: data.hijriMonthLabel,
+      weekdays: [], weekdaysLong: [],
+      leading: data.days[0].weekday,
+      days: data.days.map((day) => ({ day: day.dayNumber, isToday: !!day.isToday, isOccasion: !!day.occasionKey, kind: day.occasionKind ?? "holy" })),
+    } : null;
+  if (!grid?.days.length) return <WidgetSkeleton label={L("homeWidget_calendarMonth")} />;
+  const cells: (HomeGrid["days"][number] | null)[] = [...Array(grid.leading).fill(null), ...grid.days];
   while (cells.length % 7) cells.push(null);
-  const weekdays = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
+  const keys = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
+  const short = (index: number) => grid.weekdays[index] ?? L(keys[index]).slice(0, 2);
+  const long = (index: number) => grid.weekdaysLong[index] ?? L(keys[index]);
   return (
     <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-2">
       <SheetLink to="/calendar" label={L("homeWidget_calendarMonth")} selectorName="home:calendar-open" />
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-semibold">{data.selectedMonth}</span>
-        {show("hijri") ? <span className="truncate text-xs text-muted-foreground">{data.hijriMonthLabel}</span> : null}
+        <span className="truncate font-semibold">{grid.title}</span>
+        {show("other") && (data?.homeMonth || show("hijri")) ? <span className="truncate text-xs text-muted-foreground">{grid.otherTitle}</span> : null}
       </div>
       <div className="grid flex-1 grid-cols-7 content-between text-center text-xs">
-        {show("weekdays") && weekdays.map((key, index) => (
-          <span key={key} className={cn("font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")}>{L(key).slice(0, 2)}</span>
+        {show("weekdays") && keys.map((key, index) => (
+          // Full day names once every column has room for them.
+          <span key={key} className={cn("truncate font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")}>
+            <span className="@[520px]:hidden">{short(index)}</span>
+            <span className="hidden @[520px]:inline">{long(index)}</span>
+          </span>
         ))}
         {cells.map((day, index) => (
-          <span key={index} className={cn("mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-full tabular-nums", day?.isToday && "bg-primary font-bold text-primary-foreground", day?.occasionKey && !day.isToday && "text-amber-300")}>
-            {day?.dayNumber ?? ""}
+          <span key={index} className={cn("relative mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-full tabular-nums",
+            day?.isToday && "bg-primary font-bold text-primary-foreground",
+            day?.isOccasion && !day.isToday && cn("font-semibold", occasionTone(day.kind).text))}>
+            {day?.day ?? ""}
+            {day?.isOccasion && !day.isToday ? <span className={cn("absolute bottom-0.5 h-0.5 w-3 rounded-full", occasionTone(day.kind).bar)} /> : null}
           </span>
         ))}
       </div>
