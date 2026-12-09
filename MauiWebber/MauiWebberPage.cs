@@ -95,8 +95,15 @@ public class MauiWebberPage : ContentPage {
     private object? _pendingSensorSample;
     private int _sensorDispatchActive;
 
+    // The sample script the page has not answered yet, once it is past the time limit. Android keeps a reference for every
+    // script that has not answered: sending on regardless (one more each second while the app sat in the background on
+    // the Qibla page) filled its table of 51,200 after some hours and the process was killed, and the backlog made the
+    // page slow when it came back. So nothing more is sent until this one answers or the page reloads.
+    private Task? _sensorStalled;
+
     private void OnSensorEvent(object? sender, object value) {
         Volatile.Write(ref _pendingSensorSample, value);
+        if (Volatile.Read(ref _sensorStalled) is { IsCompleted: false }) return;
         if (Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) != 0) return;
         _ = DrainSensorSamplesAsync();
     }
@@ -111,24 +118,38 @@ public class MauiWebberPage : ContentPage {
             while (Interlocked.Exchange(ref _pendingSensorSample, null) is { } sample) {
                 var json = JsonSerializer.Serialize(sample, JsonOptions);
                 var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:sensor',{{detail:{json}}}));";
+                var send = MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script));
                 try {
-                    await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script))
-                        .WaitAsync(SensorDispatchTimeout).ConfigureAwait(false);
+                    await send.WaitAsync(SensorDispatchTimeout).ConfigureAwait(false);
                 } catch (TimeoutException) {
-                    // Abandon this sample and keep going with the newest one; log once, not at sensor rate.
+                    // The page is not answering (hidden, busy or reloading): wait for this script, or for a reload,
+                    // before sending another; never pile scripts up. Log once, not at sensor rate.
+                    Volatile.Write(ref _sensorStalled, send);
+                    _ = send.ContinueWith(_ => ResumeSensorDispatch(send), TaskScheduler.Default);
                     if (!_sensorTimeoutLogged) {
                         _sensorTimeoutLogged = true;
-                        _logger.Log("MauiWebber.SensorDispatch", "timeout; sample abandoned");
+                        _logger.Log("MauiWebber.SensorDispatch", "timeout; waiting for the page before sending more");
                     }
+                    return;
                 }
             }
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.SensorDispatch");
         } finally {
             Volatile.Write(ref _sensorDispatchActive, 0);
-            if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+            if (Volatile.Read(ref _sensorStalled) is not { IsCompleted: false }
+                && Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
                 _ = DrainSensorSamplesAsync();
             }
+        }
+    }
+
+    /// <summary>Sends the newest sample again once the stalled script answered, or the page reloaded (expected = null).</summary>
+    private void ResumeSensorDispatch(Task? expected) {
+        if (expected is not null && Interlocked.CompareExchange(ref _sensorStalled, null, expected) != expected) return;
+        if (expected is null) Volatile.Write(ref _sensorStalled, null);
+        if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+            _ = DrainSensorSamplesAsync();
         }
     }
 
@@ -465,6 +486,8 @@ public class MauiWebberPage : ContentPage {
 
     private async void OnNavigated(object? sender, WebNavigatedEventArgs e) {
         _logger.Log("WebView.Navigated", $"ms={_stopwatch.ElapsedMilliseconds};result={e.Result};url={e.Url}");
+        // A reloaded page never answers the old page's scripts: the compass relay starts afresh.
+        ResumeSensorDispatch(null);
         await HandleNavigationCompletedAsync(e.Result == WebNavigationResult.Success, e.Url).ConfigureAwait(false);
     }
 

@@ -82,12 +82,13 @@ class DefaultAppClient implements AppClient {
     const requestKey = `command:${command.name}`;
     setRequest(requestKey, { status: "pending", requestId, startedAt: Date.now() });
     if (command.signal?.aborted) return cancelledCommand(requestId, commandId);
+    pendingCommandProjections.set(requestId, command.projectionKey);
     const response = await mauiCall<T>(command.name, command.payload, {
       requestId,
       commandId,
       domain: command.domain,
       expectedRevision: command.expectedRevision,
-    });
+    }).finally(() => pendingCommandProjections.delete(requestId));
     if (!response.ok) {
       const error = normalizeError(response.error, response.errorInfo);
       setRequest(requestKey, { status: error.code === "cancelled" ? "cancelled" : "error", requestId, error: error.message, completedAt: Date.now() });
@@ -170,12 +171,21 @@ class DefaultAppClient implements AppClient {
       eventListeners.forEach((listener) => listener(event));
       return;
     }
-    const applied = applyAppEvent(event);
+    // The event of a command still waiting for its reply keeps the data that reply is about to install.
+    const ownProjection = event.causeRequestId && event.type === "domain.changed" && event.invalidationKey
+      ? pendingCommandProjections.get(event.causeRequestId)
+      : undefined;
+    const applied = applyAppEvent(event, ownProjection);
     if (applied) {
       eventListeners.forEach((listener) => listener(event));
     }
   }
 }
+
+// Commands this page is waiting on, by request id, with the data each will install. On Android the event a command
+// causes can arrive before its reply: applied as is, it cleared that same data, every screen using it asked again,
+// and each new request cleared it again - a loop that ran hundreds of times a second and crashed the app.
+const pendingCommandProjections = new Map<string, string | undefined>();
 
 export const appClient: AppClient = new DefaultAppClient();
 
