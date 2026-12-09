@@ -50,7 +50,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Time({ children }: { children: string }) {
-  return <span dir="ltr" className="font-medium tabular-nums">{children}</span>;
+  return <span dir="auto" className="font-medium tabular-nums">{children}</span>;
 }
 
 /** Home: the Today page by default, or this device class's own widget grid when the user customized it. */
@@ -77,8 +77,16 @@ function PrayerSheetHost({ prayer, onClose }: { prayer: string; onClose: () => v
   const L = useAppLabels();
   const alerts = usePrayerAlerts();
   const { data } = useToday();
-  const timing = data?.todayTimings.find((item) => item.id.toLowerCase() === prayer.toLowerCase());
-  return <PrayerSheet prayer={prayer} name={prayerLabel(L, prayer)} time={timing?.time} alerts={alerts} onClose={onClose} />;
+  const navigate = useNavigate();
+  const timings = data?.todayTimings ?? [];
+  const index = timings.findIndex((item) => item.id.toLowerCase() === prayer.toLowerCase());
+  const timing = index >= 0 ? timings[index] : undefined;
+  // The arrows step through the day's times in order, staying in the sheet (the page behind does not move).
+  const go = (id?: string) => (id ? () => { void navigate({ to: "/", search: { prayer: id }, replace: true, resetScroll: false }); } : undefined);
+  const steps = index >= 0
+    ? { previous: go(timings[index - 1]?.id), next: go(timings[index + 1]?.id), previousLabel: L("previousPrayer"), nextLabel: L("nextPrayer") }
+    : undefined;
+  return <PrayerSheet key={prayer} prayer={prayer} name={prayerLabel(L, prayer)} time={timing?.time} alerts={alerts} onClose={onClose} steps={steps} />;
 }
 
 function FastingSheetHost({ onClose }: { onClose: () => void }) {
@@ -173,7 +181,7 @@ function TodayPage() {
   const webVersion = useWebVersion();
   const locationRuntime = useAppStore((state) => state.locationRuntime);
   const renderTraceSent = useRef(false);
-  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId), [now, data?.currentTime, data?.timeZoneId]);
+  const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId, [L("clockAm"), L("clockPm")]), [now, data?.currentTime, data?.timeZoneId, L]);
   const nextPrayerAt = useMemo(() => readNextPrayerTimestampFromSnapshot(data), [data]);
   const countdown = useMemo(() => formatCountdown(now, nextPrayerAt, data?.countdown), [now, nextPrayerAt, data?.countdown]);
   const progress = useMemo(() => calculatePrayerProgress(now, data), [now, data]);
@@ -297,7 +305,7 @@ function TodayPage() {
           </div>
           <div className="flex items-center gap-2">
             {currentTime ? (
-              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-4 py-1.5 text-base font-semibold tabular-nums text-secondary-foreground" dir="ltr">{currentTime}</span>
+              <span data-selector-name="today:current-time" className="rounded-full bg-secondary px-4 py-1.5 text-base font-semibold tabular-nums text-secondary-foreground" dir="auto">{currentTime}</span>
             ) : null}
             <button onClick={() => { void refresh(); }} className="rounded-full border border-border p-2.5 text-muted-foreground hover:bg-muted" aria-label={L("refresh")} data-selector-name="today:refresh">
               <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
@@ -347,7 +355,7 @@ function TodayPage() {
               <li key={t.id} className={cn("relative border-s border-border first:border-s-0", t.isNext && "bg-primary/10 text-primary")}>
                 <button type="button" onClick={() => openPrayer(t.id)} data-selector-name={`today:prayer:${t.id}`} className="flex h-full w-full flex-col gap-1 px-5 py-4 pe-12 text-start hover:bg-muted/50">
                   <span className="text-base">{prayer(t.id)}</span>
-                  <span><span dir="ltr" className="inline-block font-mono text-3xl">{t.time}</span></span>
+                  <span><span dir="auto" className="inline-block font-mono text-3xl">{t.time}</span></span>
                   <span className="text-sm text-muted-foreground" data-selector-name={`today:timing-remaining:${t.id}`}>{formatTimingRemaining(now, t.timestamp, L)}</span>
                 </button>
                 <PrayerBell prayer={t.id} name={prayer(t.id)} alerts={alerts} className="absolute end-2 top-2" />
@@ -397,7 +405,7 @@ function TodayPage() {
           </div>
           <div className="flex shrink-0 flex-col items-center gap-1">
             {currentTime ? (
-              <div data-selector-name="today:current-time" className="rounded-md bg-secondary px-2 py-1 text-sm font-semibold text-secondary-foreground tabular-nums" dir="ltr">
+              <div data-selector-name="today:current-time" className="rounded-md bg-secondary px-2 py-1 text-sm font-semibold text-secondary-foreground tabular-nums" dir="auto">
                 {currentTime}
               </div>
             ) : null}
@@ -520,19 +528,27 @@ function TodayPage() {
   );
 }
 
-function formatCurrentTime(now: Date, sample?: string, timeZone?: string | null) {
+function formatCurrentTime(now: Date, sample: string | undefined, timeZone: string | null | undefined, [am, pm]: [string, string]) {
   if (!sample) {
     return "";
   }
 
-  const useTwelveHourClock = /\b(?:AM|PM)\b/i.test(sample);
+  // Core writes the 12-hour clock with a marker after the digits ("4:27 PM", "4:27 م"); the 24-hour one ends in a digit.
+  const useTwelveHourClock = !/d$/.test(sample.trim());
   // The clock ticks in the LOCATION's zone (from Core), never the device's.
-  const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: useTwelveHourClock };
+  const options: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" };
+  let parts: Intl.DateTimeFormatPart[];
   try {
-    return now.toLocaleTimeString(undefined, timeZone ? { ...options, timeZone } : options);
+    parts = new Intl.DateTimeFormat("en-US", timeZone ? { ...options, timeZone } : options).formatToParts(now);
   } catch {
-    return now.toLocaleTimeString(undefined, options); // zone id unknown to this browser
+    parts = new Intl.DateTimeFormat("en-US", options).formatToParts(now); // zone id unknown to this browser
   }
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const hour = value("hour") % 24;
+  const two = (number: number) => String(number).padStart(2, "0");
+  const tail = `${two(value("minute"))}:${two(value("second"))}`;
+  // Same markers as every other time in the app (clockAm/clockPm), not the device language's.
+  return useTwelveHourClock ? `${hour % 12 || 12}:${tail} ${hour < 12 ? am : pm}` : `${two(hour)}:${tail}`;
 }
 
 function msUntilMidnight(timeZone?: string | null): number {

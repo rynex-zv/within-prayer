@@ -1231,5 +1231,8 @@
   "durationMinutes": "{0} min",
   "durationHoursMinutes": "{0} h {1} min",
   "permissionWarning": "L'adhan risque de ne pas sonner : {0} non autorisé.",
-  "permissionWarningFix": "Corriger"
+  "permissionWarningFix": "Corriger",
+  "clockAm": "AM",
+  "clockPm": "PM",
+  "previousPrayer": "Prière précédente"
 }
