@@ -10,7 +10,6 @@ namespace PrayAdFree.Core.Services;
 /// </summary>
 public static class WidgetCardData {
     private static readonly IslamicOccasionCatalog Occasions = new();
-    private static readonly WebPrayerMonthFactory Months = new();
     private static readonly string[] WeekdayKeys = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
 
     /// <param name="locationNow">The location's wall clock (<see cref="LocationClock"/>).</param>
@@ -18,6 +17,7 @@ public static class WidgetCardData {
         // Each card on its own: one that cannot be built leaves the others (and the prayer cards) working.
         Qada = Try(() => QadaService.WidgetCards(settings.Qada, locationNow, language)),
         Calendar = Try(() => Calendar(settings, locationNow, language)),
+        HijriCalendar = Try(() => HijriCalendar(settings, locationNow, language)),
         Moon = Try(() => Moon(DateTime.UtcNow, settings.Location.Latitude < 0, language)),
         Sky = QiblaProjection.HasLocation(settings.Location.Latitude, settings.Location.Longitude)
             ? Try(() => SkyModel.Guides(DateTime.UtcNow, settings.Location.Latitude, settings.Location.Longitude))
@@ -32,28 +32,55 @@ public static class WidgetCardData {
         }
     }
 
+    /// <summary>This Gregorian month, with the Hijri months it spans as the other title.</summary>
     public static WidgetCalendarData Calendar(AppSettings settings, DateTime locationNow, string language) {
         var culture = PrayerScheduleService.DisplayCulture(language);
-        var first = new DateTime(locationNow.Year, locationNow.Month, 1);
+        var first = DateOnly.FromDateTime(new DateTime(locationNow.Year, locationNow.Month, 1));
         var count = DateTime.DaysInMonth(first.Year, first.Month);
-        var occasions = Occasions.ForMadhhab(settings.Madhhab).Select(item => (item.HijriMonth, item.HijriDay)).ToHashSet();
-        // Hijri dates do not depend on the time zone; before a location is set there is none yet.
-        if (!LocationClock.IsKnown(settings.Location.TimeZoneId)) settings = settings with { Location = settings.Location with { TimeZoneId = "UTC" } };
-        var hijri = Enumerable.Range(0, count).Select(offset => Months.UnavailableDay(settings, DateOnly.FromDateTime(first.AddDays(offset))).Hijri).ToArray();
-        int Month(HijriDate day) => PrayerScheduleService.HijriMonthNumber(day.Month);
-        string MonthName(HijriDate day) => PrayerScheduleService.HijriMonthLabel(Month(day), day.Month, language);
-        var start = hijri[0];
-        var end = hijri[^1];
-        var hijriTitle = Month(start) == Month(end) ? $"{MonthName(start)} {start.Year}" : $"{MonthName(start)} – {MonthName(end)} {end.Year}";
+        var hijri = Enumerable.Range(0, count).Select(offset => IslamicOccasionCatalog.HijriOf(first.AddDays(offset))).ToArray();
+        string MonthName(int month) => WebCatalog.Translate(language, $"hijriMonth_{month}");
+        var (startYear, startMonth, _) = hijri[0];
+        var (endYear, endMonth, _) = hijri[^1];
+        var hijriTitle = startMonth == endMonth ? $"{MonthName(startMonth)} {startYear}"
+            : startYear == endYear ? $"{MonthName(startMonth)} – {MonthName(endMonth)} {endYear}"
+            : $"{MonthName(startMonth)} {startYear} – {MonthName(endMonth)} {endYear}";
+        return Grid(settings, language, first, count, first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture), hijriTitle,
+            DateOnly.FromDateTime(locationNow), date => date.Day);
+    }
+
+    /// <summary>This Hijri month (Umm al-Qura), with the Gregorian months it spans as the other title.</summary>
+    public static WidgetCalendarData HijriCalendar(AppSettings settings, DateTime locationNow, string language) {
+        var culture = PrayerScheduleService.DisplayCulture(language);
+        var today = DateOnly.FromDateTime(locationNow);
+        var (year, month, day) = IslamicOccasionCatalog.HijriOf(today);
+        var first = today.AddDays(1 - day);
+        var count = new UmAlQuraCalendar().GetDaysInMonth(year, month);
+        var start = first.ToDateTime(TimeOnly.MinValue);
+        var end = first.AddDays(count - 1).ToDateTime(TimeOnly.MinValue);
+        var otherTitle = start.Month == end.Month ? start.ToString("MMMM yyyy", culture)
+            : start.Year == end.Year ? $"{start.ToString("MMMM", culture)} – {end.ToString("MMMM yyyy", culture)}"
+            : $"{start.ToString("MMMM yyyy", culture)} – {end.ToString("MMMM yyyy", culture)}";
+        return Grid(settings, language, first, count, $"{WebCatalog.Translate(language, $"hijriMonth_{month}")} {year}", otherTitle,
+            today, date => IslamicOccasionCatalog.HijriOf(date).Day);
+    }
+
+    private static WidgetCalendarData Grid(AppSettings settings, string language, DateOnly first, int count, string title, string otherTitle, DateOnly today, Func<DateOnly, int> number) {
+        var tradition = IslamicOccasionCatalog.TraditionOf(settings);
         return new WidgetCalendarData {
-            MonthTitle = first.ToString("MMMM yyyy", culture),
-            HijriTitle = hijriTitle,
+            MonthTitle = title,
+            HijriTitle = otherTitle,
             Weekdays = WeekdayKeys.Select(key => Short(WebCatalog.Translate(language, key))).ToArray(),
+            WeekdaysLong = PrayerScheduleService.DisplayCulture(language).DateTimeFormat.DayNames,
             Leading = (int)first.DayOfWeek,
-            Days = Enumerable.Range(0, count).Select(offset => new WidgetCalendarDay {
-                Day = offset + 1,
-                IsToday = offset + 1 == locationNow.Day,
-                IsOccasion = int.TryParse(hijri[offset].Day, out var hijriDay) && occasions.Contains((Month(hijri[offset]), hijriDay))
+            Days = Enumerable.Range(0, count).Select(offset => {
+                var date = first.AddDays(offset);
+                var occasion = Occasions.On(tradition, date).FirstOrDefault();
+                return new WidgetCalendarDay {
+                    Day = number(date),
+                    IsToday = date == today,
+                    IsOccasion = occasion is not null,
+                    Kind = occasion?.Kind ?? ""
+                };
             }).ToArray()
         };
     }
