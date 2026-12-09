@@ -1312,6 +1312,7 @@ public sealed class NativeAppBackend {
             ClockFormat = clockFormat ?? current.ClockFormat,
             TextScale = textScale ?? current.TextScale,
             Tasbih = tasbih ?? current.Tasbih,
+            Calendar = current.Calendar,
             Language = language ?? current.Language,
             LanguageSelected = languageSelected ?? current.LanguageSelected,
             ThemeMode = themeMode ?? current.ThemeMode,
