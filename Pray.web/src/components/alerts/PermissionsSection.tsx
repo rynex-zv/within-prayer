@@ -5,6 +5,7 @@ import { platformIntents } from "@/client/applicationClient";
 import { watchPermissionChanges } from "@/native/webPlatformAdapter";
 import { useEffect } from "react";
 import { Check } from "lucide-react";
+import { DiagnosticReportsSetting } from "@/components/DiagnosticReportsSetting";
 
 type PermissionsSnapshot = {
   alarmMode: { title: string; status: string; description: string };
@@ -64,6 +65,10 @@ export function PermissionsSection() {
           </div>
         ))}
         {permissions.length === 0 ? <div className="text-sm text-muted-foreground">{t("status_error")}</div> : null}
+      </SectionBlock>
+
+      <SectionBlock title={t("diagnosticReports")}>
+        <DiagnosticReportsSetting selectorPrefix="permissions" />
       </SectionBlock>
     </div>
   );

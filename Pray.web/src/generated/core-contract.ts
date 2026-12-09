@@ -121,6 +121,7 @@ export const coreContract = {
     "onboarding.getSnapshot",
     "onboarding.complete",
     "automation.writeReports",
+    "diagnostics.takeNativeCrashes",
     "mauiWebber.getRemoteUrl",
     "mauiWebber.trace",
     "mauiWebber.setRemoteUrl",
@@ -694,6 +695,11 @@ export const coreContract = {
       "name": "automation.writeReports",
       "kind": "platformOperation",
       "domain": "automation"
+    },
+    {
+      "name": "diagnostics.takeNativeCrashes",
+      "kind": "platformOperation",
+      "domain": "diagnostics"
     },
     {
       "name": "mauiWebber.getRemoteUrl",

@@ -10,7 +10,9 @@ for (const file of walk(src)) {
   const source = fs.readFileSync(file, "utf8");
   // lib/startTheme.ts only stores a dark/light paint hint ("pray-dark") that index.html reads before any code loads,
   // so the first frame has the right background. It is not app state; settings stay with the program.
-  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts" && relative !== "lib/startTheme.ts") {
+  // diagnostics/diagnosticsStorage.ts keeps the opt-in report choice, a health answer, at most 5 waiting reports and the
+  // last 30 steps: device-local diagnostics, not app state, and off when cleared.
+  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts" && relative !== "lib/startTheme.ts" && relative !== "diagnostics/diagnosticsStorage.ts") {
     violations.push(`${relative} (localStorage ownership)`);
     continue;
   }
