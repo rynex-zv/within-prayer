@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using MauiWebber;
 using PrayAdFree.Core.Models;
 using PrayAdFree.Core.Services;
+using Microsoft.Maui.Devices;
 using Microsoft.Maui.Devices.Sensors;
 #if ANDROID
 using Pray_Ad_Free.Platforms.Android;
@@ -44,6 +45,7 @@ public sealed class NativeAppBackend {
     private static readonly TimeSpan PreloadedBootstrapMaxAge = TimeSpan.FromSeconds(30);
     private DateTime? _calendarMonth;
     private bool _qiblaCompassSubscribed;
+    private bool _qiblaBatterySubscribed;
 #if ANDROID
     // Tilt-correct rotation-vector source; MAUI Compass is only the fallback (see AndroidOrientationSource).
     private readonly Lazy<AndroidOrientationSource> _androidOrientation = new(() => new AndroidOrientationSource());
@@ -440,6 +442,7 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<object> StartQiblaSensorAsync() {
+        await MainThread.InvokeOnMainThreadAsync(StartQiblaBatteryMonitoring);
 #if ANDROID
         if (_androidOrientation.Value.IsSupported) {
             await MainThread.InvokeOnMainThreadAsync(_androidOrientation.Value.Start);
@@ -467,6 +470,10 @@ public sealed class NativeAppBackend {
 
     private async Task<object> StopQiblaSensorAsync() {
         await MainThread.InvokeOnMainThreadAsync(() => {
+            if (_qiblaBatterySubscribed) {
+                Battery.Default.BatteryInfoChanged -= OnQiblaBatteryInfoChanged;
+                _qiblaBatterySubscribed = false;
+            }
 #if ANDROID
             if (_androidOrientation.IsValueCreated) _androidOrientation.Value.Stop();
 #endif
@@ -480,6 +487,28 @@ public sealed class NativeAppBackend {
         });
         return new { stopped = true };
     }
+
+    private void StartQiblaBatteryMonitoring() {
+        try {
+            var battery = Battery.Default;
+            if (!_qiblaBatterySubscribed) {
+                battery.BatteryInfoChanged += OnQiblaBatteryInfoChanged;
+                _qiblaBatterySubscribed = true;
+            }
+            PublishQiblaPowerSource(battery.PowerSource);
+        } catch (Exception exception) {
+            _logger.LogException(exception, "NativeAppBackend.QiblaBattery");
+            PublishQiblaPowerSource(BatteryPowerSource.Unknown);
+        }
+    }
+
+    private void OnQiblaBatteryInfoChanged(object? sender, BatteryInfoChangedEventArgs args) =>
+        PublishQiblaPowerSource(args.PowerSource);
+
+    private void PublishQiblaPowerSource(BatteryPowerSource source) =>
+        MauiWebberEventHub.Publish(_revisions.Changed("qibla", null, "qibla.power", payload: new {
+            chargerConnected = source is BatteryPowerSource.AC or BatteryPowerSource.Usb or BatteryPowerSource.Wireless
+        }));
 
     private void OnQiblaCompassReadingChanged(object? sender, CompassChangedEventArgs args) {
         // Magnetic heading of the device's natural top edge. Declination (Core WMM) and screen rotation are

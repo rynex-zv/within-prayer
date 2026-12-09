@@ -20,7 +20,12 @@ export type QiblaSensorParams = {
 };
 
 export type LiveHeadingStatus = "searching" | "live" | "calibrate" | "unsupported" | "permission";
-export type LiveHeading = { heading: number | null; status: LiveHeadingStatus; requestPermission: () => Promise<void> };
+export type LiveHeading = {
+  heading: number | null;
+  status: LiveHeadingStatus;
+  chargerConnected: boolean;
+  requestPermission: () => Promise<void>;
+};
 
 type Sample = DeviceHeading & { reference: HeadingReference; accuracy: number | null };
 type SensorEventDetail =
@@ -40,6 +45,7 @@ type OrientationSensorConstructor = new (options: { frequency: number; reference
 export function useLiveHeading(enabled: boolean, declination: number, params: QiblaSensorParams | undefined): LiveHeading {
   const [heading, setHeading] = useState<number | null>(null);
   const [status, setStatus] = useState<LiveHeadingStatus>("searching");
+  const [chargerConnected, setChargerConnected] = useState(false);
   const [permissionNonce, setPermissionNonce] = useState(0);
   const declinationRef = useRef(declination);
   declinationRef.current = declination;
@@ -63,6 +69,7 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     if (!enabled) {
       setHeading(null);
       setStatus("searching");
+      setChargerConnected(false);
       return;
     }
 
@@ -109,6 +116,13 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     }, 500);
     cleanups.push(() => window.clearInterval(watchdog));
     lastSampleAt = performance.now();
+
+    const onPowerSourceChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ type: string; payload?: { chargerConnected?: boolean } }>).detail;
+      if (detail?.type === "qibla.power") setChargerConnected(detail.payload?.chargerConnected === true);
+    };
+    window.addEventListener("mauiwebber:app-event", onPowerSourceChanged);
+    cleanups.push(() => window.removeEventListener("mauiwebber:app-event", onPowerSourceChanged));
 
     if (nativeBackendReady()) {
       const onSensor = (event: Event) => {
@@ -159,7 +173,7 @@ export function useLiveHeading(enabled: boolean, declination: number, params: Qi
     };
   }, [enabled, timeConstantMs, deadbandDegrees, calibrateAbove, unavailableAfterMs, permissionNonce]);
 
-  return { heading, status, requestPermission };
+  return { heading, status, chargerConnected, requestPermission };
 }
 
 function attachBrowserSources(accept: (sample: Sample) => void, cleanups: Array<() => void>): void {

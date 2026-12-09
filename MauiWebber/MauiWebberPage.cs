@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Diagnostics;
-using Microsoft.Maui.Devices.Sensors;
 #if ANDROID
 using AndroidWebView = Android.Webkit.WebView;
 using Java.Interop;
@@ -41,9 +40,6 @@ public class MauiWebberPage : ContentPage {
     private int _updateCheckRunning;
     private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
-    private int _shakeCount;
-    private DateTimeOffset _shakeSequenceStartedAt;
-    private DateTimeOffset _lastShakeAt;
 #if ANDROID
     private AndroidMauiWebberBridge? _androidBridge;
     // Direct response channel (API 23+): replies are posted as messages instead of being parsed and run as script
@@ -289,7 +285,6 @@ public class MauiWebberPage : ContentPage {
 
     protected override async void OnAppearing() {
         base.OnAppearing();
-        StartShakeDetection();
         if (_loaded) {
             _ = CheckAndApplyFullUpdateAsync();
             return;
@@ -375,112 +370,6 @@ public class MauiWebberPage : ContentPage {
             _logger.LogException(ex, "MauiWebber.FullUpdate");
         } finally {
             Interlocked.Exchange(ref _updateCheckRunning, 0);
-        }
-    }
-
-    protected override void OnDisappearing() {
-        StopShakeDetection();
-        base.OnDisappearing();
-    }
-
-    private bool _shakeDetectionStarted;
-
-    private void StartShakeDetection() {
-        if (_shakeDetectionStarted)
-            return;
-
-        var accelerometer = Accelerometer.Default;
-
-        if (!accelerometer.IsSupported) {
-            _logger.LogInformation(
-                "Accelerometer is not supported on this device/platform." );
-
-            return;
-        }
-
-        if (accelerometer.IsMonitoring)
-            return;
-
-        try {
-            accelerometer.ReadingChanged += OnAccelerometerReadingChanged;
-            accelerometer.Start( SensorSpeed.Game );
-
-            _shakeDetectionStarted = true;
-        } catch (FeatureNotSupportedException ex) {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.NotSupported" );
-        } catch (Exception ex) {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.Start" );
-        }
-    }
-    private void StopShakeDetection() {
-        var accelerometer = Accelerometer.Default;
-
-        try {
-            if (_shakeDetectionStarted && accelerometer.IsMonitoring)
-                accelerometer.Stop();
-        } catch (Exception ex) {
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.Stop" );
-        } finally {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _shakeDetectionStarted = false;
-            _shakeCount = 0;
-            _lastShakeAt = default;
-            _shakeSequenceStartedAt = default;
-        }
-    }
-    private void OnAccelerometerReadingChanged(
-    object? sender ,
-    AccelerometerChangedEventArgs e ) {
-        var acceleration = e.Reading.Acceleration;
-
-        if (acceleration.Length() < 2.25f)
-            return;
-
-        var now = DateTimeOffset.UtcNow;
-
-        if ((now - _lastShakeAt).TotalMilliseconds < 400)
-            return;
-
-        if (_shakeSequenceStartedAt == default ||
-            (now - _shakeSequenceStartedAt).TotalSeconds > 12) {
-            _shakeSequenceStartedAt = now;
-            _shakeCount = 0;
-        }
-
-        _lastShakeAt = now;
-        _shakeCount++;
-
-        if (_shakeCount < 5)
-            return;
-
-        _shakeCount = 0;
-        _shakeSequenceStartedAt = default;
-
-        Dispatcher.Dispatch( () =>
-        {
-            _ = DispatchShakeUnlockAsync();
-        } );
-    }
-
-    private async Task DispatchShakeUnlockAsync() {
-        try {
-            await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(
-                "window.dispatchEvent(new Event('prayercompanion:shake-unlock'));"
-            )).ConfigureAwait(false);
-            _logger.Log("Shake.Unlock", "count=5");
-        } catch (Exception ex) {
-            _logger.LogException(ex, "MauiWebber.Shake.Unlock");
         }
     }
 

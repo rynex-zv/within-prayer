@@ -4,11 +4,10 @@ import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { ToggleSetting } from "@/components/SettingsFormControls";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
-import { Mail, Globe, Bug, DownloadCloud, DatabaseZap, ShieldCheck, ChevronDown } from "lucide-react";
+import { Mail, Globe, Bug, DownloadCloud, ShieldCheck, ChevronDown } from "lucide-react";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { clearApplicationCaches } from "@/lib/siteDataReset";
 import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hooks/useWebVersion";
 import { useWebUpdate } from "@/hooks/useWebUpdate";
 import { useAppStore } from "@/state/appStore";
@@ -29,7 +28,6 @@ function AboutPage() {
   const [remoteUrl, setRemoteUrl] = useState("");
   // Apps only: a web interface from a custom address can be kept when the app updates (otherwise the app's own wins).
   const [customWeb, setCustomWeb] = useState({ isCustom: false, keepAfterAppUpdate: false });
-  const [isClearingData, setIsClearingData] = useState(false);
   const webVersion = useWebVersion();
   const webUpdate = useWebUpdate();
   const bridgeReady = useAppStore((state) => state.fieldSync["shell.bootstrap"]?.status !== "error");
@@ -131,18 +129,6 @@ function AboutPage() {
     }
   };
 
-  const clearSiteData = async () => {
-    if (isClearingData) return;
-    setIsClearingData(true);
-    setPullStatus(t("clearingAppData"));
-    try {
-      await clearApplicationCaches();
-    } catch (error) {
-      console.error("[pray.about] clear site data failed", error);
-      setPullStatus(error instanceof Error ? error.message : t("clearAppDataFailed"));
-      setIsClearingData(false);
-    }
-  };
   const applyWebUpdate = async () => {
     try {
       await webUpdate.apply();
@@ -254,25 +240,6 @@ function AboutPage() {
           ) : null}
         </div>
         {pullStatus ? <div data-selector-name="about:pull-remote-status" className="text-center text-xs text-muted-foreground">{pullStatus}</div> : null}
-        <div className="space-y-3 rounded-md border border-border p-3">
-          <div>
-            <div className="text-sm font-semibold">{t("appStorage")}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("clearAppDataDescription")}</p>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("backendRestoreHint")}
-          </p>
-          <button
-            type="button"
-            onClick={() => void clearSiteData()}
-            disabled={isClearingData}
-            data-selector-name="about:clear-site-data"
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground disabled:opacity-60"
-          >
-            <DatabaseZap className="h-4 w-4" />
-            {isClearingData ? t("clearingAppData") : t("clearAppCache")}
-          </button>
-        </div>
         <div className="rounded-md border border-border p-3" data-selector-name="about:diagnostics">
           <div className="text-sm font-semibold">{t("diagnostics")}</div>
           <div className="mt-2 space-y-1 text-xs text-muted-foreground">
