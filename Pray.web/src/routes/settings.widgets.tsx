@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 type Search = { step?: "choose" | "edit"; id?: string; base?: WidgetTemplate };
 
 const TEMPLATES: WidgetTemplate[] = [
-  "NextPrayer", "DailyPrayer", "Ruler", "SunPath", "DateAndPrayer", "CalendarMonth", "MoonPhase", "Fasting", "Tasbih", "QiblaBearing",
+  "NextPrayer", "DailyPrayer", "Ruler", "SunPath", "DateAndPrayer", "CalendarMonth", "Occasions", "MoonPhase", "Fasting", "Tasbih", "QiblaBearing",
   "Qada", "QadaTap", "QadaRemaining", "QadaByPrayer", "QadaPlan", "QadaActivity",
 ];
 
@@ -53,8 +53,9 @@ const PIECES: Record<WidgetTemplate, string[]> = {
   QadaActivity: ["label", "week"],
   Ruler: ["prayer", "countdown"],
   SunPath: ["next", "countdown"],
-  CalendarMonth: ["hijri", "weekdays"],
+  CalendarMonth: ["hijri", "other", "weekdays"],
   MoonPhase: ["illumination", "upcoming"],
+  Occasions: ["other", "when"],
 };
 
 /** Home grid size (columns × rows) each widget is previewed at; the rest are 2 × 2. */
@@ -114,9 +115,9 @@ function PickCard({ preview, title, subtitle, wide, onPick, selector }: { previe
   return (
     <div className={cn("relative space-y-1.5 text-start", wide && "col-span-2")}>
       {preview}
-      <div className="px-1">
-        <div className="truncate text-sm font-semibold">{title}</div>
-        <div className="text-xs text-muted-foreground">{subtitle}</div>
+      <div className="min-w-0 px-1">
+        <div className="break-words text-sm font-semibold leading-tight">{title}</div>
+        <div className="break-words text-xs leading-tight text-muted-foreground">{subtitle}</div>
       </div>
       <button type="button" onClick={onPick} aria-label={title} className="absolute inset-0 rounded-3xl" data-selector-name={selector} />
     </div>

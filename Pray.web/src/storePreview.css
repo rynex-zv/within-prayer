@@ -1,0 +1,102 @@
+@media (max-width: 767px) {
+  main:has([data-selector-name="today:location"]) > div {
+    zoom: 0.88;
+  }
+
+  div:has(> [data-selector-name="tasbih:increment"]) {
+    max-width: 395px;
+    margin-inline: auto;
+  }
+
+  [data-selector-name="qada:page"] {
+    zoom: 0.8;
+  }
+
+  /* The store preview shows the recent weeks with demo activity. */
+  [data-selector-name="qada:activity-weeks"] > :nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@media (500px <= width <= 767px) {
+  [data-selector-name="widgets:choose"] > .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  [data-selector-name="widgets:choose"] > .grid > div {
+    display: none;
+  }
+
+  [data-selector-name="widgets:choose"] .grid > div:has(> :is(
+    [data-selector-name="widgets:base:NextPrayer"],
+    [data-selector-name="widgets:base:QiblaBearing"],
+    [data-selector-name="widgets:base:Tasbih"],
+    [data-selector-name="widgets:base:Fasting"],
+    [data-selector-name="widgets:base:DateAndPrayer"],
+    [data-selector-name="widgets:base:CalendarMonth"],
+    [data-selector-name="widgets:base:MoonPhase"],
+    [data-selector-name="widgets:base:Occasions"],
+    [data-selector-name="widgets:base:Qada"]
+  )) {
+    display: block;
+  }
+
+  [data-selector-name="widgets:choose"] .grid > div:has(> [data-selector-name="widgets:base:NextPrayer"]) {
+    grid-column: span 1;
+  }
+
+  [data-selector-name="widgets:choose"] .grid > div:has(> [data-selector-name="widgets:base:NextPrayer"]) > :first-child {
+    aspect-ratio: 1;
+  }
+}
+
+.store-lock-widgets {
+  display: grid;
+  align-content: center;
+  gap: clamp(20px, 5vw, 42px);
+  min-height: 100svh;
+  padding: clamp(24px, 7vw, 68px);
+  text-align: center;
+  color: #f3f5ef;
+  background: radial-gradient(ellipse at 50% 65%, #164740, #061b21 72%);
+}
+
+.store-lock-widgets h1 {
+  font-size: clamp(32px, 8vw, 76px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.store-lock-widgets figure {
+  padding: 6px;
+  border: 1px solid #4d897a;
+  border-radius: 22px;
+  background: #041518;
+}
+
+.store-lock-widgets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 17px;
+}
+
+.store-lock-widgets ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .45em;
+  font-size: clamp(13px, 3.2vw, 28px);
+}
+
+.store-lock-widgets li {
+  padding: .36em .74em;
+  border-radius: 99px;
+  background: #153f3d;
+}
+
+.store-lock-widgets p {
+  color: #b7d4cb;
+  font-size: clamp(12px, 2.7vw, 25px);
+}

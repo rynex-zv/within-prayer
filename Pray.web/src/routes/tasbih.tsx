@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTasbih } from "@/domains/tasbih/tasbihClient";
 import { Card } from "@/components/Card";
 import { Picker } from "@/components/Picker";
-import { RotateCcw } from "lucide-react";
+import { Pencil, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TasbihStrand } from "@/components/tasbih/TasbihStrand";
 import { PageLog } from "@/components/PageLog";
@@ -88,7 +88,13 @@ function TasbihPage() {
       </Card>
 
       <Card className="lg:self-start">
-        <div className="mb-2 text-sm font-semibold">{t("presets")}</div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold">{t("presets")}</span>
+          <Link to="/tasbih/edit" data-selector-name="tasbih:edit" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("edit")}
+          </Link>
+        </div>
 
         <Picker
           value={data.selectedPresetId}

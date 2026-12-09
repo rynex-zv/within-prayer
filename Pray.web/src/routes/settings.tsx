@@ -1,7 +1,7 @@
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { LayoutGrid, MapPin, Palette, Volume2, Bell, ShieldCheck, AlarmClock, Circle, Info, ChevronRight, PanelsTopLeft } from "lucide-react";
+import { Palette, Bell, Info, ChevronRight, PanelsTopLeft, Music, ShieldCheck, BookOpen } from "lucide-react";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -41,22 +41,19 @@ function SettingsLayout() {
 }
 
 const items = [
-  { to: "/settings/home", icon: LayoutGrid, titleKey: "homeScreen", subtitleKey: "homeScreenSub" },
-  { to: "/settings/locations", icon: MapPin, titleKey: "locations", subtitleKey: "locationAndGps" },
   { to: "/settings/theme", icon: Palette, titleKey: "themeDiagnostics", subtitleKey: "themeLanguageAccent" },
-  { to: "/settings/adhan", icon: Volume2, titleKey: "adhan", subtitleKey: "soundAndCalculation" },
-  { to: "/settings/notifications", icon: Bell, titleKey: "notifications", subtitleKey: "remindersAndVibration" },
-  { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "systemPermissions" },
-  { to: "/settings/alarms", icon: AlarmClock, titleKey: "alarmReminders", subtitleKey: "alarmScreenReminders" },
-  { to: "/settings/tasbih", icon: Circle, titleKey: "tasbihSettings", subtitleKey: "tasbihPresets" },
+  { to: "/settings/alerts", icon: Bell, titleKey: "alertsAndSystem", subtitleKey: "alertsAndSystemSub" },
+  { to: "/settings/adhan", icon: Music, titleKey: "adhanSounds", subtitleKey: "adhanSoundsSub" },
+  { to: "/settings/adhkar", icon: BookOpen, titleKey: "alarmReminders", subtitleKey: "alarmRemindersSub" },
+  { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "permissionsSub" },
   ...(WIDGET_EDITOR_ENABLED ? [{ to: "/settings/widgets" as const, icon: PanelsTopLeft, titleKey: "widgets", subtitleKey: "widgetsSubtitle" }] : []),
   { to: "/settings/about", icon: Info, titleKey: "about", subtitleKey: "appAndContactInfo" },
 ] as const;
 
 const groups: string[][] = [
-  ["homeScreen", "locations", "themeDiagnostics"],
-  ["adhan", "notifications", "permissions", "alarmReminders"],
-  ["tasbihSettings", "widgets", "about"],
+  ["themeDiagnostics"],
+  ["alertsAndSystem", "adhanSounds", "alarmReminders", "permissions"],
+  ["widgets", "about"],
 ];
 
 function SettingsIndex({ activePath }: { activePath?: string } = {}) {

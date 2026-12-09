@@ -17,17 +17,30 @@ const applicationRoutes = [
   "/tasbih",
   "/qada",
   "/qada/session",
+  "/qada/add",
+  "/qada/plan",
+  "/qada/history",
+  "/qada/settings",
   "/settings",
-  "/settings/locations",
   "/settings/theme",
   "/settings/adhan",
   "/settings/notifications",
   "/settings/permissions",
-  "/settings/alarms",
-  "/settings/tasbih",
+  "/settings/alerts",
+  "/tasbih/edit",
+  "/alarm/adhkar",
+  "/settings/adhkar",
   "/settings/about",
   ...(WIDGET_EDITOR_ENABLED ? ["/settings/widgets"] : []),
 ];
+
+/** Today → place name → the location sheet (formerly Settings → Locations). */
+async function openLocationSheet(ctx: Parameters<ScenarioDefinition["run"]>[0]): Promise<void> {
+  await ctx.navigate("/");
+  await ctx.waitForSelector("today:location");
+  await ctx.click("today:location", 200);
+  await ctx.waitForSelector("locations:country");
+}
 
 export const automationScenarios: ScenarioDefinition[] = [
   {
@@ -55,13 +68,27 @@ export const automationScenarios: ScenarioDefinition[] = [
 
       for (const route of applicationRoutes) {
         await ctx.navigate(route);
-        if (route === "/settings/locations") {
+        ctx.validateVisibleTextAndNames(route);
+        await ctx.mutateEveryInput(route);
+        if (route === "/") {
+          // The location settings live in a sheet opened from the place name on Today.
+          await openLocationSheet(ctx);
           await ctx.setValue("locations:country", "NL");
           await ctx.waitForSelector("locations:city");
           await ctx.setValue("locations:city", "Amsterdam");
+          ctx.validateVisibleTextAndNames("/ location sheet");
+          await ctx.mutateEveryInput("/ location sheet");
+          await ctx.click("locations:close", 200);
+          // The calculation and Imsak/Iftar sheets opened from Today.
+          for (const [opener, sheet] of [["today:calculation-summary", "calculation"], ["today:fasting", "fasting"]] as const) {
+            await ctx.navigate("/");
+            await ctx.waitForSelector(opener);
+            await ctx.click(opener, 200);
+            await ctx.waitForSelector(`${sheet}:page`);
+            ctx.validateVisibleTextAndNames(`/ ${sheet} sheet`);
+            await ctx.click(`${sheet}:close`, 200);
+          }
         }
-        ctx.validateVisibleTextAndNames(route);
-        await ctx.mutateEveryInput(route);
       }
     },
   },
@@ -76,6 +103,31 @@ export const automationScenarios: ScenarioDefinition[] = [
       ctx.assert(document.querySelectorAll('[data-selector-name^="today:timing-remaining:"]').length >= 6, "Prayer remaining times are missing");
       await ctx.click("today:refresh");
       await delay(250);
+
+      // The bell beside a prayer cycles adhan → vibrate → off; three taps bring it back to where it was.
+      const bell = await ctx.waitForSelector("today:bell:Dhuhr");
+      const startMode = bell.dataset.mode;
+      ctx.assert(startMode === "adhan" || startMode === "vibrate" || startMode === "off", `Unknown bell mode ${startMode}`);
+      if (startMode !== "off") {
+        const seen: string[] = [];
+        for (let tap = 0; tap < 3; tap++) {
+          await ctx.click("today:bell:Dhuhr", 500);
+          seen.push(ctx.element("today:bell:Dhuhr").dataset.mode ?? "");
+        }
+        ctx.assert(new Set(seen).size === 3 && seen[2] === startMode, `Bell did not cycle back: ${startMode} -> ${seen.join(" -> ")}`);
+      }
+      ctx.assert(!document.querySelector('[data-selector-name="today:bell:Sunrise"]'), "Sunrise must not have a bell");
+
+      // Tapping the prayer opens its sheet; the time adjustment goes up and back down.
+      await ctx.click("today:prayer:Dhuhr", 300);
+      await ctx.waitForSelector("prayer:sheet");
+      const offsetBefore = ctx.element("prayer:offset").innerText;
+      await ctx.click("prayer:offset-increase", 500);
+      ctx.assert(ctx.element("prayer:offset").innerText !== offsetBefore, "Prayer time adjustment did not change");
+      await ctx.click("prayer:offset-decrease", 500);
+      ctx.assert(ctx.element("prayer:offset").innerText === offsetBefore, "Prayer time adjustment did not return");
+      await ctx.click("prayer:close", 200);
+
       await ctx.click("tab:calendar");
       await waitFor(() => window.prayerCompanion?.currentRoute() === "/calendar", "Calendar tab did not navigate");
       for (const selector of ["calendar:previous", "calendar:next", "calendar:view:year", "calendar:view:month", "calendar:view:week", "calendar:view:day", "calendar:mode:hijri", "calendar:mode:gregorian", "calendar:today"]) {
@@ -90,7 +142,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User changes location and verifies Qibla modes",
     documentation: "03-qibla-location.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/locations");
+      await openLocationSheet(ctx);
       await ctx.setValue("locations:country", "NL");
       await ctx.waitForSelector("locations:city");
       await ctx.setValue("locations:city", "Amsterdam");
@@ -98,8 +150,6 @@ export const automationScenarios: ScenarioDefinition[] = [
       const alternateCity = Array.from(city.options).find((option) => option.value !== city.value)?.value;
       ctx.assert(alternateCity, "No alternate city is available");
       await ctx.setAndRestore("locations:city", alternateCity!);
-      await ctx.setAndRestore("locations:qibla-reading-mode", alternateOption("locations:qibla-reading-mode"));
-      await ctx.setAndRestore("locations:qibla-filter-mode", alternateOption("locations:qibla-filter-mode"));
       await ctx.navigate("/qibla");
       for (const prefix of ["qibla:heading:", "qibla:reading:", "qibla:filter:"]) {
         const controls = Array.from(document.querySelectorAll<HTMLElement>(`[data-selector-name^="${prefix}"]`));
@@ -126,6 +176,8 @@ export const automationScenarios: ScenarioDefinition[] = [
       for (const selector of ["theme:mode:light", "theme:mode:dark", "theme:mode:system", "theme:accent:green", "theme:accent:teal", "theme:text-size:decrease", "theme:text-size:increase"]) {
         await ctx.click(selector, 160);
       }
+      await ctx.waitForSelector("theme:clock-format:12h");
+      for (const selector of ["theme:clock-format:12h", "theme:clock-format:24h"]) await ctx.click(selector, 300);
       ctx.assert(document.documentElement.lang.length > 0, "Document language was not applied");
       ctx.assert(["ltr", "rtl"].includes(document.documentElement.dir), "Document direction is invalid");
     },
@@ -135,7 +187,11 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User creates, edits, orders, uses, and removes a Tasbih preset",
     documentation: "05-tasbih-workflow.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/tasbih");
+      // The presets are edited from the Edit button on the Tasbih page.
+      await ctx.navigate("/tasbih");
+      await ctx.waitForSelector("tasbih:edit");
+      await ctx.click("tasbih:edit", 200);
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/tasbih/edit", "Tasbih Edit did not open /tasbih/edit");
       await ctx.setValue("settings-tasbih:new-preset-name", "Automation preset");
       await ctx.click("settings-tasbih:add-preset-from-input", 350);
       const removeSelector = ctx.findSelector("settings-tasbih:remove-preset:");
@@ -155,7 +211,10 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.click("tasbih:increment");
       await ctx.click("tasbih:increment");
       await ctx.click("tasbih:reset");
-      await ctx.navigate("/settings/tasbih");
+      // The old Settings address still leads to the editor.
+      await window.prayerCompanion?.navigate("/settings/tasbih");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/tasbih/edit", "/settings/tasbih did not lead to /tasbih/edit");
+      await ctx.waitForSelector(`settings-tasbih:remove-preset:${id}`);
       await ctx.click(`settings-tasbih:remove-preset:${id}`, 300);
       ctx.assert(!document.body.innerText.includes("Automation renamed"), "Temporary Tasbih preset was not removed");
     },
@@ -165,7 +224,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User configures and removes an Adhan notification reminder",
     documentation: "06-notification-reminder.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/notifications");
+      await ctx.navigate("/settings/alerts");
       await ctx.click("notifications:vibration", 220);
       await ctx.click("notifications:vibration", 220);
       await ctx.setAndRestore("notifications:minutes-before", String(Number(readValue("notifications:minutes-before") ?? 0) + 1));
@@ -185,7 +244,12 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User creates, edits, toggles, and removes an alarm reminder",
     documentation: "07-alarm-reminder.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/alarms");
+      // The adhkar are a Settings page; both old addresses lead there.
+      await window.prayerCompanion?.navigate("/alarm/adhkar");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/settings/adhkar", "/alarm/adhkar did not lead to /settings/adhkar");
+      await window.prayerCompanion?.navigate("/settings/alarms");
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/settings/adhkar", "/settings/alarms did not lead to /settings/adhkar");
+      await ctx.waitForSelector("alarms:preview");
       const builtIn = ctx.findSelector("alarms:built-in:");
       await ctx.click(builtIn, 220);
       await ctx.click(builtIn, 220);
@@ -204,16 +268,22 @@ export const automationScenarios: ScenarioDefinition[] = [
     name: "User adjusts Adhan calculation and fasting reminder settings",
     documentation: "08-adhan-settings.md",
     run: async (ctx) => {
-      await ctx.navigate("/settings/locations");
+      await openLocationSheet(ctx);
       const country = document.querySelector<HTMLSelectElement>('[data-selector-name="locations:country"]');
       const netherlands = Array.from(country?.options ?? []).find((option) => option.value.toLowerCase() === "nl")?.value;
       if (netherlands) await ctx.setValue("locations:country", netherlands);
       await ctx.setValue("locations:city", "Amsterdam");
       ctx.assert(readValue("locations:latitude") === "52.3676", "Amsterdam latitude did not resolve to the shared catalog value");
       ctx.assert(readValue("locations:longitude") === "4.9041", "Amsterdam longitude did not resolve to the shared catalog value");
-      await ctx.navigate("/settings/adhan");
-      ctx.assert(ctx.element("adhan:calculation-engine").innerText.trim().length > 0, "Adhan page did not identify the shared calculation engine");
-      await ctx.setValue("adhan:clock-format", "24h");
+      await ctx.navigate("/settings/theme");
+      await ctx.waitForSelector("theme:clock-format:24h");
+      await ctx.click("theme:clock-format:24h", 300);
+      // The calculation method lives in a sheet opened from the method summary on Today.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("today:calculation-summary");
+      await ctx.click("today:calculation-summary", 200);
+      await ctx.waitForSelector("adhan:method");
+      ctx.assert(ctx.element("adhan:calculation-engine").textContent!.trim().length > 0, "Calculation sheet did not identify the shared calculation engine");
       const before = await queryTodayProjection();
       ctx.step("Shared prayer inputs: Amsterdam NL, 52.3676, 4.9041, Auto, Shafi, MiddleOfTheNight, 24h");
       ctx.step(`Shared prayer snapshot: ${before.todayTimings.map((item) => `${item.id}=${item.time}`).join(", ")}`);
@@ -223,6 +293,10 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue("adhan:method", alternateMethod);
       const after = await queryTodayProjection();
       ctx.assert(before.todayTimings.some((item, index) => item.time !== after.todayTimings[index]?.time), `Changing calculation method ${originalMethod} -> ${alternateMethod} did not change any prayer time`);
+      await waitFor(
+        () => after.todayTimings.every((item) => document.querySelector(`[data-selector-name="today:prayer:${item.id}"]`)?.textContent?.includes(item.time) ?? true),
+        "Today behind the calculation sheet kept showing the old prayer times",
+      );
       await ctx.setValue("adhan:method", originalMethod!);
       const restored = await queryTodayProjection();
       ctx.assert(restored.calculation.selectedMethod === originalMethod, `Persisted calculation method was ${restored.calculation.selectedMethod}, expected ${originalMethod}`);
@@ -241,10 +315,19 @@ export const automationScenarios: ScenarioDefinition[] = [
         ctx.assert(projection.todayTimings.every((item) => /^\d{2}:\d{2}$/.test(item.time)), `${method} returned a blank or malformed prayer time`);
       }
       await ctx.setValue("adhan:method", originalMethod!);
+      for (const selector of ["adhan:madhhab", "adhan:high-latitude"]) await ctx.setAndRestore(selector, alternateOption(selector));
+      await ctx.click("calculation:close", 200);
+      await ctx.navigate("/settings/adhan");
       await ctx.setAndRestore("adhan:volume", alternateNumeric("adhan:volume"));
-      for (const selector of ["adhan:madhhab", "adhan:high-latitude", "adhan:clock-format", "adhan:override-sound:Fajr", "adhan:override-vibration:Fajr"]) {
-        if (document.querySelector(`[data-selector-name="${selector}"]`)) await ctx.setAndRestore(selector, alternateOption(selector));
-      }
+      // Imsak and Iftar open from their times on Today.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("today:fasting");
+      await ctx.click("today:fasting", 200);
+      await ctx.waitForSelector("adhan:imsak-advance-increase");
+      const advance = Number(ctx.element("adhan:imsak-advance").textContent!.match(/d+/)?.[0]);
+      await ctx.click("adhan:imsak-advance-increase", 300);
+      ctx.assert(Number(ctx.element("adhan:imsak-advance").textContent!.match(/d+/)?.[0]) === advance + 1, "Imsak advance did not go up by one minute");
+      await ctx.click("adhan:imsak-advance-decrease", 300);
       await ctx.click("adhan:imsak-reminder:add", 300);
       const value = ctx.findLastSelector("adhan:imsak-reminder:value:");
       const index = value.split(":").at(-1)!;
@@ -252,6 +335,7 @@ export const automationScenarios: ScenarioDefinition[] = [
       await ctx.setValue(`adhan:imsak-reminder:direction:${index}`, alternateOption(`adhan:imsak-reminder:direction:${index}`));
       await ctx.click(`adhan:imsak-reminder:remove:${index}`, 300);
       ctx.assert(!document.querySelector(`[data-selector-name="${value}"]`), "Temporary Imsak reminder was not removed");
+      await ctx.click("fasting:close", 200);
     },
   },
   {
@@ -260,15 +344,23 @@ export const automationScenarios: ScenarioDefinition[] = [
     documentation: "09-settings-about-navigation.md",
     run: async (ctx) => {
       const rows: [string, string][] = [
-        ["locations", "/settings/locations"], ["themeDiagnostics", "/settings/theme"], ["adhan", "/settings/adhan"],
-        ["notifications", "/settings/notifications"], ["permissions", "/settings/permissions"], ["alarmReminders", "/settings/alarms"],
-        ["tasbihSettings", "/settings/tasbih"], ["about", "/settings/about"],
+        ["themeDiagnostics", "/settings/theme"], ["alertsAndSystem", "/settings/alerts"], ["about", "/settings/about"],
       ];
       for (const [key, route] of rows) {
         await ctx.navigate("/settings");
         await ctx.click(`settings:row:${key}`);
         await waitFor(() => window.prayerCompanion?.currentRoute() === route, `${key} did not navigate to ${route}`);
       }
+      // Home is edited in place: its Edit button opens the editor, Done closes it; the old address opens it too.
+      await ctx.navigate("/");
+      await ctx.waitForSelector("home:edit");
+      await ctx.click("home:edit", 200);
+      await ctx.waitForSelector("settings:home");
+      await ctx.click("home:done", 200);
+      await waitFor(() => !document.querySelector('[data-selector-name="settings:home"]'), "Done did not close the Home editor");
+      await window.prayerCompanion?.navigate("/settings/home");
+      await ctx.waitForSelector("settings:home");
+      await ctx.click("home:done", 200);
       await ctx.navigate("/settings/about");
       await waitFor(() => Boolean(document.querySelector('[data-selector-name="about:download-native-app"], [data-selector-name="about:download-native-app-status"]')), "About did not expose a device download state");
       const original = readValue("about:remote-web-url");
@@ -325,9 +417,9 @@ export const automationScenarios: ScenarioDefinition[] = [
       }
       const api = window.prayerCompanion;
       ctx.assert(api ? await api.navigate("/alarm") : false, "Inactive alarm route navigation was rejected");
-      await waitFor(() => window.prayerCompanion?.currentRoute() === "/alarm", "Inactive alarm route did not stay on the Alarm page", 4000);
-      await waitFor(() => window.prayerCompanion?.inspect().selectors.some((selector) => selector.name === "alarm:inactive") === true, "Inactive alarm page did not expose its empty state", 4000);
-      ctx.step("Inactive /alarm route stayed on the React Alarm page and exposed its empty state");
+      // The adhan screen exists only while an adhan rings: opened with nothing ringing, it hands over to Today.
+      await waitFor(() => window.prayerCompanion?.currentRoute() === "/", "Inactive alarm route did not hand over to Today", 4000);
+      ctx.step("Inactive /alarm route handed over to Today instead of showing an empty alarm page");
     },
   },
   ...(WIDGET_EDITOR_ENABLED ? [{

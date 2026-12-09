@@ -33,7 +33,7 @@ public static class PrayerAlertPlan {
                 var at = LocationClock.ToUtc(alert.Time, settings.Location.TimeZoneId);
                 if (at <= utc) continue;
                 var name = WebCatalog.Translate(language, alert.Prayer.ToString());
-                var sound = notifications.PrayerOverrides.FirstOrDefault(item => item.Prayer == alert.Prayer)?.SoundKey ?? notifications.SoundKey;
+                var sound = notifications.PrayerOverrides.FirstOrDefault(item => item.Prayer == alert.Prayer).AlertSoundKey() ?? notifications.SoundKey;
                 var ms = new DateTimeOffset(at).ToUnixTimeMilliseconds();
                 items.Add((ms, new {
                     prayer = alert.Prayer.ToString(),

@@ -147,10 +147,10 @@ public sealed class WidgetProfileServiceTests {
     public void CreatesSevenStrictBuiltInProfiles() {
         var service = Create();
 
-        Assert.Equal(16, WidgetProfileService.Catalog.Count);
-        Assert.Equal(16, service.Snapshot().Profiles.Count);
+        Assert.Equal(17, WidgetProfileService.Catalog.Count);
+        Assert.Equal(17, service.Snapshot().Profiles.Count);
         Assert.All(service.Snapshot().Profiles, profile => Assert.True(profile.IsBuiltIn));
-        Assert.Equal(16, service.Snapshot().Profiles.Select(item => item.Template).Distinct().Count());
+        Assert.Equal(17, service.Snapshot().Profiles.Select(item => item.Template).Distinct().Count());
     }
 
     [Fact]

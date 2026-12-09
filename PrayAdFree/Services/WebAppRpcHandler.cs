@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using MauiWebber;
 using PrayAdFree.Core.Models;
 using PrayAdFree.Core.Services;
+using Microsoft.Maui.Devices;
 using Microsoft.Maui.Devices.Sensors;
 #if ANDROID
 using Pray_Ad_Free.Platforms.Android;
@@ -44,6 +45,7 @@ public sealed class NativeAppBackend {
     private static readonly TimeSpan PreloadedBootstrapMaxAge = TimeSpan.FromSeconds(30);
     private DateTime? _calendarMonth;
     private bool _qiblaCompassSubscribed;
+    private bool _qiblaBatterySubscribed;
 #if ANDROID
     // Tilt-correct rotation-vector source; MAUI Compass is only the fallback (see AndroidOrientationSource).
     private readonly Lazy<AndroidOrientationSource> _androidOrientation = new(() => new AndroidOrientationSource());
@@ -259,6 +261,8 @@ public sealed class NativeAppBackend {
             "onboarding.getSnapshot" => await BuildOnboardingSnapshotAsync().ConfigureAwait(false),
             "onboarding.complete" => _shell.CompleteOnboarding(),
             "automation.writeReports" => WriteAutomationReports(payload),
+            // Saved native crashes, handed to the page once; it sends them only when diagnostic reports are on.
+            "diagnostics.takeNativeCrashes" => NativeCrashStore.TakeAll(),
                 _ => throw new InvalidOperationException($"Unknown MauiWebber RPC method: {method}")
             });
             if (operation.Kind is PrayAdFree.Core.Contracts.RpcOperationKind.Command or PrayAdFree.Core.Contracts.RpcOperationKind.CompatibilityAdapter) {
@@ -440,6 +444,7 @@ public sealed class NativeAppBackend {
     }
 
     private async Task<object> StartQiblaSensorAsync() {
+        await MainThread.InvokeOnMainThreadAsync(StartQiblaBatteryMonitoring);
 #if ANDROID
         if (_androidOrientation.Value.IsSupported) {
             await MainThread.InvokeOnMainThreadAsync(_androidOrientation.Value.Start);
@@ -467,6 +472,10 @@ public sealed class NativeAppBackend {
 
     private async Task<object> StopQiblaSensorAsync() {
         await MainThread.InvokeOnMainThreadAsync(() => {
+            if (_qiblaBatterySubscribed) {
+                Battery.Default.BatteryInfoChanged -= OnQiblaBatteryInfoChanged;
+                _qiblaBatterySubscribed = false;
+            }
 #if ANDROID
             if (_androidOrientation.IsValueCreated) _androidOrientation.Value.Stop();
 #endif
@@ -480,6 +489,28 @@ public sealed class NativeAppBackend {
         });
         return new { stopped = true };
     }
+
+    private void StartQiblaBatteryMonitoring() {
+        try {
+            var battery = Battery.Default;
+            if (!_qiblaBatterySubscribed) {
+                battery.BatteryInfoChanged += OnQiblaBatteryInfoChanged;
+                _qiblaBatterySubscribed = true;
+            }
+            PublishQiblaPowerSource(battery.PowerSource);
+        } catch (Exception exception) {
+            _logger.LogException(exception, "NativeAppBackend.QiblaBattery");
+            PublishQiblaPowerSource(BatteryPowerSource.Unknown);
+        }
+    }
+
+    private void OnQiblaBatteryInfoChanged(object? sender, BatteryInfoChangedEventArgs args) =>
+        PublishQiblaPowerSource(args.PowerSource);
+
+    private void PublishQiblaPowerSource(BatteryPowerSource source) =>
+        MauiWebberEventHub.Publish(_revisions.Changed("qibla", null, "qibla.power", payload: new {
+            chargerConnected = source is BatteryPowerSource.AC or BatteryPowerSource.Usb or BatteryPowerSource.Wireless
+        }));
 
     private void OnQiblaCompassReadingChanged(object? sender, CompassChangedEventArgs args) {
         // Magnetic heading of the device's natural top edge. Declination (Core WMM) and screen rotation are
@@ -501,7 +532,7 @@ public sealed class NativeAppBackend {
             "theme" => _shell.ThemeSection(),
             "adhan" or "notifications" => _alerts.Snapshot(section, _shell.Language()),
             "permissions" => await BuildPermissionsSettingsAsync().ConfigureAwait(false),
-            "alarmReminders" => _alerts.Snapshot(section, _shell.Language()),
+            "alarmReminders" or "calendar" => _alerts.Snapshot(section, _shell.Language()),
             "about" => BuildAboutSettings(),
             null or "" => new {
                 locations = _location.Snapshot(_shell.Language()),
@@ -549,7 +580,14 @@ public sealed class NativeAppBackend {
 
         if (PrayerAlertSettingsService.Handles(section)) {
             var result = _alerts.Update(section, field, value, _shell.Language());
-            if (section is "adhan" or "notifications") ReconcileNotificationsInBackground(section);
+            if (section is "adhan" or "notifications" or "calendar") ReconcileNotificationsInBackground(section);
+            if (section == "calendar") {
+                // The month and occasions cards follow the main calendar and the chosen traditions.
+                QueueWindowsWidgetRefresh("calendar-settings");
+#if ANDROID
+                global::Pray_Ad_Free.Platforms.Android.WidgetUpdateCoordinator.RequestImmediateRefresh("calendar-settings");
+#endif
+            }
             return result;
         }
 
@@ -798,9 +836,9 @@ public sealed class NativeAppBackend {
             !string.Equals(item.Key, id, StringComparison.OrdinalIgnoreCase)).ToList();
         var overrides = settings.Notifications.PrayerOverrides
             .Select(item => string.Equals(item.SoundKey, id, StringComparison.OrdinalIgnoreCase)
-                ? new AdhanPrayerOverride { Prayer = item.Prayer, EnableVibration = item.EnableVibration }
+                ? new AdhanPrayerOverride { Prayer = item.Prayer, EnableVibration = item.EnableVibration, Mode = item.Mode }
                 : item)
-            .Where(item => item.SoundKey != null || item.EnableVibration != null)
+            .Where(item => item.HasEffect())
             .ToList();
         var nextSoundKey = string.Equals(settings.Notifications.SoundKey, id, StringComparison.OrdinalIgnoreCase)
             ? "adhan_default"
@@ -1276,6 +1314,7 @@ public sealed class NativeAppBackend {
             ClockFormat = clockFormat ?? current.ClockFormat,
             TextScale = textScale ?? current.TextScale,
             Tasbih = tasbih ?? current.Tasbih,
+            Calendar = current.Calendar,
             Language = language ?? current.Language,
             LanguageSelected = languageSelected ?? current.LanguageSelected,
             ThemeMode = themeMode ?? current.ThemeMode,

@@ -161,6 +161,12 @@ function QiblaPage() {
             {statusMessage}
           </div>
         )}
+        {auto && view.heading !== null && (
+          <div className="mt-2 space-y-1 text-sm text-muted-foreground" data-selector-name="qibla:calibration-tips">
+            <p>{L.qiblaCalibrationTips}</p>
+            {live.chargerConnected && <p>{L.qiblaDisconnectCharger}</p>}
+          </div>
+        )}
       </Card>
 
       <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
@@ -223,8 +229,13 @@ function QiblaPage() {
               </button>
             </div>
           )}
-          <FitSquare fallback={280} max={820} className={fitClass}>{(size) => (
-          <ScaledSquare base={300} size={Math.max(240, size - 32)}>
+          <FitSquare
+            fallback={280}
+            min={160}
+            max={820}
+            className={wide ? fitClass : "flex aspect-square w-full max-w-[37svh] flex-none items-center justify-center min-[700px]:max-w-[58svh]"}
+          >{(size) => (
+          <ScaledSquare base={300} size={size - 32}>
           <div className="p-[10px]">
           <QiblaCompass
             bearing={data.bearing}

@@ -27,11 +27,15 @@ export type SkyGuide = {
 
 /** Sun and moon move about a quarter of a degree a minute; refreshing twice a minute is plenty. */
 const REFRESH_MS = 30_000;
+// In Amsterdam these three markers are simultaneously visible and spaced around the dial.
+const STORE_PREVIEW_SKY_TIME = import.meta.env.DEV && import.meta.env.MODE === "store-preview"
+  ? new Date("2026-09-04T13:00:00Z")
+  : null;
 
 export function useSkyGuides(enabled: boolean, latitude: number, longitude: number, bearing: number, selected: readonly string[]) {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => STORE_PREVIEW_SKY_TIME ?? new Date());
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || STORE_PREVIEW_SKY_TIME) return;
     setNow(new Date());
     const timer = window.setInterval(() => setNow(new Date()), REFRESH_MS);
     return () => window.clearInterval(timer);

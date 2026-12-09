@@ -14,6 +14,11 @@ public sealed class PrayerSchedulePlanner {
                 continue;
             }
 
+            // The bell on Today switched this prayer off: no alert on any platform.
+            if (settings.PrayerOverrides?.FirstOrDefault(item => item.Prayer == prayer).IsOff() == true) {
+                continue;
+            }
+
             var time = day.Timings.Get(prayer);
             list.Add(new PrayerNotification(prayer, time));
         }

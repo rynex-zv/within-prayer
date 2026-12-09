@@ -64,7 +64,9 @@ internal sealed class AndroidCardPainter {
             case HomeWidgetKind.QadaActivity: QadaActivity(projection.Qada); break;
             case HomeWidgetKind.Ruler: Ruler(projection, now); break;
             case HomeWidgetKind.SunPath: SunPath(projection, now); break;
-            case HomeWidgetKind.Calendar: Calendar(projection.Calendar); break;
+            // "hijri" is the month card's "main calendar" piece: on, the main calendar's month; off, the other's.
+            case HomeWidgetKind.Calendar: Calendar(Show("hijri") == projection.MainCalendarIsHijri ? projection.HijriCalendar ?? projection.Calendar : projection.Calendar); break;
+            case HomeWidgetKind.Occasions: Occasions(projection.Occasions); break;
             case HomeWidgetKind.Moon: Moon(projection.Moon); break;
         }
     }
@@ -472,8 +474,8 @@ internal sealed class AndroidCardPainter {
     private void Calendar(WidgetCalendarData? calendar) {
         if (calendar is null || calendar.Days.Count == 0) return;
         var pad = Dp(16);
-        var hijriWidth = Show("hijri") ? Math.Min(Measure(calendar.HijriTitle, 12) + Dp(8), (Width - 2 * pad) / 2) : 0;
-        if (Show("hijri")) Line(calendar.HijriTitle, pad, Width - pad, pad + Dp(2), 12, _palette.Muted, align: Align.End);
+        var hijriWidth = Show("other") ? Math.Min(Measure(calendar.HijriTitle, 12) + Dp(8), (Width - 2 * pad) / 2) : 0;
+        if (Show("other")) Line(calendar.HijriTitle, pad, Width - pad, pad + Dp(2), 12, _palette.Muted, align: Align.End);
         var titleHeight = Line(calendar.MonthTitle, _rtl ? pad + hijriWidth : pad, _rtl ? Width - pad : Width - pad - hijriWidth, pad, 14, _palette.Foreground, true);
         var top = pad + titleHeight + Dp(6);
         var cells = new List<WidgetCalendarDay?>();
@@ -487,14 +489,17 @@ internal sealed class AndroidCardPainter {
         var size = Math.Clamp(cellHeight / _sp * 0.5f, 9f, 13f);
         var row = 0;
         if (Show("weekdays")) {
+            // Full names when every one of them fits its column, else the short ones.
+            var full = calendar.WeekdaysLong.Count == 7 && calendar.WeekdaysLong.All(name => Measure(name, size) + Dp(4) <= cellWidth);
+            var names = full ? calendar.WeekdaysLong : calendar.Weekdays;
             for (var index = 0; index < 7; index++) {
-                var name = calendar.Weekdays.ElementAtOrDefault(index) ?? "";
+                var name = names.ElementAtOrDefault(index) ?? "";
                 Line(name, Column(index), Column(index) + cellWidth, top + (cellHeight - LineHeight(name, size, true)) / 2, size, index == 5 ? _palette.Accent : _palette.Muted, true, Align.Center);
             }
             row = 1;
         }
         using var circle = new Paint(PaintFlags.AntiAlias) { Color = _palette.Accent };
-        var occasion = AColor.ParseColor("#FCD34D");
+
         for (var index = 0; index < cells.Count; index++) {
             if (cells[index] is not { } day) continue;
             var left = Column(index % 7);
@@ -506,10 +511,45 @@ internal sealed class AndroidCardPainter {
                 _canvas.DrawCircle(left + cellWidth / 2, y + cellHeight / 2, radius, circle);
             }
             Line(text, left, left + cellWidth, y + (cellHeight - textHeight) / 2, size,
-                day.IsToday ? _palette.OnAccent : day.IsOccasion ? occasion : _palette.Foreground, day.IsToday, Align.Center);
+                day.IsToday ? _palette.OnAccent : day.IsOccasion ? OccasionColor(day.Kind) : _palette.Foreground, day.IsToday, Align.Center);
         }
         Description = $"{calendar.MonthTitle}. {calendar.HijriTitle}";
     }
+
+    // ---------- Occasions ----------
+
+    /// <summary>The next occasions as the in-app card draws them: a colored mark, the name, the date and how far away.</summary>
+    private void Occasions(WidgetOccasionsData? occasions) {
+        if (occasions is null) return;
+        var pad = Dp(16);
+        var top = pad + Line(occasions.Title, pad, Width - pad, pad, 12, _palette.Muted, true) + Dp(8);
+        using var mark = new Paint(PaintFlags.AntiAlias);
+        foreach (var item in occasions.Items) {
+            var date = Show("other") ? $"{item.Date} · {item.OtherDate}" : item.Date;
+            var rowHeight = LineHeight(item.Label, 14, true) + Dp(2) + LineHeight(date, 11);
+            if (top + rowHeight > Height - pad) break;
+            mark.Color = OccasionColor(item.Kind);
+            var markX = _rtl ? Width - pad - Dp(3) : pad;
+            _canvas.DrawRoundRect(markX, top + Dp(2), markX + Dp(3), top + rowHeight - Dp(2), Dp(2), Dp(2), mark);
+            var left = _rtl ? pad : pad + Dp(10);
+            var right = _rtl ? Width - pad - Dp(10) : Width - pad;
+            var whenWidth = Show("when") ? Math.Min(Measure(item.When, 11, true) + Dp(8), (right - left) / 3) : 0;
+            if (Show("when")) Line(item.When, left, right, top + Dp(1), 11, item.DaysAway <= 1 ? _palette.Accent : _palette.Muted, true, Align.End);
+            var nameHeight = Line(item.Label, _rtl ? left + whenWidth : left, _rtl ? right : right - whenWidth, top, 14, _palette.Foreground, true);
+            Line(date, left, right, top + nameHeight + Dp(2), 11, _palette.Muted);
+            top += rowHeight + Dp(10);
+        }
+        Description = string.Join(". ", occasions.Items.Take(3).Select(item => $"{item.Label}, {item.Date}"));
+    }
+
+    /// <summary>The occasion colors of the in-app calendar (calendar.tsx OCCASION_TONE): gold eids, violet nights, green births, muted remembrance.</summary>
+    private AColor OccasionColor(string kind) => kind switch {
+        "eid" => AColor.ParseColor("#FBBF24"),
+        "night" => AColor.ParseColor("#A78BFA"),
+        "birth" => AColor.ParseColor("#34D399"),
+        "remembrance" => _palette.Muted,
+        _ => AColor.ParseColor("#38BDF8")
+    };
 
     // ---------- Moon ----------
 

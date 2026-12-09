@@ -514,7 +514,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         var reminderText = ResolveRandomAlarmReminderText(settings);
 
         return new AlarmPresentationModel(
-            PrayerClock: TimeFormatHelper.FormatTime(payload.BasePrayerTime, settings.ClockFormat),
+            PrayerClock: TimeFormatHelper.FormatTime(payload.BasePrayerTime, settings.ClockFormat, settings.Language),
             DelayFromBase: delayLabel,
             PrayerName: LocalizationManager.TranslatePrayer(payload.Prayer),
             ReminderText: reminderText,
@@ -1329,6 +1329,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             ClockFormat = settings.ClockFormat,
             TextScale = settings.TextScale,
             Tasbih = settings.Tasbih,
+            Calendar = settings.Calendar,
             Language = settings.Language,
             LanguageSelected = settings.LanguageSelected,
             ThemeMode = settings.ThemeMode,
@@ -1589,7 +1590,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     private static bool ResolveAndroidVibrationEnabled(NotificationSettings settings, PrayerId prayer) {
         var overrideSettings = settings.PrayerOverrides?
             .FirstOrDefault(item => item.Prayer == prayer);
-        return overrideSettings?.EnableVibration ?? settings.EnableVibration;
+        return overrideSettings.AlertVibration() ?? settings.EnableVibration;
     }
 
     private static long[] BuildAndroidAlarmVibrationTimings(NotificationSettings settings) {

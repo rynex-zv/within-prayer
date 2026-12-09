@@ -2,15 +2,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
+import { DiagnosticReportsSetting } from "@/components/DiagnosticReportsSetting";
+import { ToggleSetting } from "@/components/SettingsFormControls";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
-import { Mail, Globe, Bug, DownloadCloud, DatabaseZap, ShieldCheck } from "lucide-react";
+import { Mail, Globe, Bug, DownloadCloud, ShieldCheck, ChevronDown } from "lucide-react";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
-import { clearApplicationCaches } from "@/lib/siteDataReset";
 import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hooks/useWebVersion";
 import { useWebUpdate } from "@/hooks/useWebUpdate";
+import { useAppStore } from "@/state/appStore";
 import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl } from "@/native/legacyWindowsUpdate";
+
+type RemoteUrlState = { url?: string; isCustom?: boolean; keepAfterAppUpdate?: boolean };
 
 export const Route = createFileRoute("/settings/about")({
   component: AboutPage,
@@ -23,18 +27,22 @@ function AboutPage() {
   const [pullStatus, setPullStatus] = useState("");
   const [isPullingRemote, setIsPullingRemote] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState("");
-  const [isClearingData, setIsClearingData] = useState(false);
+  // Apps only: a web interface from a custom address can be kept when the app updates (otherwise the app's own wins).
+  const [customWeb, setCustomWeb] = useState({ isCustom: false, keepAfterAppUpdate: false });
   const webVersion = useWebVersion();
   const webUpdate = useWebUpdate();
+  const bridgeReady = useAppStore((state) => state.fieldSync["shell.bootstrap"]?.status !== "error");
+  const lastSync = useAppStore((state) => state.fieldSync["theme.language"]?.status ?? "clean");
   const [downloadState, setDownloadState] = useState<DownloadState>({ status: "loading", platform: detectDevicePlatform() });
 
   useEffect(() => {
     console.info("[pray.about] mounted");
-    void executeCommand<{ url?: string }>("mauiWebber.getRemoteUrl").then((res) => {
+    void executeCommand<RemoteUrlState>("mauiWebber.getRemoteUrl").then((res) => {
       console.info("[pray.about] getRemoteUrl result", res);
       if (res.ok && res.data.url) {
         setRemoteUrl(res.data.url);
       }
+      if (res.ok) setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
     });
   }, []);
 
@@ -52,7 +60,7 @@ function AboutPage() {
   const saveRemoteUrl = async (url: string) => {
     console.info("[pray.about] saveRemoteUrl start", { url });
     setPullStatus(t("savingRemoteWebUrl"));
-    const res = await executeCommand<{ url?: string }>("mauiWebber.setRemoteUrl", { url });
+    const res = await executeCommand<RemoteUrlState>("mauiWebber.setRemoteUrl", { url });
     console.info("[pray.about] saveRemoteUrl result", res);
     if (!res.ok) {
       setPullStatus(res.error || t("invalidRemoteWebUrl"));
@@ -60,8 +68,14 @@ function AboutPage() {
     }
 
     setRemoteUrl(res.data.url ?? url);
+    setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
     setPullStatus(`${t("remoteWebUrlSaved")}: ${res.data.url ?? url}`);
     return true;
+  };
+
+  const setKeepAfterAppUpdate = async (keep: boolean) => {
+    const res = await executeCommand<RemoteUrlState>("mauiWebber.setKeepAfterAppUpdate", { keep });
+    if (res.ok) setCustomWeb({ isCustom: res.data.isCustom === true, keepAfterAppUpdate: res.data.keepAfterAppUpdate === true });
   };
 
   const pullRemote = async () => {
@@ -116,18 +130,6 @@ function AboutPage() {
     }
   };
 
-  const clearSiteData = async () => {
-    if (isClearingData) return;
-    setIsClearingData(true);
-    setPullStatus(t("clearingAppData"));
-    try {
-      await clearApplicationCaches();
-    } catch (error) {
-      console.error("[pray.about] clear site data failed", error);
-      setPullStatus(error instanceof Error ? error.message : t("clearAppDataFailed"));
-      setIsClearingData(false);
-    }
-  };
   const applyWebUpdate = async () => {
     try {
       await webUpdate.apply();
@@ -172,6 +174,10 @@ function AboutPage() {
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
         </Card>
         <Card className="space-y-2">
+          <div className="text-sm font-semibold">{t("diagnosticReports")}</div>
+          <DiagnosticReportsSetting selectorPrefix="about" />
+        </Card>
+        <Card className="space-y-2">
           <div className="text-sm font-semibold">{info.contact}</div>
           <div className="space-y-1 text-sm">
             <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><bdi dir="ltr">{info.email}</bdi></div>
@@ -179,32 +185,21 @@ function AboutPage() {
             <p className="text-xs text-muted-foreground">{info.websiteNote}</p>
           </div>
         </Card>
-        <Card className="space-y-3">
-          <div>
-            <div className="text-sm font-semibold">{t("appStorage")}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("clearAppDataDescription")}</p>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("backendRestoreHint")}
-          </p>
-          <button
-            type="button"
-            onClick={() => void clearSiteData()}
-            disabled={isClearingData}
-            data-selector-name="about:clear-site-data"
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground disabled:opacity-60"
-          >
-            <DatabaseZap className="h-4 w-4" />
-            {isClearingData ? t("clearingAppData") : t("clearAppCache")}
-          </button>
-        </Card>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => platformIntents.openEmail(info.email)} className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Mail className="h-4 w-4" /> {t("emailRynex")}</button>
           <button onClick={() => platformIntents.openUrl(info.website)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Globe className="h-4 w-4" /> {t("openWebsite")}</button>
           <button onClick={() => platformIntents.reportIssue()} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Bug className="h-4 w-4" /> {t("report")}</button>
           <DownloadControl state={downloadState} label={t} />
-          {nativeBackendReady() ? <button onClick={pullRemote} disabled={isPullingRemote} data-selector-name="about:pull-remote-web" className="col-span-2 flex items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"><DownloadCloud className="h-4 w-4" /> {isPullingRemote ? t("pulling") : t("pullLatestWebVersion")}</button> : null}
         </div>
+        {/* Maintenance and developer tools stay out of sight until asked for: most people never need them. */}
+        <details className="group rounded-xl border border-border bg-card" data-selector-name="about:advanced">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold" data-selector-name="about:advanced-toggle">
+            {t("advanced")}
+            <ChevronDown aria-hidden="true" className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-col gap-3 border-t border-border p-4">
+        <p className="text-xs text-muted-foreground">{t("advancedHint")}</p>
+        {nativeBackendReady() ? <button onClick={pullRemote} disabled={isPullingRemote} data-selector-name="about:pull-remote-web" className="flex items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"><DownloadCloud className="h-4 w-4" /> {isPullingRemote ? t("pulling") : t("pullLatestWebVersion")}</button> : null}
         <div className="grid gap-2">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="remote-web-url">{t("remoteWebBundleUrl")}</label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -235,8 +230,30 @@ function AboutPage() {
           >
             {t("resetToDefault")}
           </button>
+          {nativeBackendReady() && customWeb.isCustom ? (
+            <div className="grid gap-1">
+              <ToggleSetting
+                label={t("keepCustomWebAfterUpdate")}
+                checked={customWeb.keepAfterAppUpdate}
+                onChange={(keep) => void setKeepAfterAppUpdate(keep)}
+                selectorName="about:keep-custom-web"
+                onLabel={t("enabled")}
+                offLabel={t("disabled")}
+              />
+              <p className="text-xs text-muted-foreground">{t("keepCustomWebAfterUpdateHint")}</p>
+            </div>
+          ) : null}
         </div>
         {pullStatus ? <div data-selector-name="about:pull-remote-status" className="text-center text-xs text-muted-foreground">{pullStatus}</div> : null}
+        <div className="rounded-md border border-border p-3" data-selector-name="about:diagnostics">
+          <div className="text-sm font-semibold">{t("diagnostics")}</div>
+          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+            <div>{t("bridgeReady")}: <span className="font-medium text-foreground" dir="ltr">{String(bridgeReady)}</span></div>
+            <div>{t("lastSync")}: <span className="font-medium text-foreground" dir="ltr">{lastSync}</span></div>
+          </div>
+        </div>
+          </div>
+        </details>
       </div>
     </div>
   );

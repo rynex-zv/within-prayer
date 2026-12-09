@@ -121,9 +121,11 @@ export const coreContract = {
     "onboarding.getSnapshot",
     "onboarding.complete",
     "automation.writeReports",
+    "diagnostics.takeNativeCrashes",
     "mauiWebber.getRemoteUrl",
     "mauiWebber.trace",
     "mauiWebber.setRemoteUrl",
+    "mauiWebber.setKeepAfterAppUpdate",
     "mauiWebber.clearSiteData",
     "mauiWebber.pullRemote",
     "mauiWebber.useEmbedded"
@@ -695,6 +697,11 @@ export const coreContract = {
       "domain": "automation"
     },
     {
+      "name": "diagnostics.takeNativeCrashes",
+      "kind": "platformOperation",
+      "domain": "diagnostics"
+    },
+    {
       "name": "mauiWebber.getRemoteUrl",
       "kind": "query",
       "domain": "mauiWebber"
@@ -706,6 +713,11 @@ export const coreContract = {
     },
     {
       "name": "mauiWebber.setRemoteUrl",
+      "kind": "command",
+      "domain": "mauiWebber"
+    },
+    {
+      "name": "mauiWebber.setKeepAfterAppUpdate",
       "kind": "command",
       "domain": "mauiWebber"
     },

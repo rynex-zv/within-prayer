@@ -140,6 +140,9 @@ public sealed class WindowsNotificationQueueService : IWindowsNotificationQueueS
         }
         if (playFallbackAudio) {
             builder.SetAudioEvent(AppNotificationSoundEvent.Alarm);
+        } else if (string.Equals(notification.ReturningData, LocalNotificationScheduler.OccasionSoundData, StringComparison.Ordinal)) {
+            // An occasion notification set to "sound" (Windows has no vibration: "vibrate" stays silent).
+            builder.SetAudioEvent(AppNotificationSoundEvent.Default);
         } else {
             builder.MuteAudio();
         }

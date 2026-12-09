@@ -228,11 +228,11 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
         _nextPrayerId = snapshot.NextPrayerId;
         _nextPrayerTime = snapshot.NextPrayerTime;
         NextPrayerName = LocalizationManager.TranslatePrayer(_nextPrayerId);
-        NextPrayerClock = TimeFormatHelper.FormatTime(_nextPrayerTime, _settings.ClockFormat);
+        NextPrayerClock = TimeFormatHelper.FormatTime(_nextPrayerTime, _settings.ClockFormat, _settings.Language);
         NextPrayerDayLabel = ResolveNextPrayerDayLabel(now, _nextPrayerTime);
         ShowNextPrayerBaseClock = snapshot.NextPrayerBaseTime.HasValue;
         NextPrayerBaseClock = snapshot.NextPrayerBaseTime.HasValue
-            ? TimeFormatHelper.FormatTime(snapshot.NextPrayerBaseTime.Value, _settings.ClockFormat)
+            ? TimeFormatHelper.FormatTime(snapshot.NextPrayerBaseTime.Value, _settings.ClockFormat, _settings.Language)
             : string.Empty;
     }
 
@@ -242,9 +242,9 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
             TodayTimings.Add(new PrayerTimeRow {
                 Id = entry.Prayer,
                 Name = LocalizationManager.TranslatePrayer(entry.Prayer),
-                Time = TimeFormatHelper.FormatTime(entry.AdjustedTime, _settings.ClockFormat),
+                Time = TimeFormatHelper.FormatTime(entry.AdjustedTime, _settings.ClockFormat, _settings.Language),
                 Timestamp = entry.AdjustedTime,
-                BaseTime = TimeFormatHelper.FormatTime(entry.BaseTime, _settings.ClockFormat),
+                BaseTime = TimeFormatHelper.FormatTime(entry.BaseTime, _settings.ClockFormat, _settings.Language),
                 BaseTimestamp = entry.BaseTime,
                 ShowBaseTime = entry.ShowBaseTime,
                 IsNext = entry.IsNext
@@ -263,8 +263,8 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
         _tomorrowImsakDateTime = _tomorrow != null
             ? _tomorrow.Timings.Imsak.AddMinutes(-_settings.FastingOffsets.ImsakAdvanceMinutes)
             : snapshot.ImsakTime.AddDays(1);
-        ImsakTime = TimeFormatHelper.FormatTime(snapshot.ImsakTime, _settings.ClockFormat);
-        IftarTime = TimeFormatHelper.FormatTime(snapshot.IftarTime, _settings.ClockFormat);
+        ImsakTime = TimeFormatHelper.FormatTime(snapshot.ImsakTime, _settings.ClockFormat, _settings.Language);
+        IftarTime = TimeFormatHelper.FormatTime(snapshot.IftarTime, _settings.ClockFormat, _settings.Language);
         IsImsakNext = snapshot.IsImsakNext;
         IsIftarNext = snapshot.IsIftarNext;
         var totalHours = (int)Math.Floor(snapshot.Remaining.TotalHours);
@@ -326,7 +326,7 @@ public class TodayApplicationService : ObservableApplicationService, ITodayProje
 
         var overrideKey = string.Join(',', overrides
             .OrderBy(item => item.Prayer)
-            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? ""}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : "")}"));
+            .Select(item => $"{(int)item.Prayer}:{item.SoundKey ?? ""}:{(item.EnableVibration.HasValue ? (item.EnableVibration.Value ? "1" : "0") : "")}:{(int)item.Mode}"));
 
         var key = string.Join('|',
             DateOnly.FromDateTime(DateTime.Today).ToString("yyyyMMdd"),

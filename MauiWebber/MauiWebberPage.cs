@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Diagnostics;
-using Microsoft.Maui.Devices.Sensors;
 #if ANDROID
 using AndroidWebView = Android.Webkit.WebView;
 using Java.Interop;
@@ -41,9 +40,6 @@ public class MauiWebberPage : ContentPage {
     private int _updateCheckRunning;
     private DateTime _lastUpdateCheckUtc;
     private bool _firstTodaySnapshotLogged;
-    private int _shakeCount;
-    private DateTimeOffset _shakeSequenceStartedAt;
-    private DateTimeOffset _lastShakeAt;
 #if ANDROID
     private AndroidMauiWebberBridge? _androidBridge;
     // Direct response channel (API 23+): replies are posted as messages instead of being parsed and run as script
@@ -95,26 +91,61 @@ public class MauiWebberPage : ContentPage {
     private object? _pendingSensorSample;
     private int _sensorDispatchActive;
 
+    // The sample script the page has not answered yet, once it is past the time limit. Android keeps a reference for every
+    // script that has not answered: sending on regardless (one more each second while the app sat in the background on
+    // the Qibla page) filled its table of 51,200 after some hours and the process was killed, and the backlog made the
+    // page slow when it came back. So nothing more is sent until this one answers or the page reloads.
+    private Task? _sensorStalled;
+
     private void OnSensorEvent(object? sender, object value) {
         Volatile.Write(ref _pendingSensorSample, value);
+        if (Volatile.Read(ref _sensorStalled) is { IsCompleted: false }) return;
         if (Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) != 0) return;
         _ = DrainSensorSamplesAsync();
     }
+
+    // A script whose page reloads before it answers never completes. Without a limit the single-flight flag stayed
+    // set for the life of the process, every later sample was dropped and the Qibla page reported "no compass".
+    private static readonly TimeSpan SensorDispatchTimeout = TimeSpan.FromSeconds(1);
+    private bool _sensorTimeoutLogged;
 
     private async Task DrainSensorSamplesAsync() {
         try {
             while (Interlocked.Exchange(ref _pendingSensorSample, null) is { } sample) {
                 var json = JsonSerializer.Serialize(sample, JsonOptions);
                 var script = $"window.dispatchEvent(new CustomEvent('mauiwebber:sensor',{{detail:{json}}}));";
-                await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script)).ConfigureAwait(false);
+                var send = MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(script));
+                try {
+                    await send.WaitAsync(SensorDispatchTimeout).ConfigureAwait(false);
+                } catch (TimeoutException) {
+                    // The page is not answering (hidden, busy or reloading): wait for this script, or for a reload,
+                    // before sending another; never pile scripts up. Log once, not at sensor rate.
+                    Volatile.Write(ref _sensorStalled, send);
+                    _ = send.ContinueWith(_ => ResumeSensorDispatch(send), TaskScheduler.Default);
+                    if (!_sensorTimeoutLogged) {
+                        _sensorTimeoutLogged = true;
+                        _logger.Log("MauiWebber.SensorDispatch", "timeout; waiting for the page before sending more");
+                    }
+                    return;
+                }
             }
         } catch (Exception ex) {
             _logger.LogException(ex, "MauiWebber.SensorDispatch");
         } finally {
             Volatile.Write(ref _sensorDispatchActive, 0);
-            if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+            if (Volatile.Read(ref _sensorStalled) is not { IsCompleted: false }
+                && Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
                 _ = DrainSensorSamplesAsync();
             }
+        }
+    }
+
+    /// <summary>Sends the newest sample again once the stalled script answered, or the page reloaded (expected = null).</summary>
+    private void ResumeSensorDispatch(Task? expected) {
+        if (expected is not null && Interlocked.CompareExchange(ref _sensorStalled, null, expected) != expected) return;
+        if (expected is null) Volatile.Write(ref _sensorStalled, null);
+        if (Volatile.Read(ref _pendingSensorSample) != null && Interlocked.CompareExchange(ref _sensorDispatchActive, 1, 0) == 0) {
+            _ = DrainSensorSamplesAsync();
         }
     }
 
@@ -254,7 +285,6 @@ public class MauiWebberPage : ContentPage {
 
     protected override async void OnAppearing() {
         base.OnAppearing();
-        StartShakeDetection();
         if (_loaded) {
             _ = CheckAndApplyFullUpdateAsync();
             return;
@@ -343,114 +373,10 @@ public class MauiWebberPage : ContentPage {
         }
     }
 
-    protected override void OnDisappearing() {
-        StopShakeDetection();
-        base.OnDisappearing();
-    }
-
-    private bool _shakeDetectionStarted;
-
-    private void StartShakeDetection() {
-        if (_shakeDetectionStarted)
-            return;
-
-        var accelerometer = Accelerometer.Default;
-
-        if (!accelerometer.IsSupported) {
-            _logger.LogInformation(
-                "Accelerometer is not supported on this device/platform." );
-
-            return;
-        }
-
-        if (accelerometer.IsMonitoring)
-            return;
-
-        try {
-            accelerometer.ReadingChanged += OnAccelerometerReadingChanged;
-            accelerometer.Start( SensorSpeed.Game );
-
-            _shakeDetectionStarted = true;
-        } catch (FeatureNotSupportedException ex) {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.NotSupported" );
-        } catch (Exception ex) {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.Start" );
-        }
-    }
-    private void StopShakeDetection() {
-        var accelerometer = Accelerometer.Default;
-
-        try {
-            if (_shakeDetectionStarted && accelerometer.IsMonitoring)
-                accelerometer.Stop();
-        } catch (Exception ex) {
-            _logger.LogException(
-                ex ,
-                "MauiWebber.Shake.Stop" );
-        } finally {
-            accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-
-            _shakeDetectionStarted = false;
-            _shakeCount = 0;
-            _lastShakeAt = default;
-            _shakeSequenceStartedAt = default;
-        }
-    }
-    private void OnAccelerometerReadingChanged(
-    object? sender ,
-    AccelerometerChangedEventArgs e ) {
-        var acceleration = e.Reading.Acceleration;
-
-        if (acceleration.Length() < 2.25f)
-            return;
-
-        var now = DateTimeOffset.UtcNow;
-
-        if ((now - _lastShakeAt).TotalMilliseconds < 400)
-            return;
-
-        if (_shakeSequenceStartedAt == default ||
-            (now - _shakeSequenceStartedAt).TotalSeconds > 12) {
-            _shakeSequenceStartedAt = now;
-            _shakeCount = 0;
-        }
-
-        _lastShakeAt = now;
-        _shakeCount++;
-
-        if (_shakeCount < 5)
-            return;
-
-        _shakeCount = 0;
-        _shakeSequenceStartedAt = default;
-
-        Dispatcher.Dispatch( () =>
-        {
-            _ = DispatchShakeUnlockAsync();
-        } );
-    }
-
-    private async Task DispatchShakeUnlockAsync() {
-        try {
-            await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync(
-                "window.dispatchEvent(new Event('prayercompanion:shake-unlock'));"
-            )).ConfigureAwait(false);
-            _logger.Log("Shake.Unlock", "count=5");
-        } catch (Exception ex) {
-            _logger.LogException(ex, "MauiWebber.Shake.Unlock");
-        }
-    }
-
     private async void OnNavigated(object? sender, WebNavigatedEventArgs e) {
         _logger.Log("WebView.Navigated", $"ms={_stopwatch.ElapsedMilliseconds};result={e.Result};url={e.Url}");
+        // A reloaded page never answers the old page's scripts: the compass relay starts afresh.
+        ResumeSensorDispatch(null);
         await HandleNavigationCompletedAsync(e.Result == WebNavigationResult.Success, e.Url).ConfigureAwait(false);
     }
 
@@ -672,7 +598,9 @@ public class MauiWebberPage : ContentPage {
                 Ok = true,
                 Data = new {
                     url = _updater.RemoteBaseUrl.AbsoluteUri,
-                    manifestUrl = _updater.ManifestUrl.AbsoluteUri
+                    manifestUrl = _updater.ManifestUrl.AbsoluteUri,
+                    isCustom = _updater.IsCustomRemoteBaseUrl,
+                    keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
                 }
             }).ConfigureAwait(false);
             return;
@@ -692,7 +620,9 @@ public class MauiWebberPage : ContentPage {
                     Ok = true,
                     Data = new {
                         url = normalized.AbsoluteUri,
-                        manifestUrl = _updater.ManifestUrl.AbsoluteUri
+                        manifestUrl = _updater.ManifestUrl.AbsoluteUri,
+                        isCustom = _updater.IsCustomRemoteBaseUrl,
+                        keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
                     }
                 }).ConfigureAwait(false);
             } catch (Exception ex) {
@@ -701,6 +631,21 @@ public class MauiWebberPage : ContentPage {
                     Error = ex.Message
                 }).ConfigureAwait(false);
             }
+            return;
+        }
+
+        if (string.Equals(request.Method, "mauiWebber.setKeepAfterAppUpdate", StringComparison.Ordinal)) {
+            var keep = request.Payload.ValueKind == JsonValueKind.Object &&
+                       request.Payload.TryGetProperty("keep", out var keepElement) &&
+                       keepElement.ValueKind == JsonValueKind.True;
+            _updater.KeepRemoteAfterAppUpdate = keep;
+            await ResolveAsync(request.Id, new MauiWebberRpcResponse {
+                Ok = true,
+                Data = new {
+                    isCustom = _updater.IsCustomRemoteBaseUrl,
+                    keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
+                }
+            }).ConfigureAwait(false);
             return;
         }
 
