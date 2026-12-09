@@ -7,7 +7,6 @@ import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation
 import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
-import { ShakeDataResetButton } from "./ShakeDataResetButton";
 import { AdhanSoundBar } from "./AdhanSoundBar";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
@@ -375,7 +374,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : holdPage ? null : <ProjectionBoundary key={pathname}>{children}</ProjectionBoundary>}
           </div>
         </main>
-        <ShakeDataResetButton />
         {showTabs ? <BottomTabs labels={languageProxy} /> : null}
       </div>
     </div>
