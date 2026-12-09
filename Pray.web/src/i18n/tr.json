@@ -1262,7 +1262,5 @@
   "occasionKind_season": "Dönem başlangıcı",
   "calOccasionEve": "Bu günün akşam namazıyla başlar",
   "calMonthOccasions": "Bu ayın özel günleri",
-  "calTradition_sunni": "Sünni özel günler · hesaplama yönteminize göre",
-  "calTradition_shia": "Şii özel günler · hesaplama yönteminize göre",
   "widgetPiece_CalendarMonth_other": "Diğer takvimdeki ay"
 }
