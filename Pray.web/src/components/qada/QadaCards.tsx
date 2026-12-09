@@ -310,7 +310,6 @@ export function ActivityCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada
       ) : (
         <ActivityRows
           rows={view === "weeks" ? weeks : months}
-          wide={view === "weeks"}
           label={(row) => view === "weeks" ? `${row.start.date} ${monthName(row.start.month)}` : monthName(row.month)}
           yearName={view === "months" ? yearName : null}
           selector={view}
@@ -328,24 +327,25 @@ function yearHeading(rows: ActivityPeriod[], index: number) {
   return index === 0 || rows[index - 1].year !== rows[index].year;
 }
 
-function ActivityRows({ rows, wide, label, yearName, selector }: {
-  rows: ActivityPeriod[]; wide: boolean; label: (row: ActivityPeriod) => string; yearName: ((year: number) => ReactNode) | null; selector: string;
+function ActivityRows({ rows, label, yearName, selector }: {
+  rows: ActivityPeriod[]; label: (row: ActivityPeriod) => string; yearName: ((year: number) => ReactNode) | null; selector: string;
 }) {
   const newest = [...rows].reverse();
   const max = Math.max(...rows.map((row) => row.total), 1);
   return (
-    <div className="flex flex-col gap-1.5" data-selector-name={`qada:activity-${selector}`}>
+    // One grid for all rows: the name column is as wide as the longest name (never cut); past 10rem a name wraps.
+    <div className="grid grid-cols-[fit-content(10rem)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 text-xs" data-selector-name={`qada:activity-${selector}`}>
       {newest.map((row, index) => {
         const now = index === 0;
         return (
           <Fragment key={row.key}>
-            {yearName && yearHeading(newest, index) ? <div className={cn("text-xs font-semibold", index > 0 && "mt-1")}>{yearName(row.year)}</div> : null}
-            <div className={cn("grid items-center gap-2 text-xs", wide ? "grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]" : "grid-cols-[6rem_minmax(0,1fr)_2.5rem]")}>
-              <span className={cn("truncate", now ? "font-semibold text-foreground" : "text-muted-foreground")} title={label(row)}><bdi>{label(row)}</bdi></span>
+            {yearName && yearHeading(newest, index) ? <div className={cn("col-span-3 font-semibold", index > 0 && "mt-1")}>{yearName(row.year)}</div> : null}
+            <div className="contents">
+              <span className={cn("leading-tight", now ? "font-semibold text-foreground" : "text-muted-foreground")}><bdi>{label(row)}</bdi></span>
               <span className="h-2.5 overflow-hidden rounded-full bg-muted">
                 <span className={cn("block h-full rounded-full", now ? "bg-primary" : "bg-primary/50")} style={{ width: `${(row.total / max) * 100}%` }} />
               </span>
-              <Num value={row.known ? row.total : "–"} className={cn("text-end", row.total > 0 ? "font-semibold" : "text-muted-foreground")} />
+              <Num value={row.known ? row.total : "–"} className={cn("min-w-6 text-end", row.total > 0 ? "font-semibold" : "text-muted-foreground")} />
             </div>
           </Fragment>
         );
@@ -360,25 +360,26 @@ function YearGrid({ t, months, monthName, yearName }: {
   const language = useAppStore((state) => state.language);
   const dayFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const newest = [...months].reverse();
-  const row = "grid grid-cols-[4.5rem_minmax(0,1fr)_3rem] items-center gap-2";
   const days = "grid gap-[2px]";
   const columns = { gridTemplateColumns: "repeat(31, minmax(0, 1fr))" };
   return (
     <div className="flex flex-col gap-1" data-selector-name="qada:activity-year">
-      <div className={cn(row, "text-[10px] text-muted-foreground")} aria-hidden="true">
+      {/* One grid for all rows: the month column is as wide as the longest name (never cut); past 8rem it wraps. */}
+      <div className="grid grid-cols-[fit-content(8rem)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+      <div className="contents text-[10px] text-muted-foreground" aria-hidden="true">
         <span />
         <div className={days} style={columns}>
           {Array.from({ length: 31 }, (_, index) => (
             <span key={index} className="text-center leading-3">{[1, 10, 20, 30].includes(index + 1) ? <Num value={index + 1} /> : null}</span>
           ))}
         </div>
-        <span className="whitespace-nowrap text-end">{t("qadaActivityTotal")}</span>
+        <span className="whitespace-nowrap text-end text-[10px] text-muted-foreground">{t("qadaActivityTotal")}</span>
       </div>
       {newest.map((item, index) => (
         <Fragment key={item.key}>
-          {yearHeading(newest, index) ? <div className={cn("text-xs font-semibold", index > 0 && "mt-1.5")}>{yearName(item.year)}</div> : null}
-          <div className={row} data-selector-name={`qada:activity-month:${item.key}`}>
-            <span className="truncate text-xs text-muted-foreground" title={monthName(item.month)}>{monthName(item.month)}</span>
+          {yearHeading(newest, index) ? <div className={cn("col-span-3 text-xs font-semibold", index > 0 && "mt-1.5")}>{yearName(item.year)}</div> : null}
+          <div className="contents" data-selector-name={`qada:activity-month:${item.key}`}>
+            <span className="text-xs leading-tight text-muted-foreground">{monthName(item.month)}</span>
             <div className={days} style={columns}>
               {item.cells.map((cell) => (
                 <span
@@ -392,6 +393,7 @@ function YearGrid({ t, months, monthName, yearName }: {
           </div>
         </Fragment>
       ))}
+      </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-muted" />{t("qadaActivityNone")}</span>
         {YEAR_STEPS.map((step) => (
