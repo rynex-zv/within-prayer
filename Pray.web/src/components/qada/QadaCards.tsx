@@ -10,6 +10,7 @@ import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
+import { useProjection } from "@/hooks/useProjection";
 import { cn } from "@/lib/utils";
 import {
   useQada,
@@ -137,51 +138,136 @@ const YEAR_STEPS = [
 ] as const;
 const yearTone = (count: number) => [...YEAR_STEPS].reverse().find((step) => count >= step.min)?.tone ?? "bg-muted";
 
+/** How far back the progress card looks: twelve whole months in either calendar, with room to spare. */
+const ACTIVITY_SPAN = 420;
+
+type ActivityCalendar = "gregorian" | "hijri";
+/**
+ * Hijri dates as the Core makes them (Umm al-Qura, no offset), worked out here so the card never waits for a newer
+ * app. A WebView without that calendar gets null, and the card then offers Gregorian only.
+ */
+const HIJRI_FORMAT = (() => {
+  try {
+    const format = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+    return format.resolvedOptions().calendar === "islamic-umalqura" ? format : null;
+  } catch { return null; }
+})();
+const hijriCache = new Map<string, { year: number; month: number; day: number }>();
+function dateParts(calendar: ActivityCalendar, day: string) {
+  if (calendar === "gregorian" || !HIJRI_FORMAT) {
+    const [year, month, date] = day.split("-").map(Number);
+    return { year, month, day: date };
+  }
+  let parts = hijriCache.get(day);
+  if (!parts) {
+    const raw = HIJRI_FORMAT.formatToParts(new Date(`${day}T00:00:00Z`));
+    const get = (type: string) => Number(raw.find((part) => part.type === type)?.value);
+    parts = { year: get("year") || get("relatedYear"), month: get("month"), day: get("day") };
+    hijriCache.set(day, parts);
+  }
+  return parts;
+}
+const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+/** The calendar the card was switched to while the app stays open (like the Calendar page); null follows settings. */
+let chosenCalendar: ActivityCalendar | null = null;
+
+/**
+ * Prayers made up per day, for as far back as the card needs. It takes what the backend sends in `activity`
+ * (older apps send 26 weeks, newer ones a year) and, only when that is shorter than needed, adds the older days
+ * from the History pages every backend answers. Undefined means "not known (yet)", never zero.
+ */
+function useActivityDays(qada: Qada, data: QadaSnapshot) {
+  const activity = data.activity;
+  const needFrom = addDays(data.today, -ACTIVITY_SPAN);
+  const covered = !!activity && activity.from <= needFrom;
+  const [older, setOlder] = useState<Map<string, number> | null>(null);
+  const history = qada.history;
+  useEffect(() => {
+    if (covered) return;
+    let cancelled = false;
+    void (async () => {
+      const map = new Map<string, number>();
+      for (let offset = 0; ;) {
+        const page = await history(offset, 200);
+        if (!page || cancelled) return;
+        for (const row of page.items) {
+          if (row.kind !== "prayed" || row.day < needFrom) continue;
+          const sum = Object.values(row.counts ?? {}).reduce((total: number, value) => total + (value ?? 0), 0);
+          map.set(row.day, (map.get(row.day) ?? 0) + sum);
+        }
+        offset += page.items.length;
+        const last = page.items[page.items.length - 1];
+        // Newest first: once a page reaches back past the start (with a day of slack), nothing older matters.
+        if (!last || offset >= page.total || last.at.slice(0, 10) < addDays(needFrom, -2)) break;
+      }
+      if (!cancelled) setOlder(map);
+    })();
+    return () => { cancelled = true; };
+  }, [covered, needFrom, history]);
+  return (day: string): number | undefined => {
+    if (activity && day >= activity.from) {
+      const index = dayDiff(activity.from, day);
+      if (index < activity.counts.length) return Math.max(0, activity.counts[index]);
+    }
+    return older ? Math.max(0, older.get(day) ?? 0) : undefined;
+  };
+}
+
+type ActivityCell = { day: string; date: number; count: number | undefined; future: boolean };
+type ActivityPeriod = { key: string; year: number; month: number; start: { date: number; month: number }; cells: ActivityCell[]; total: number; known: boolean };
+
+/** Consecutive days grouped by `keyOf`, oldest first, ending with the period that holds today (whole, future days marked). */
+function activityPeriods(today: string, calendar: ActivityCalendar, countOf: (day: string) => number | undefined, keyOf: (day: string) => string, count: number) {
+  const periods: ActivityPeriod[] = [];
+  const todayKey = keyOf(today);
+  for (let offset = -ACTIVITY_SPAN; offset <= 40; offset += 1) {
+    const day = addDays(today, offset);
+    const key = keyOf(day);
+    if (day > today && key !== todayKey) break;
+    const parts = dateParts(calendar, day);
+    const future = day > today;
+    const value = future ? undefined : countOf(day);
+    let last = periods[periods.length - 1];
+    if (last?.key !== key) {
+      last = { key, year: parts.year, month: parts.month, start: { date: parts.day, month: parts.month }, cells: [], total: 0, known: false };
+      periods.push(last);
+    }
+    last.cells.push({ day, date: parts.day, count: value, future });
+    if (value !== undefined) { last.total += value; last.known = true; }
+  }
+  return periods.slice(-count);
+}
+
 /**
  * Progress said plainly: three figures (this week, a week on average, days with qada), then one of three views.
- * Weeks and Months are bars with their number on top (the current one solid). Year is one row per month, newest
- * on top, one square per day lined up by date, and the month's total at the end; the legend gives real numbers.
- * Empty days stay neutral, never red. An older app may send fewer days: what it lacks simply stays blank.
+ * Weeks and Months are rows, newest on top: a label, a bar and the number. Year is one row per month with one square
+ * per day lined up by date and the month's total at the end; the legend gives real numbers. Months follow the
+ * calendar chosen in Calendar settings (Hijri or Gregorian) and can be switched here. Empty days stay neutral.
  */
-export function ActivityCard({ t, data }: { t: T; data: QadaSnapshot }) {
-  const language = useAppStore((state) => state.language);
+export function ActivityCard({ t, data, qada }: { t: T; data: QadaSnapshot; qada: Qada }) {
   const [view, setView] = useState<"weeks" | "months" | "year">("weeks");
-  const activity = data.activity;
-  if (!activity) return null;
-  const days = activity.counts.map((count, index) => ({ day: addDays(activity.from, index), count }));
-  const byDay = new Map(days.map((item) => [item.day, item.count]));
+  const { data: calendarSettings } = useProjection<{ main?: ActivityCalendar }>("settings.getSnapshot", { section: "calendar" }, "settings.calendar", false);
+  const [override, setOverride] = useState<ActivityCalendar | null>(() => chosenCalendar);
+  const calendar: ActivityCalendar = !HIJRI_FORMAT ? "gregorian" : override ?? calendarSettings?.main ?? "hijri";
+  const countOf = useActivityDays(qada, data);
+  if (!data.activity) return null;
+
   const weekOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
-  const group = (keyOf: (day: string) => string) => {
-    const out: { key: string; count: number }[] = [];
-    for (const item of days) {
-      const key = keyOf(item.day);
-      const last = out[out.length - 1];
-      if (last?.key === key) last.count += item.count;
-      else out.push({ key, count: item.count });
-    }
-    return out;
-  };
-  const weeks = group(weekOf).slice(-12);
-  const months = group((day) => day.slice(0, 7)).slice(-6);
-  const currentWeek = weekOf(data.today);
-  const currentMonth = data.today.slice(0, 7);
-  const thisWeek = weeks.find((week) => week.key === currentWeek)?.count ?? 0;
-  const recent = days.slice(-182);
-  const recentTotal = recent.reduce((sum, item) => sum + item.count, 0);
-  const recentDays = recent.filter((item) => item.count > 0).length;
-  const average = weeks.length ? Math.round(weeks.reduce((sum, week) => sum + week.count, 0) / weeks.length) : 0;
-  const yearTotal = days.reduce((sum, item) => sum + item.count, 0);
-  const yearDays = days.filter((item) => item.count > 0).length;
+  const monthOf = (day: string) => { const parts = dateParts(calendar, day); return `${parts.year}-${String(parts.month).padStart(2, "0")}`; };
+  const weeks = activityPeriods(data.today, calendar, countOf, weekOf, 12);
+  const months = activityPeriods(data.today, calendar, countOf, monthOf, 12);
+  const thisWeek = weeks[weeks.length - 1]?.total ?? 0;
+  const average = weeks.length ? Math.round(weeks.reduce((sum, week) => sum + week.total, 0) / weeks.length) : 0;
+  const yearCells = months.flatMap((month) => month.cells);
+  const yearTotal = yearCells.reduce((sum, cell) => sum + (cell.count ?? 0), 0);
+  const yearDays = yearCells.filter((cell) => (cell.count ?? 0) > 0).length;
 
-  const weekFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "short", timeZone: "UTC" });
-  const monthFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { month: "short", timeZone: "UTC" });
-  const dayFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const summary = (key: string, n: number, d: number) => t(key).replace("{n}", String(n)).replace("{days}", String(d));
-
+  const monthName = (month: number) => t(calendar === "hijri" ? `hijriMonth_${month}` : `month_${month}`);
+  const yearName = (year: number) => calendar === "hijri" ? fill(t("qadaActivityHijriYear"), { n: year }) : <Num value={year} />;
   const stats = [
     { key: "thisWeek", value: thisWeek, label: t("qadaActivityThisWeek") },
     { key: "average", value: average, label: t("qadaActivityAverage") },
-    { key: "days", value: recentDays, label: t("qadaActivityDays") },
+    { key: "days", value: yearDays, label: t("qadaActivityDays") },
   ];
   return (
     <Card className="flex flex-col gap-3" data-selector-name="qada:activity">
@@ -207,73 +293,74 @@ export function ActivityCard({ t, data }: { t: T; data: QadaSnapshot }) {
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">{t(view === "weeks" ? "qadaActivityPerWeek" : view === "months" ? "qadaActivityPerMonth" : "qadaActivityPerDay")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t(view === "weeks" ? "qadaActivityPerWeek" : view === "months" ? "qadaActivityPerMonth" : "qadaActivityPerDay")}</p>
+        {HIJRI_FORMAT ? (
+          <SegmentedControl
+            value={calendar}
+            onChange={(id) => { chosenCalendar = id as ActivityCalendar; setOverride(chosenCalendar); }}
+            options={[{ id: "hijri", label: t("calMode_hijri") }, { id: "gregorian", label: t("calMode_gregorian") }]}
+            selectorPrefix="qada:activity-calendar"
+            className="text-xs"
+          />
+        ) : null}
+      </div>
       {view === "year" ? (
-        <YearGrid t={t} today={data.today} byDay={byDay} monthLabel={(key) => monthFormat.format(new Date(`${key}-01T00:00:00Z`))} dayLabel={(day) => dayFormat.format(new Date(`${day}T00:00:00Z`))} />
+        <YearGrid t={t} months={months} monthName={monthName} yearName={yearName} />
       ) : (
-        <ActivityBars
-          bars={view === "weeks" ? weeks : months}
-          current={view === "weeks" ? currentWeek : currentMonth}
-          label={(key) => view === "weeks" ? weekFormat.format(new Date(`${key}T00:00:00Z`)) : monthFormat.format(new Date(`${key}-01T00:00:00Z`))}
-          // Twelve week labels do not fit a phone: every other week, counted back from this one so it is labelled.
-          labelled={(index, count) => view === "months" || (count - 1 - index) % 2 === 0}
-          ariaLabel={summary("qadaActivitySummary", recentTotal, recentDays)}
+        <ActivityRows
+          rows={view === "weeks" ? weeks : months}
+          wide={view === "weeks"}
+          label={(row) => view === "weeks" ? `${row.start.date} ${monthName(row.start.month)}` : monthName(row.month)}
+          yearName={view === "months" ? yearName : null}
+          selector={view}
         />
       )}
       <div className="text-xs text-muted-foreground" data-selector-name="qada:activity-summary">
-        {view === "year"
-          ? fill(t("qadaActivityYearSummary"), { n: yearTotal, days: yearDays })
-          : fill(t("qadaActivitySummary"), { n: recentTotal, days: recentDays })}
+        {fill(t("qadaActivitySummary"), { n: yearTotal, days: yearDays })}
       </div>
     </Card>
   );
 }
 
-function ActivityBars({ bars, current, label, labelled, ariaLabel }: {
-  bars: { key: string; count: number }[]; current: string; label: (key: string) => string;
-  labelled: (index: number, count: number) => boolean; ariaLabel: string;
+/** Year headings above the rows (newest first) wherever the year changes, so a month never reads as a date. */
+function yearHeading(rows: ActivityPeriod[], index: number) {
+  return index === 0 || rows[index - 1].year !== rows[index].year;
+}
+
+function ActivityRows({ rows, wide, label, yearName, selector }: {
+  rows: ActivityPeriod[]; wide: boolean; label: (row: ActivityPeriod) => string; yearName: ((year: number) => ReactNode) | null; selector: string;
 }) {
-  const max = Math.max(...bars.map((bar) => bar.count), 1);
+  const newest = [...rows].reverse();
+  const max = Math.max(...rows.map((row) => row.total), 1);
   return (
-    <div className="flex h-36 items-stretch gap-1" role="img" aria-label={ariaLabel} data-selector-name="qada:activity-chart">
-      {bars.map((bar, index) => {
-        const now = bar.key === current;
+    <div className="flex flex-col gap-1.5" data-selector-name={`qada:activity-${selector}`}>
+      {newest.map((row, index) => {
+        const now = index === 0;
         return (
-          <div key={bar.key} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${label(bar.key)}: ${bar.count}`}>
-            <div className="flex w-full flex-1 flex-col items-center justify-end gap-0.5">
-              {bar.count > 0 ? <Num value={bar.count} className={cn("text-[10px] leading-none", now ? "font-bold text-primary" : "text-muted-foreground")} /> : null}
-              <div
-                className={cn("w-full max-w-8 rounded-t-[3px]", bar.count > 0 ? (now ? "bg-primary" : "bg-primary/45") : "bg-muted")}
-                style={{ height: bar.count > 0 ? `${Math.max(4, (bar.count / max) * 100)}%` : "2px" }}
-              />
+          <Fragment key={row.key}>
+            {yearName && yearHeading(newest, index) ? <div className={cn("text-xs font-semibold", index > 0 && "mt-1")}>{yearName(row.year)}</div> : null}
+            <div className={cn("grid items-center gap-2 text-xs", wide ? "grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]" : "grid-cols-[6rem_minmax(0,1fr)_2.5rem]")}>
+              <span className={cn("truncate", now ? "font-semibold text-foreground" : "text-muted-foreground")} title={label(row)}><bdi>{label(row)}</bdi></span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-muted">
+                <span className={cn("block h-full rounded-full", now ? "bg-primary" : "bg-primary/50")} style={{ width: `${(row.total / max) * 100}%` }} />
+              </span>
+              <Num value={row.known ? row.total : "–"} className={cn("text-end", row.total > 0 ? "font-semibold" : "text-muted-foreground")} />
             </div>
-            {/* Only every other bar is labelled, so a label may spill into its unlabelled neighbours. */}
-            <span className={cn("relative h-3 w-full text-[10px] leading-3", now ? "font-semibold text-foreground" : "text-muted-foreground")}>
-              {labelled(index, bars.length) ? <bdi className="absolute start-1/2 top-0 -translate-x-1/2 whitespace-nowrap rtl:translate-x-1/2">{label(bar.key)}</bdi> : null}
-            </span>
-          </div>
+          </Fragment>
         );
       })}
     </div>
   );
 }
 
-function YearGrid({ t, today, byDay, monthLabel, dayLabel }: {
-  t: T; today: string; byDay: Map<string, number>; monthLabel: (key: string) => string; dayLabel: (day: string) => string;
+function YearGrid({ t, months, monthName, yearName }: {
+  t: T; months: ActivityPeriod[]; monthName: (month: number) => string; yearName: (year: number) => ReactNode;
 }) {
-  const [year, month] = today.split("-").map(Number);
-  // This month and the eleven before it, newest on top.
-  const months = Array.from({ length: 12 }, (_, back) => {
-    const date = new Date(Date.UTC(year, month - 1 - back, 1));
-    const key = date.toISOString().slice(0, 7);
-    const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-    const cells = Array.from({ length }, (_, index) => {
-      const day = `${key}-${String(index + 1).padStart(2, "0")}`;
-      return { day, count: day > today ? undefined : byDay.get(day) };
-    });
-    return { key, cells, total: cells.reduce((sum, cell) => sum + (cell.count ?? 0), 0) };
-  });
-  const row = "grid grid-cols-[3.25rem_minmax(0,1fr)_3rem] items-center gap-2";
+  const language = useAppStore((state) => state.language);
+  const dayFormat = new Intl.DateTimeFormat(`${language}-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const newest = [...months].reverse();
+  const row = "grid grid-cols-[4.5rem_minmax(0,1fr)_3rem] items-center gap-2";
   const days = "grid gap-[2px]";
   const columns = { gridTemplateColumns: "repeat(31, minmax(0, 1fr))" };
   return (
@@ -282,30 +369,27 @@ function YearGrid({ t, today, byDay, monthLabel, dayLabel }: {
         <span />
         <div className={days} style={columns}>
           {Array.from({ length: 31 }, (_, index) => (
-            <span key={index} className="text-center leading-3">{[1, 10, 20, 31].includes(index + 1) ? <Num value={index + 1} /> : null}</span>
+            <span key={index} className="text-center leading-3">{[1, 10, 20, 30].includes(index + 1) ? <Num value={index + 1} /> : null}</span>
           ))}
         </div>
-        <span className="text-end">{t("qadaActivityTotal")}</span>
+        <span className="whitespace-nowrap text-end">{t("qadaActivityTotal")}</span>
       </div>
-      {months.map((item, index) => (
+      {newest.map((item, index) => (
         <Fragment key={item.key}>
-        {/* The year heads its months (top row, and wherever it changes), so a month label never reads as a date. */}
-        {index === 0 || months[index - 1].key.slice(0, 4) !== item.key.slice(0, 4) ? (
-          <div className={cn("text-xs font-semibold", index > 0 && "mt-1.5")}><Num value={item.key.slice(0, 4)} /></div>
-        ) : null}
-        <div className={row} data-selector-name={`qada:activity-month:${item.key}`}>
-          <span className="truncate text-xs text-muted-foreground"><bdi>{monthLabel(item.key)}</bdi></span>
-          <div className={days} style={columns}>
-            {item.cells.map((cell) => (
-              <span
-                key={cell.day}
-                title={cell.count === undefined ? undefined : `${dayLabel(cell.day)}: ${cell.count}`}
-                className={cn("h-3 rounded-[2px]", cell.count === undefined ? "border border-dashed border-border/60" : yearTone(cell.count))}
-              />
-            ))}
+          {yearHeading(newest, index) ? <div className={cn("text-xs font-semibold", index > 0 && "mt-1.5")}>{yearName(item.year)}</div> : null}
+          <div className={row} data-selector-name={`qada:activity-month:${item.key}`}>
+            <span className="truncate text-xs text-muted-foreground" title={monthName(item.month)}>{monthName(item.month)}</span>
+            <div className={days} style={columns}>
+              {item.cells.map((cell) => (
+                <span
+                  key={cell.day}
+                  title={cell.count === undefined ? undefined : `${dayFormat.format(new Date(`${cell.day}T00:00:00Z`))}: ${cell.count}`}
+                  className={cn("h-3 rounded-[2px]", cell.future ? "bg-transparent" : cell.count === undefined ? "border border-dashed border-border/60" : yearTone(cell.count))}
+                />
+              ))}
+            </div>
+            <Num value={item.known ? item.total : "–"} className={cn("text-end text-xs", item.total > 0 ? "font-semibold" : "text-muted-foreground")} />
           </div>
-          <Num value={item.total} className={cn("text-end text-xs", item.total > 0 ? "font-semibold" : "text-muted-foreground")} />
-        </div>
         </Fragment>
       ))}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">

@@ -47,7 +47,7 @@ function QadaPage() {
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
           <div className="flex min-w-0 flex-col gap-3">
             <SummaryCard t={t} data={data} />
-            <ActivityCard t={t} data={data} />
+            <ActivityCard t={t} data={data} qada={qada} />
           </div>
           <div className="flex min-w-0 flex-col gap-3">
             <PrayersCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
