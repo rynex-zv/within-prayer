@@ -9,7 +9,9 @@ import { patchSettingsSection } from "@/client/applicationClient";
 type Tradition = "sunni" | "shia";
 /** Core: PrayerAlertSettingsService "calendar" section (AppSettings.Calendar). */
 export type CalendarSettings = {
-  /** Chosen traditions; empty = follow the calculation method (methodTradition). */
+  /** Set by the user; false = follow the calculation method (methodTradition). */
+  chosen: boolean;
+  /** When chosen: the traditions on (none = the occasions every Muslim marks only). */
   traditions: Tradition[];
   methodTradition: Tradition;
   effectiveTraditions: Tradition[];
@@ -26,14 +28,13 @@ export function CalendarSettingsSheet({ onClose, onSaved }: { onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function save(patch: Partial<Pick<CalendarSettings, "traditions" | "main" | "alerts">>) {
+  /** Sends only what changed: traditions null = follow the calculation method again. */
+  async function save(patch: { traditions?: Tradition[] | null; main?: CalendarSettings["main"]; alerts?: CalendarSettings["alerts"] }) {
     if (!data || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await patchSettingsSection<Partial<CalendarSettings>>("calendar", {
-        traditions: data.traditions, main: data.main, alerts: data.alerts, ...patch,
-      });
+      const result = await patchSettingsSection<typeof patch>("calendar", patch);
       if (result.ok) {
         setData(result.data.projection as CalendarSettings);
         onSaved();
@@ -45,11 +46,11 @@ export function CalendarSettingsSheet({ onClose, onSaved }: { onClose: () => voi
     }
   }
 
-  const auto = !!data && data.traditions.length === 0;
+  const auto = !!data && !data.chosen;
   const chosen = data?.effectiveTraditions ?? [];
+  // Both may be off: then only the occasions every Muslim marks are shown.
   const toggleTradition = (tradition: Tradition, on: boolean) => {
     const next = on ? [...new Set([...chosen, tradition])] : chosen.filter((item) => item !== tradition);
-    if (next.length === 0) return; // at least one: with none there would be nothing to show
     void save({ traditions: TRADITIONS.filter((item) => next.includes(item)) });
   };
 
@@ -67,10 +68,13 @@ export function CalendarSettingsSheet({ onClose, onSaved }: { onClose: () => voi
                 label={t(`calTraditionName_${tradition}`)} className="w-full flex-row-reverse justify-between"
                 selectorName={`calendar:settings:tradition:${tradition}`} />
             ))}
+            {!auto && chosen.length === 0 ? (
+              <p className="text-xs text-muted-foreground" data-selector-name="calendar:settings:traditions-common">{t("calSettingsTraditionsCommon")}</p>
+            ) : null}
             {auto ? (
               <p className="text-xs text-muted-foreground">{t("calSettingsTraditionsAuto")}</p>
             ) : (
-              <button type="button" onClick={() => void save({ traditions: [] })} disabled={busy}
+              <button type="button" onClick={() => void save({ traditions: null })} disabled={busy}
                 className="self-start text-xs font-medium text-primary hover:underline" data-selector-name="calendar:settings:traditions-auto">
                 {t("calSettingsTraditionsFollowMethod")}
               </button>
