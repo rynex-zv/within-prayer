@@ -1,0 +1,15 @@
+.home-occasions {
+  container: home-occasions / size;
+}
+
+@container home-occasions (height < 110px) {
+  .home-occasions .home-occasion ~ .home-occasion {
+    display: none;
+  }
+}
+
+@container home-occasions (110px <= height < 190px) {
+  .home-occasions .home-occasion:nth-child(n + 3) {
+    display: none;
+  }
+}

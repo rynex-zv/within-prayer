@@ -1,0 +1,188 @@
+import { useState } from "react";
+import type { LocationRewrite } from "@tanstack/react-router";
+import { executeCommand, executeProjectionCommand, patchSettingsSection } from "@/client/applicationClient";
+import { appClient } from "@/client/appClient";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
+import { interfaceLanguages } from "@/state/appStore";
+import "./storePreview.css";
+
+const languageKey = "pray.storePreview.language";
+const pages = {
+  "/preview/today": "/",
+  "/preview/qibla": "/qibla",
+  "/preview/calendar": "/calendar",
+  "/preview/tasbih": "/tasbih",
+  "/preview/qada": "/qada",
+  "/preview/widgets": "/settings/widgets",
+} as const;
+
+function previewLanguage() {
+  const saved = sessionStorage.getItem(languageKey);
+  return interfaceLanguages.find(({ code }) => code === saved)?.code ?? interfaceLanguages[0].code;
+}
+
+export const isPreviewSettings = () => window.location.pathname === "/preview/settings";
+export const isLockWidgetsPreview = () => window.location.pathname === "/preview/lock-widgets";
+export const isPreviewPage = () => Object.hasOwn(pages, window.location.pathname);
+
+export const previewRewrite: LocationRewrite = {
+  input: ({ url }) => {
+    const path = pages[url.pathname as keyof typeof pages];
+    if (url.pathname === "/preview/widgets" && !url.searchParams.has("step")) {
+      url.searchParams.set("step", "choose");
+    }
+    if (path) url.pathname = path;
+    return url;
+  },
+  output: ({ url }) => {
+    const page = Object.entries(pages).find(([, path]) => path === url.pathname);
+    if (page) url.pathname = page[0];
+    return url;
+  },
+};
+
+async function previewCommand<T = unknown>(name: string, payload?: unknown): Promise<T> {
+  const result = await executeCommand<T>(name, payload);
+  if (!result.ok) throw new Error(`${name}: ${result.error}`);
+  return result.data;
+}
+
+function qadaPreviewBackup() {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
+  const day = (ago: number) => new Date(Date.parse(`${today}T12:00:00Z`) - ago * 86_400_000).toISOString();
+  // Totals by prayer match the reference, with entries across several weeks for the progress chart.
+  const history = [
+    [35, 1, 1, 0, 1, 0], [30, 0, 1, 1, 1, 1], [27, 1, 0, 0, 2, 0],
+    [22, 0, 2, 1, 1, 0], [19, 1, 1, 1, 2, 1], [16, 1, 1, 1, 1, 1],
+    [13, 1, 1, 1, 2, 1], [10, 0, 1, 1, 1, 1], [8, 1, 2, 1, 2, 1],
+    [6, 0, 1, 1, 1, 1], [4, 1, 1, 1, 1, 1], [2, 1, 1, 1, 2, 1],
+    [0, 1, 1, 1, 1, 1],
+  ];
+  const entries = history.map(([ago, fajr, dhuhr, asr, maghrib, isha], index) => ({
+    id: String(index + 2), kind: "prayed", source: "tap",
+    counts: { fajr, dhuhr, asr, maghrib, isha }, at: day(ago), day: day(ago).slice(0, 10),
+  }));
+  return JSON.stringify({
+    format: "prayadfree.qada", version: 1, exportedAt: day(0), nextId: entries.length + 2,
+    preferences: { preset: "none", includeWitr: false, quietMode: false, showAsDays: false },
+    plan: { mode: "none", dailyCount: 1, finishBy: "", distribution: "balanced", restDays: [] },
+    segments: [],
+    entries: [{
+      id: "1", kind: "owed", source: "manual", counts: { fajr: 31, dhuhr: 31, asr: 31, maghrib: 31, isha: 31 },
+      at: day(36), day: day(36).slice(0, 10),
+    }, ...entries],
+  });
+}
+
+export async function prepareStorePreview() {
+  const location = await patchSettingsSection("locations", {
+    ...MANUAL_LOCATION_EDIT,
+    city: "Amsterdam",
+    country: "NL",
+    countryName: "Netherlands",
+    latitude: 52.3676,
+    longitude: 4.9041,
+    timeZoneId: "Europe/Amsterdam",
+  });
+  if (!location.ok) throw new Error(location.error);
+
+  const commands = [
+    ["app.setLanguage", { language: previewLanguage() }],
+    ["app.setTheme", { theme: "dark" }],
+    ["settings.update", { section: "theme", field: "accentColor", value: "teal" }],
+    ["settings.update", { section: "theme", field: "textSize", value: 100 }],
+    ["qibla.setDisplayMode", { mode: "compass" }],
+    ["qibla.setVisualFilter", { mode: "night" }],
+    ["qibla.setSkyGuides", { guides: ["sun", "moon", "shadow"] }],
+    ["onboarding.complete", {}],
+  ] as const;
+  for (const [command, payload] of commands) {
+    await previewCommand(command, payload);
+  }
+
+  const compass = await previewCommand<{ bearing: number; heading: number }>("qibla.setHeadingMode", { mode: "manual" });
+  await previewCommand("qibla.adjustManualHeading", { delta: compass.bearing - compass.heading });
+
+  const calendar = await patchSettingsSection("calendar", { main: "hijri", traditions: ["sunni"] });
+  if (!calendar.ok) throw new Error(calendar.error);
+
+  await previewCommand("qada.importBackup", { json: qadaPreviewBackup() });
+
+  const tasbih = await appClient.query<{ count: number; selectedPresetId: string }>({
+    name: "tasbih.getSnapshot", domain: "tasbih", projectionKey: "tasbih.snapshot",
+  });
+  if (!tasbih.ok) throw new Error(tasbih.error.message);
+  if (tasbih.data.count !== 40 || tasbih.data.selectedPresetId !== "after-prayer") {
+    await previewCommand("tasbih.reset");
+    await previewCommand("tasbih.selectPreset", { id: "after-prayer" });
+    for (let count = 0; count < 40; count++) await previewCommand("tasbih.increment");
+  }
+}
+
+export async function prepareStorePreviewCalendar() {
+  // Bootstrap resets the calendar cursor. Set it afterward for direct visits and preview navigation.
+  const result = await executeProjectionCommand<{ hijriPeriod: { month: number } }>(
+    "calendar.setMonth", "calendar.snapshot", { month: "2026-12-20" },
+  );
+  if (!result.ok) throw new Error(result.error);
+  if (result.data.hijriPeriod.month !== 7) throw new Error("The preview calendar must open on Rajab.");
+}
+
+export function StorePreviewSettings() {
+  const [language, setLanguage] = useState(previewLanguage);
+
+  return (
+    <main className="mx-auto min-h-screen max-w-lg space-y-6 p-6 text-foreground">
+      <h1 className="text-2xl font-bold">Store preview settings</h1>
+      <label className="flex flex-col gap-2">
+        Screenshot language
+        <select className="rounded-lg border border-border bg-card p-3" value={language} onChange={(event) => {
+          sessionStorage.setItem(languageKey, event.target.value);
+          setLanguage(event.target.value);
+        }}>
+          {interfaceLanguages.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </label>
+      <nav aria-label="Preview screens" className="grid gap-3">
+        {Object.keys(pages).map((page) => (
+          <a className="rounded-lg border border-border bg-card p-3 capitalize" key={page} href={page}>
+            {page.split("/").at(-1)}
+          </a>
+        ))}
+        <a className="rounded-lg border border-border bg-card p-3" href="/preview/lock-widgets">
+          Lock screen widgets
+        </a>
+      </nav>
+    </main>
+  );
+}
+
+const lockWidgetsCopy = {
+  ar: {
+    title: "ودجت الصلاة على شاشة القفل",
+    types: ["مواقيت الصلاة", "الصلاة القادمة", "القبلة", "التاريخ الهجري", "التسبيح", "الإمساك والإفطار", "قضاء الصلوات"],
+    caption: "على أجهزة أندرويد المتوافقة",
+  },
+  en: {
+    title: "Prayer widgets for your lock screen",
+    types: ["Prayer times", "Next prayer", "Qibla", "Hijri date", "Tasbih", "Imsak and iftar", "Missed prayers"],
+    caption: "On compatible Android devices",
+  },
+} as const;
+
+export function StoreLockWidgetsPreview() {
+  const language = previewLanguage() === "ar" ? "ar" : "en";
+  const copy = lockWidgetsCopy[language];
+  return (
+    <main className="store-lock-widgets" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
+      <h1>{copy.title}</h1>
+      <figure>
+        <img src={`/__store-preview/lock-widgets/${language}.png`} alt={copy.types.slice(0, 3).join(" · ")} width={594} height={487} />
+      </figure>
+      <ul>
+        {copy.types.map((type) => <li key={type}>{type}</li>)}
+      </ul>
+      <p>{copy.caption}</p>
+    </main>
+  );
+}

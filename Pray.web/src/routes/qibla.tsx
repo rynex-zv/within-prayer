@@ -229,8 +229,13 @@ function QiblaPage() {
               </button>
             </div>
           )}
-          <FitSquare fallback={280} max={820} className={fitClass}>{(size) => (
-          <ScaledSquare base={300} size={Math.max(240, size - 32)}>
+          <FitSquare
+            fallback={280}
+            min={160}
+            max={820}
+            className={wide ? fitClass : "flex aspect-square w-full max-w-[37svh] flex-none items-center justify-center min-[700px]:max-w-[58svh]"}
+          >{(size) => (
+          <ScaledSquare base={300} size={size - 32}>
           <div className="p-[10px]">
           <QiblaCompass
             bearing={data.bearing}

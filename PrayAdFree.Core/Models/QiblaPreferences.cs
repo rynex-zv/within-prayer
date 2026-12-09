@@ -31,14 +31,15 @@ public sealed class QiblaPreferences {
     public QiblaHeadingMode HeadingMode { get; init; } = QiblaHeadingMode.Sensor;
     public double ManualHeading { get; init; }
     private readonly string _displayMode = "compass";
-    private readonly string _visualFilter = "none";
+    private const string DefaultVisualFilter = "night";
+    private readonly string _visualFilter = DefaultVisualFilter;
     private readonly string _skyGuides = "sun,moon";
 
     /// <summary>"compass" or "map". Persisted on every platform (was in-memory only on native).</summary>
     /// <remarks>Settings files written before this field existed deserialize it as null; null means the default.</remarks>
     public string DisplayMode { get => _displayMode; init => _displayMode = string.IsNullOrWhiteSpace(value) ? "compass" : value; }
     /// <summary>"none", "night" or "contrast". Persisted on every platform (was in-memory only on native).</summary>
-    public string VisualFilter { get => _visualFilter; init => _visualFilter = string.IsNullOrWhiteSpace(value) ? "none" : value; }
+    public string VisualFilter { get => _visualFilter; init => _visualFilter = string.IsNullOrWhiteSpace(value) ? DefaultVisualFilter : value; }
     /// <summary>Sky guides drawn on the compass and map: comma list of "sun", "moon", "shadow", or "none".</summary>
     /// <remarks>Files written before this field existed deserialize it as null, which means the default (sun and moon).</remarks>
     public string SkyGuides { get => _skyGuides; init => _skyGuides = string.IsNullOrWhiteSpace(value) ? "sun,moon" : value; }
