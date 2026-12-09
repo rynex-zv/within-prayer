@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { setPageBack } from "@/lib/pageBack";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
@@ -329,9 +330,12 @@ function OnboardingPage() {
                       void patchLocation({ ...data.location, useGps: !data.location?.useGps });
                     }}
                     data-selector-name="onboarding:location:gps"
-                    className="rounded-full bg-muted px-3 py-1 text-xs"
+                    role="switch"
+                    aria-label={`${t("useGps")}: ${data.location.useGps && locationAccessReady ? t("enabled") : t("disabled")}`}
+                    className={cn("relative inline-block h-6 w-11 shrink-0 rounded-full transition-colors", data.location.useGps && locationAccessReady ? "bg-primary" : "bg-muted")}
                   >
-                    {data.location.useGps && locationAccessReady ? t("enabled") : t("disabled")}
+                    {/* A switch like everywhere else, not an "enabled/disabled" word. */}
+                    <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-all", data.location.useGps && locationAccessReady ? "left-[22px]" : "left-0.5")} />
                   </button>
                 </div>
                 <button
