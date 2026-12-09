@@ -5,9 +5,9 @@ import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 import { useQada } from "@/domains/qada/qadaClient";
-import { ActivityCard, HistoryCard, useQadaUndo } from "@/components/qada/QadaCards";
+import { HistoryCard, useQadaUndo } from "@/components/qada/QadaCards";
 
-/** What was recorded: the last six months at a glance, then every entry (each can be taken back). */
+/** Every entry that was recorded (each can be taken back). The six-month progress lives on the Qada page. */
 export const Route = createFileRoute("/qada_/history")({
   head: () => ({ meta: [] }),
   component: QadaHistoryPage,
@@ -26,10 +26,7 @@ function QadaHistoryPage() {
       {!data ? <div className="h-80 animate-pulse rounded-xl bg-muted" /> : !data.hasData ? (
         <Card className="text-sm text-muted-foreground">{t("qadaHistoryEmpty")}</Card>
       ) : (
-        <>
-          <ActivityCard t={t} data={data} />
-          <HistoryCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
-        </>
+        <HistoryCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
       )}
       {toast}
     </div>
