@@ -146,7 +146,15 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
         {today?.locationTitle ? (
           <LocationButton title={today.locationTitle} className="self-start" textClassName="text-sm text-muted-foreground" />
         ) : null}
+        {/* How the times are calculated, opened the same way as on Today: a customized Home keeps every setting in reach. */}
+        {today?.calculation ? (
+          <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="home:calculation" className="group -mx-1.5 flex min-w-0 max-w-full items-center gap-1 self-start rounded-xl px-1.5 py-0.5 text-start text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+            <span className="min-w-0 truncate">{L("method")}: <bdi>{today.calculation.effectiveMethodLabel}</bdi> · <bdi>{today.calculation.madhhabLabel}</bdi></span>
+            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+          </Link>
+        ) : null}
       </header>
+      <PermissionWarning />
       {layout.items.length ? (
         <HomeGrid device={layout} />
       ) : (

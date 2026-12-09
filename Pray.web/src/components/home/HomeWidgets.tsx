@@ -36,7 +36,7 @@ export function WidgetFrame({ children, className, label }: { children: ReactNod
     <section
       aria-label={label}
       style={look}
-      className={cn("@container relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-4 text-card-foreground", className)}
+      className={cn("@container relative isolate flex h-full w-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-4 text-card-foreground", className)}
     >
       {children}
     </section>
@@ -45,6 +45,15 @@ export function WidgetFrame({ children, className, label }: { children: ReactNod
 
 function WidgetSkeleton({ label }: { label: string }) {
   return <WidgetFrame label={label}><div className="h-full w-full animate-pulse rounded-2xl bg-muted" /></WidgetFrame>;
+}
+
+/**
+ * Makes a whole widget open the sheet its content belongs to, the same sheets Today opens (prayer, Imsak/Iftar):
+ * the settings that moved next to what they change are reachable from a customized Home too. While Home is being
+ * edited, each widget is covered by its own handle; the frame is `isolate`, so this link stays under that handle.
+ */
+function SheetLink({ search, label, selectorName }: { search: { prayer?: string; fasting?: boolean }; label: string; selectorName: string }) {
+  return <Link to="/" search={search} resetScroll={false} aria-label={label} data-selector-name={selectorName} className="absolute inset-0 z-10 rounded-3xl transition hover:bg-foreground/[0.03] active:bg-foreground/[0.06]" />;
 }
 
 function Clock({ children, className }: { children: ReactNode; className?: string }) {
@@ -64,6 +73,7 @@ export function NextPrayerWidget(_: WidgetProps) {
   const { percent } = calculatePrayerProgress(now, data);
   return (
     <WidgetFrame label={L("homeWidget_nextPrayer")} className="justify-between">
+      <SheetLink search={{ prayer: data.nextPrayerId }} label={prayer(data.nextPrayerId)} selectorName="home:next-prayer-open" />
       {show("label") || show("countdown") ? (
         <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
           {show("label") ? <span>{L("nextPrayer")}</span> : <span />}
@@ -108,6 +118,7 @@ export function FastingWidget(_: WidgetProps) {
   if (!data) return <WidgetSkeleton label={L("homeWidget_fasting")} />;
   return (
     <WidgetFrame label={L("homeWidget_fasting")} className="justify-center">
+      <SheetLink search={{ fasting: true }} label={L("fastingTitle")} selectorName="home:fasting-open" />
       <div className="flex flex-col gap-3 @[300px]:grid @[300px]:grid-cols-2">
         {show("imsak") ? (
           <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", data.isImsakNext && "text-primary")}>
@@ -139,19 +150,26 @@ export function PrayerListWidget({ width, height }: WidgetProps) {
     <WidgetFrame label={L("homeWidget_prayerList")} className="p-2">
       <ul className="grid h-full gap-1" style={horizontal ? { gridTemplateColumns: `repeat(${timings.length}, minmax(0, 1fr))` } : { gridTemplateRows: `repeat(${timings.length}, minmax(0, 1fr))` }}>
         {timings.map((timing) => (
-          <li
-            key={timing.id}
-            className={cn(
-              "flex rounded-2xl px-3",
-              horizontal ? "flex-col justify-center gap-0.5" : "items-center justify-between",
-              timing.isNext && show("highlight") ? "bg-primary/15 font-semibold text-primary" : "text-card-foreground",
-            )}
-          >
-            <span className="truncate text-sm">{prayer(timing.id)}</span>
-            <span className={cn("flex items-baseline gap-2", horizontal && "flex-col items-start gap-0")}>
-              {height >= 2 || horizontal ? <span className="text-[0.6875rem] font-normal text-muted-foreground">{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
-              <Clock className="text-base">{timing.time}</Clock>
-            </span>
+          <li key={timing.id} className="min-h-0 min-w-0">
+            {/* Each prayer opens its sheet (alert, sound, offset), as on Today. */}
+            <Link
+              to="/"
+              search={{ prayer: timing.id }}
+              resetScroll={false}
+              data-selector-name={`home:prayer:${timing.id}`}
+              className={cn(
+                "flex h-full w-full gap-2 rounded-2xl px-3 transition hover:bg-muted/60 active:scale-[0.99]",
+                horizontal ? "flex-col justify-center gap-0.5" : "items-center justify-between",
+                timing.isNext && show("highlight") ? "bg-primary/15 font-semibold text-primary hover:bg-primary/20" : "text-card-foreground",
+              )}
+            >
+              {/* The name never gives way: in a narrow widget the time left is what is dropped, not the prayer's name. */}
+              <span className="shrink-0 whitespace-nowrap text-sm">{prayer(timing.id)}</span>
+              <span className={cn("flex min-w-0 items-baseline gap-2", horizontal && "flex-col items-start gap-0")}>
+                {height >= 2 || horizontal ? <span className={cn("whitespace-nowrap text-[0.6875rem] font-normal text-muted-foreground", !horizontal && "hidden @[15rem]:inline")}>{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
+                <Clock className="shrink-0 text-base">{timing.time}</Clock>
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
