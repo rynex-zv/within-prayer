@@ -124,6 +124,7 @@ export const coreContract = {
     "mauiWebber.getRemoteUrl",
     "mauiWebber.trace",
     "mauiWebber.setRemoteUrl",
+    "mauiWebber.setKeepAfterAppUpdate",
     "mauiWebber.clearSiteData",
     "mauiWebber.pullRemote",
     "mauiWebber.useEmbedded"
@@ -706,6 +707,11 @@ export const coreContract = {
     },
     {
       "name": "mauiWebber.setRemoteUrl",
+      "kind": "command",
+      "domain": "mauiWebber"
+    },
+    {
+      "name": "mauiWebber.setKeepAfterAppUpdate",
       "kind": "command",
       "domain": "mauiWebber"
     },

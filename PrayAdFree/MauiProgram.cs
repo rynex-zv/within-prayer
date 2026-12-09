@@ -225,7 +225,8 @@ namespace Pray_Ad_Free {
                 UpdateCheckTimeout = TimeSpan.FromMinutes(3),
                 IntegrityMode = MauiWebberIntegrityMode.OptionalHash,
                 AppendJsLog = BridgeTracingEnabled(),
-                RequiredContractVersion = WebContractExporter.SchemaVersion
+                RequiredContractVersion = WebContractExporter.SchemaVersion,
+                AppInstallStamp = AppInstallStamp
             });
             builder.Services.AddSingleton(sp => new MauiWebberUpdater(
                 sp.GetRequiredService<MauiWebberOptions>(),
@@ -255,6 +256,23 @@ namespace Pray_Ad_Free {
             // Here rather than in App: Android may start the process only for a notification button.
             LocalNotificationCenter.Current.NotificationActionTapped += QadaReminderActions.OnActionTapped;
             return mauiApp;
+        }
+
+        // Changes on every install or update of the app itself, even when the version number stays the same.
+        private static string AppInstallStamp() {
+            try {
+#if ANDROID
+                var context = Android.App.Application.Context;
+                var info = context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!;
+                return $"{info.VersionName}|{info.LastUpdateTime}";
+#else
+                var path = Environment.ProcessPath;
+                var written = string.IsNullOrEmpty(path) ? "" : File.GetLastWriteTimeUtc(path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return $"{AppInfo.Current.VersionString}|{AppInfo.Current.BuildString}|{written}";
+#endif
+            } catch (Exception) {
+                return "";
+            }
         }
 
         private static HttpClient CreateMauiWebberHttpClient() {

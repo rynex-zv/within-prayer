@@ -456,6 +456,8 @@
   "ReminderValue": "القيمة",
   "remoteWebBundleUrl": "رابط حزمة الويب",
   "remoteWebUrlSaved": "تم حفظ رابط نسخة الويب",
+  "keepCustomWebAfterUpdate": "الاحتفاظ بنسخة الويب هذه عند تحديث التطبيق",
+  "keepCustomWebAfterUpdateHint": "عند تحديث التطبيق يبدأ عادةً بواجهة الويب المرفقة به. فعّل هذا للاحتفاظ بالواجهة من عنوانك المخصص.",
   "remove": "حذف",
   "repeatMode": "وضع التكرار",
   "report": "إبلاغ عن مشكلة",

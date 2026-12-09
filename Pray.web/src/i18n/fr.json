@@ -448,6 +448,8 @@
   "ReminderValue": "Valeur",
   "remoteWebBundleUrl": "URL du paquet web distant",
   "remoteWebUrlSaved": "URL web distante enregistrée",
+  "keepCustomWebAfterUpdate": "Garder cette version web lors des mises à jour de l'app",
+  "keepCustomWebAfterUpdateHint": "Après une mise à jour, l'app démarre normalement avec l'interface web qu'elle contient. Activez ceci pour garder celle de votre adresse personnalisée.",
   "remove": "Supprimer",
   "repeatMode": "Mode de répétition",
   "report": "Signaler un problème",

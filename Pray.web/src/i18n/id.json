@@ -456,6 +456,8 @@
   "ReminderValue": "Nilai",
   "remoteWebBundleUrl": "URL bundel web jarak jauh",
   "remoteWebUrlSaved": "URL web jarak jauh disimpan",
+  "keepCustomWebAfterUpdate": "Pertahankan versi web ini saat aplikasi diperbarui",
+  "keepCustomWebAfterUpdateHint": "Setelah diperbarui, aplikasi biasanya mulai dengan antarmuka web bawaannya. Aktifkan ini untuk mempertahankan antarmuka dari alamat kustom Anda.",
   "remove": "Hapus",
   "repeatMode": "Mode ulang",
   "report": "Laporkan masalah",
