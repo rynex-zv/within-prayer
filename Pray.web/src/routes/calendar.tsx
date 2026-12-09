@@ -232,7 +232,7 @@ function CalendarPage() {
             {view === "month" ? (
               <div className="flex flex-col gap-4">
                 <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} selectedIso={sidePanel ? anchorIso : null} />
-                {device !== "wide" ? <MonthOccasions days={visibleData.days} mode={mode} tradition={data.tradition} onSelect={setSelectedIso} t={t} /> : null}
+                {device !== "wide" ? <MonthOccasions days={visibleData.days} mode={mode} onSelect={setSelectedIso} t={t} /> : null}
               </div>
             ) : (
               <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
@@ -243,7 +243,7 @@ function CalendarPage() {
               <DayView day={selectedDay} mode={mode} t={t} />
             </aside>
           ) : null}
-          {device === "wide" ? <MonthOccasions days={view === "month" ? visibleData.days : data.contextDays} mode={mode} tradition={data.tradition} onSelect={setSelectedIso} t={t} /> : null}
+          {device === "wide" ? <MonthOccasions days={view === "month" ? visibleData.days : data.contextDays} mode={mode} onSelect={setSelectedIso} t={t} /> : null}
         </div>
       )}
 
@@ -285,8 +285,8 @@ function InstalledCalendarMonth({ data, setData }: { data: Snapshot; setData: (d
   );
 }
 
-/** The month's occasions in date order; a row opens its day. Says whose occasions they are (from the calculation method). */
-function MonthOccasions({ days, mode, tradition, onSelect, t }: { days: Day[]; mode: CalendarMode; tradition?: string; onSelect: (iso: string) => void; t: (k: string) => string }) {
+/** The month's occasions in date order; a row opens its day. */
+function MonthOccasions({ days, mode, onSelect, t }: { days: Day[]; mode: CalendarMode; onSelect: (iso: string) => void; t: (k: string) => string }) {
   const rows = days.flatMap((day) => dayOccasions(day).map((occasion) => ({ day, occasion })));
   return (
     <Card className="flex flex-col gap-2" data-selector-name="calendar:occasions">
@@ -312,7 +312,6 @@ function MonthOccasions({ days, mode, tradition, onSelect, t }: { days: Day[]; m
           </button>
         );
       })}
-      {tradition === "sunni" || tradition === "shia" ? <p className="pt-1 text-[0.6875rem] text-muted-foreground">{t(`calTradition_${tradition}`)}</p> : null}
     </Card>
   );
 }
