@@ -48,12 +48,12 @@ function WidgetSkeleton({ label }: { label: string }) {
 }
 
 /**
- * Makes a whole widget open the sheet its content belongs to, the same sheets Today opens (prayer, Imsak/Iftar):
+ * Makes a whole widget open the sheet (prayer, Imsak/Iftar, location) or page (Qibla, Calendar) its content belongs to:
  * the settings that moved next to what they change are reachable from a customized Home too. While Home is being
  * edited, each widget is covered by its own handle; the frame is `isolate`, so this link stays under that handle.
  */
-function SheetLink({ search, label, selectorName }: { search: { prayer?: string; fasting?: boolean }; label: string; selectorName: string }) {
-  return <Link to="/" search={search} resetScroll={false} aria-label={label} data-selector-name={selectorName} className="absolute inset-0 z-10 rounded-3xl transition hover:bg-foreground/[0.03] active:bg-foreground/[0.06]" />;
+function SheetLink({ to = "/", search, label, selectorName }: { to?: "/" | "/qibla" | "/calendar"; search?: { prayer?: string; fasting?: boolean; location?: boolean }; label: string; selectorName: string }) {
+  return <Link to={to} search={to === "/" ? search ?? {} : undefined} resetScroll={to !== "/" ? undefined : false} aria-label={label} data-selector-name={selectorName} className="absolute inset-0 z-10 rounded-3xl transition hover:bg-foreground/[0.03] active:bg-foreground/[0.06]" />;
 }
 
 function Clock({ children, className }: { children: ReactNode; className?: string }) {
@@ -102,6 +102,7 @@ export function HijriDateWidget(_: WidgetProps) {
   if (!data) return <WidgetSkeleton label={L("homeWidget_hijriDate")} />;
   return (
     <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-between">
+      <SheetLink search={{ location: true }} label={L("changeLocation")} selectorName="home:hijri-open" />
       {show("gregorian") ? <span className="text-xs text-muted-foreground">{data.gregorianDate}</span> : <span />}
       <span className="font-arabic text-xl font-bold leading-snug @[260px]:text-3xl">{data.hijriDate}</span>
       {show("location") ? <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span> : <span />}
@@ -329,6 +330,7 @@ export function RulerWidget({ width, height }: WidgetProps) {
   const proportional = !vertical && width >= 3;
   return (
     <WidgetFrame label={L("homeWidget_ruler")} className="gap-3">
+      <SheetLink search={{ prayer: data.nextPrayerId }} label={prayer(data.nextPrayerId)} selectorName="home:ruler-open" />
       {show("prayer") || show("countdown") ? (
         <div className="flex min-w-0 flex-col gap-1">
           {show("prayer") ? (
@@ -384,6 +386,7 @@ export function SunPathWidget({ width, height }: WidgetProps) {
 
   return (
     <WidgetFrame label={L("homeWidget_sunPath")} className="gap-2">
+      <SheetLink search={{ prayer: data.nextPrayerId }} label={prayer(data.nextPrayerId)} selectorName="home:sun-path-open" />
       {show("next") || show("countdown") ? (
         <div className="flex items-start justify-between gap-2">
           {show("next") ? (
@@ -529,6 +532,7 @@ export function QiblaWidget(_: WidgetProps) {
   };
   return (
     <WidgetFrame label={L("homeWidget_qibla")} className="items-center justify-center gap-2 @[260px]:flex-row @[260px]:gap-5">
+      <SheetLink to="/qibla" label={L("homeWidget_qibla")} selectorName="home:qibla-open" />
       {show("dial") ? <svg viewBox="0 0 120 120" className="h-full max-h-40 w-auto min-h-0 flex-1" role="img" aria-label={`${Math.round(data.bearing)}°`}>
         <circle cx="60" cy="60" r="54" fill="none" className="stroke-border" strokeWidth="2" />
         <text x="60" y="17" textAnchor="middle" fontSize="11" className="fill-muted-foreground">N</text>
@@ -574,6 +578,7 @@ export function CalendarMonthWidget(_: WidgetProps) {
   const weekdays = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
   return (
     <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-2">
+      <SheetLink to="/calendar" label={L("homeWidget_calendarMonth")} selectorName="home:calendar-open" />
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{data.selectedMonth}</span>
         {show("hijri") ? <span className="truncate text-xs text-muted-foreground">{data.hijriMonthLabel}</span> : null}
@@ -626,6 +631,7 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
   const nextNew = upcoming.find((event) => event.name === "new");
   return (
     <WidgetFrame label={L("homeWidget_moonPhase")} className={cn("gap-3", !big && "items-center justify-center", wide && !big && "flex-row")}>
+      <SheetLink to="/calendar" label={L("homeWidget_moonPhase")} selectorName="home:moon-open" />
       <div className={cn("flex min-h-0 items-center gap-3", !wide && "flex-col gap-1 text-center", big && "flex-1")} data-selector-name="home:moon-phase">
         <div className={cn("shrink-0", big ? "h-24 w-24" : wide ? "h-16 w-16" : "h-14 w-14")}>
           <MoonMark fill label={L(`moonPhase_${name}`)} illumination={illumination} waxing={phase < 0.5} southern={southern} />

@@ -23,6 +23,15 @@ export type TodaySnapshot = {
 
 const PROJECTION = "today.snapshot";
 
+// Every widget on Home uses Today: they share one refresh instead of each sending its own when the data is cleared.
+let todayRefreshInFlight: Promise<void> | null = null;
+function refreshTodayOnce(): Promise<void> {
+  todayRefreshInFlight ??= appClient.command<TodaySnapshot>({ name: "today.refresh", domain: "today", projectionKey: PROJECTION })
+    .then(() => undefined)
+    .finally(() => { todayRefreshInFlight = null; });
+  return todayRefreshInFlight;
+}
+
 export function useToday() {
   const language = useAppStore((state) => state.language);
   const bootstrapStatus = useAppStore((state) => state.bootstrapStatus);
@@ -32,9 +41,7 @@ export function useToday() {
   // fetch again, so a sheet open over Today (method, madhhab, a prayer's offset) updates the times behind it.
   const dropped = useClientStore((state) => state.confirmed[PROJECTION] === undefined);
   const loading = useClientStore((state) => state.requests["command:today.refresh"]?.status === "pending" || (!data && state.requests["query:app.bootstrap||"]?.status === "pending"));
-  const refresh = useCallback(async () => {
-    await appClient.command<TodaySnapshot>({ name: "today.refresh", domain: "today", projectionKey: PROJECTION });
-  }, []);
+  const refresh = useCallback(() => refreshTodayOnce(), []);
   useEffect(() => { void bootstrapAppState(); }, []);
   useEffect(() => {
     // Bootstrap contains a Today projection in the persisted language. Whenever

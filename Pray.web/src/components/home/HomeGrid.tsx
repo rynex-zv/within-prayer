@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Plus, ArrowLeftRight, X } from "lucide-react";
 import type { HomeDevice, HomeItem, HomeSize } from "@/domains/home/homeClient";
 import { HOME_WIDGETS } from "@/components/home/HomeWidgets";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 
 export const HOME_ROW_HEIGHT: Record<string, number> = { phone: 150, tablet: 190, desktop: 170, wide: 210 };
 const GAP = 16;
+const LONG_PRESS_MS = 350;
+const PRESS_SLOP_PX = 8;
 
 type Drag = {
   id: string;
@@ -39,13 +41,28 @@ type Props = {
 /**
  * The Home widget grid. Columns come from Core per device; rows grow without limit. In edit mode a widget is dragged
  * with the pointer (mouse or touch): dropped on another widget it swaps places, dropped on free cells it moves there,
- * and its corner handle snaps to the nearest size the widget allows.
+ * and its corner handle snaps to the nearest size the widget allows. On a touch screen a swipe scrolls the page and a
+ * widget is picked up by holding it (LONG_PRESS_MS); the corner handle resizes straight away.
  */
 export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, selectedId, onSelect, onMove, onSwap, onResize, onAddAt, onRemove }: Props) {
   const L = useAppLabels();
   const rtl = useAppStore((state) => state.direction) === "rtl";
   const gridRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // A touch on a widget that may become a drag once it is held long enough; moving first means the user scrolls.
+  const press = useRef<{ pointerId: number; x: number; y: number; timer: number } | null>(null);
+  const cancelPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  };
+  useEffect(() => cancelPress, []);
+  // While a widget is carried the page must not scroll under the finger.
+  useEffect(() => {
+    if (!drag) return;
+    const stop = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => document.removeEventListener("touchmove", stop);
+  }, [drag]);
   const rowH = rowHeight ?? HOME_ROW_HEIGHT[device.device] ?? 170;
   const rows = Math.max(device.rows, 1) + (editing ? Math.max(extraRows, 1) : 0);
 
@@ -80,16 +97,36 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
   const begin = (event: ReactPointerEvent, item: HomeItem, kind: Drag["kind"]) => {
     if (!editing) return;
     event.stopPropagation();
-    try { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
-    const cell = cellAt(event.clientX, event.clientY);
+    if (event.pointerType === "touch" && kind === "move") {
+      cancelPress();
+      const element = event.currentTarget as HTMLElement;
+      const { pointerId, clientX, clientY } = event;
+      press.current = {
+        pointerId, x: clientX, y: clientY,
+        timer: window.setTimeout(() => {
+          press.current = null;
+          navigator.vibrate?.(15);
+          start(element, pointerId, clientX, clientY, item, kind);
+        }, LONG_PRESS_MS),
+      };
+      return;
+    }
+    start(event.currentTarget as HTMLElement, event.pointerId, event.clientX, event.clientY, item, kind);
+  };
+
+  const start = (element: HTMLElement, pointerId: number, clientX: number, clientY: number, item: HomeItem, kind: Drag["kind"]) => {
+    try { element.setPointerCapture(pointerId); } catch { /* pointer already released */ }
+    const cell = cellAt(clientX, clientY);
     setDrag({
-      id: item.id, kind, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0,
+      id: item.id, kind, pointerId, startX: clientX, startY: clientY, dx: 0, dy: 0,
       grabColumn: cell ? cell.column - item.column : 0, grabRow: cell ? cell.row - item.row : 0, moved: false,
     });
     onSelect?.(item.id);
   };
 
   const update = (event: ReactPointerEvent) => {
+    const held = press.current;
+    if (held && event.pointerId === held.pointerId && Math.hypot(event.clientX - held.x, event.clientY - held.y) > PRESS_SLOP_PX) cancelPress();
     if (!drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
@@ -119,6 +156,13 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
   })();
 
   const finish = (event: ReactPointerEvent) => {
+    if (press.current && event.pointerId === press.current.pointerId) {
+      // A short tap selects the widget, as a click does.
+      const item = device.items.find((candidate) => event.target instanceof Node && gridRef.current?.querySelector(`[data-selector-name="home:item:${candidate.id}"]`)?.contains(event.target));
+      cancelPress();
+      if (item) onSelect?.(item.id);
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     const result = target;
     setDrag(null);
@@ -140,7 +184,7 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
       style={{ gridTemplateColumns: `repeat(${device.columns}, minmax(0, 1fr))`, gridAutoRows: `${rowH}px`, gap: GAP }}
       onPointerMove={update}
       onPointerUp={finish}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={() => { cancelPress(); setDrag(null); }}
       data-selector-name={`home:grid:${device.device}`}
     >
       {freeCells.map((cell) => (
@@ -182,7 +226,7 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
         return (
           <div
             key={item.id}
-            className={cn("relative min-w-0", editing && "touch-none select-none", dragging && "z-20 opacity-90")}
+            className={cn("relative min-w-0", editing && "select-none", dragging && "z-20 opacity-90")}
             style={{
               gridColumn: `${item.column + 1} / span ${item.width}`,
               gridRow: `${item.row + 1} / span ${item.height}`,
@@ -199,9 +243,10 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
                 aria-pressed={selected}
                 onPointerDown={(event) => begin(event, item, "move")}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onSelect?.(item.id); }}
+                style={{ touchAction: drag?.id === item.id ? "none" : "pan-y" }}
                 className={cn(
                   "absolute inset-0 cursor-grab rounded-3xl border-2 transition active:cursor-grabbing",
-                  selected ? "border-card-foreground" : "border-transparent hover:border-primary/60",
+                  selected ? "border-card-foreground" : "border-transparent",
                   swapTarget && "border-dashed border-primary bg-primary/15",
                 )}
               >
@@ -231,7 +276,7 @@ export function HomeGrid({ device, editing = false, rowHeight, extraRows = 0, se
                     title={L("homeSize")}
                     onPointerDown={(event) => begin(event, item, "resize")}
                     className={cn(
-                      "absolute -bottom-2 -end-2 z-10 h-7 w-7 cursor-nwse-resize rounded-full border-[3px] border-background",
+                      "absolute -bottom-2 -end-2 z-10 h-7 w-7 touch-none cursor-nwse-resize rounded-full border-[3px] border-background",
                       selected ? "bg-card-foreground" : "bg-muted-foreground/70",
                     )}
                     data-selector-name={`home:resize:${item.id}`}
