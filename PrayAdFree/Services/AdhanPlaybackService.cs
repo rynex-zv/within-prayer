@@ -1329,6 +1329,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             ClockFormat = settings.ClockFormat,
             TextScale = settings.TextScale,
             Tasbih = settings.Tasbih,
+            Calendar = settings.Calendar,
             Language = settings.Language,
             LanguageSelected = settings.LanguageSelected,
             ThemeMode = settings.ThemeMode,
