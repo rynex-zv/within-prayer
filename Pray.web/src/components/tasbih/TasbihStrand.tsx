@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 /**
  * A close-up of a real tasbih: a strand of beads along a wide arc, the next beads on one side of the thumb gap and the
  * counted ones on the other, with the two separators (after beads 11 and 22) and the imam bead with its tassel passing
- * by as the count goes round. Every count moves the strand: the bead under the thumb is lifted across the gap, knocks
- * into the counted beads (which give a little and settle), the beads still to come are drawn in, and the tassel swings.
+ * by as the count goes round. On a count only the bead under the thumb moves at first: it is lifted over the gap, and
+ * when it reaches the bead opposite it pushes, and that push slides the strand one bead along; the tassel swings. A swipe
+ * carries that bead with the finger. A reset or any other jump rolls the strand back along the string.
  *
  * Sizes come from the measured width (and, with fitHeight, the measured height) so it fits every screen: phones,
  * tablets, desktop panes and wide screens. Colours follow the theme's primary colour.
@@ -29,11 +30,14 @@ const BEADS = 33;
 const MAX_STRAND_WIDTH = 1400;
 const MAX_UNIT = 1100;
 const SWIPE_THRESHOLD = 22;
+/** Share of a stroke spent carrying the bead over the gap; the push takes the rest. */
+const CONTACT = 0.42;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const clamp01 = (value: number) => clamp(value, 0, 1);
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
+const easeSine = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
 /** Decelerates past the end a touch and comes back, like a pushed strand settling. */
 const pushOut = (x: number) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
 
@@ -115,12 +119,13 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
   const [box, setBox] = useState({ width: 343, height: 0 });
   const [direction, setDirection] = useState<1 | -1>(1);
   const [anim, setAnim] = useState<Anim>({ from: count, to: count, t: 1, offset: 0 });
+  /** How far a sideways drag has carried the bead under the finger toward the bead opposite (0 to 1). */
   const [drag, setDrag] = useState(0);
 
-  const prevCount = useRef(count);
-  const lastChange = useRef(0);
   const raf = useRef(0);
-  const releaseOffset = useRef(0);
+  const releaseStart = useRef(0);
+  const dragRaf = useRef(0);
+  const dragClear = useRef(0);
   const busy = useRef(false);
   const pendingTaps = useRef(0);
   const ignoreNextClick = useRef(false);
@@ -140,34 +145,70 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     return () => observer.disconnect();
   }, []);
 
-  // Animate every change of the count: one more is the thumb moving a bead; anything else (reset, a preset change,
-  // the repeat mode starting over, a count from a widget) slides the whole strand to its new place.
-  useEffect(() => {
-    const prev = prevCount.current;
-    if (prev === count) return;
-    prevCount.current = count;
-    cancelAnimationFrame(raf.current);
-    const offset = releaseOffset.current;
-    releaseOffset.current = 0;
-    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setAnim({ from: count, to: count, t: 1, offset: 0 });
+  // The count the strand shows. While tapping fast it may trail the counter by a stroke or two: a stroke is never cut
+  // off by the next tap (that made the beads snap); taps queue up and the strokes get quicker the more are waiting.
+  const shown = useRef(count);
+  const target = useRef(count);
+  const running = useRef(false);
+
+  const startNext = () => {
+    const from = shown.current;
+    const diff = target.current - from;
+    if (diff === 0) {
+      running.current = false;
       return;
     }
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      shown.current = target.current;
+      running.current = false;
+      setAnim({ from: target.current, to: target.current, t: 1, offset: 0 });
+      return;
+    }
+    // One more, or a few taps waiting: one stroke at a time. Anything else (reset, a preset change, the repeat mode
+    // starting over, a count from a widget) rolls the strand along the string to its new place.
+    const stroke = diff >= 1 && diff <= 10;
+    // Every bead looks the same, so a bead moving more than about half its width per frame reads as flicker. Strokes
+    // therefore never go faster than 320 ms, and a roll goes only the shortest way round: the strand repeats every 33
+    // beads, so rolling to the same place in the pattern looks exactly like the real count (swapped in at the end).
+    const wrap = ((((target.current - from) % BEADS) + BEADS + 16) % BEADS) - 16;
+    const to = stroke ? from + 1 : from + wrap;
+    // A swipe already carried the bead part of the way: the stroke carries on from there.
+    const start = stroke ? releaseStart.current : 0;
+    releaseStart.current = 0;
+    // In a roll the bead crossing the thumb gap travels the gap as well as a bead, about twice as far as the others.
+    const ms = stroke ? [560, 560, 400, 340][diff] ?? 320 : clamp(Math.abs(wrap) * 160, 480, 2200);
+    shown.current = to;
+    running.current = true;
+    setAnim({ from, to, t: start, offset: 0 });
     const now = performance.now();
-    const sinceLast = now - lastChange.current;
-    lastChange.current = now;
-    // Fast counting gets a quicker stroke so the beads keep up with the thumb.
-    const ms = count - prev === 1 ? clamp(sinceLast * 0.9, 220, 620) : 700;
-    setAnim({ from: prev, to: count, t: 0, offset });
+    const remaining = ms * (1 - start);
     const step = (time: number) => {
-      const t = clamp01((time - now) / ms);
+      const t = start + (1 - start) * clamp01((time - now) / remaining);
       setAnim((a) => ({ ...a, t }));
-      if (t < 1) raf.current = requestAnimationFrame(step);
+      if (t < 1) {
+        raf.current = requestAnimationFrame(step);
+        return;
+      }
+      if (!stroke && shown.current !== target.current && (target.current - shown.current) % BEADS === 0) {
+        // the roll ended on the same place in the pattern: show the real count (identical picture)
+        shown.current = target.current;
+        setAnim({ from: target.current, to: target.current, t: 1, offset: 0 });
+      }
+      startNext();
     };
     raf.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    if (target.current === count) return;
+    target.current = count;
+    cancelAnimationFrame(dragRaf.current);
+    window.clearTimeout(dragClear.current);
+    setDrag(0);
+    if (!running.current) startNext();
   }, [count]);
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); cancelAnimationFrame(dragRaf.current); window.clearTimeout(dragClear.current); }, []);
 
   // Every tap counts: taps that arrive while one is in flight are queued and sent in order.
   const incrementOnce = async () => {
@@ -205,17 +246,20 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     return { x: geo.cx + r * Math.cos(a), y: geo.cy + r * Math.sin(a), deg: (a * 180) / Math.PI + 90 };
   };
 
-  const from = layout(anim.from, geo);
-  const to = layout(anim.to, geo);
-  const single = anim.to - anim.from === 1;
-  // Any other change (reset, preset change, a count from elsewhere) shows only the new strand, sliding in a few beads
-  // in the direction the beads went; beads of the old count are not drawn, so nothing is left lying on top.
-  const jump = -clamp(anim.from - anim.to, -3, 3) * geo.d;
-  const t = anim.t;
+  const view = drag > 0 && anim.t >= 1 ? { from: anim.to, to: anim.to + 1, t: CONTACT * drag } : anim;
+  const single = view.to - view.from === 1;
+  const t = view.t;
+  // Any other change (reset, preset change, a count from elsewhere) rolls the strand along the string from exactly where
+  // it was, through every count in between, so nothing jumps and no beads of another count are left on top.
+  const rolling = !single && t < 1;
+  const along = rolling ? view.from + (view.to - view.from) * easeSine(t) : view.to;
+  const step = Math.floor(along);
+  const frac = along - step;
+  const from = single ? layout(view.from, geo) : layout(rolling ? step : view.to, geo);
+  const to = single ? layout(view.to, geo) : layout(rolling ? step + 1 : view.to, geo);
   // One count: the bead moves on its own across the gap; when it reaches the bead opposite it pushes, and that push is
   // what moves the strand by one bead. Nothing else moves before the contact.
-  const contact = 0.42;
-  const settle = anim.offset * (1 - easeOut(t)) + drag;
+  const contact = CONTACT;
 
   const beads: { id: string; kind: Kind; transform: string }[] = [];
   const tassels: { id: string; transform: string }[] = [];
@@ -224,15 +268,15 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     const a = from.get(id);
     const b = to.get(id);
     const kind = (a ?? b)!.kind;
-    // Once a stroke has finished, only the beads of the current count are drawn.
-    if (!b && (!single || t >= 1)) continue;
-    const s0 = !single ? b!.s + jump : a ? a.s : b!.s + geo.d;
+    // Once a stroke or a roll has finished, only the beads of the current count are drawn.
+    if (!b && t >= 1) continue;
+    const s0 = a ? a.s : b!.s + geo.d;
     const s1 = b ? b.s : a!.s - geo.d;
     let s: number;
     let lift = 0;
     let grow = 1;
     if (!single) {
-      s = s0 + (s1 - s0) * easeInOut(t);
+      s = rolling ? s0 + (s1 - s0) * frac : s1;
     } else {
       const crossing = s0 > 0 && s1 < 0;
       const p1 = clamp01(t / contact);
@@ -250,7 +294,6 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
         s = atContact + (s1 - atContact) * pushOut(p2);
       }
     }
-    s += settle;
     const p = pos(s, lift);
     const rotate = kind === "bead" ? "" : ` rotate(${p.deg.toFixed(2)})`;
     beads.push({ id, kind, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})${rotate} scale(${(geo.scale * grow).toFixed(3)})` });
@@ -278,8 +321,9 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     if (!p) return;
     p.dx = e.clientX - p.x;
     p.dy = e.clientY - p.y;
-    // The strand follows a sideways drag a little, as beads do under a thumb.
-    setDrag(clamp(p.dx * direction, -geo.d * 0.7, geo.d * 0.7));
+    // A sideways drag carries only the bead under the finger toward the bead opposite; the strand stays where it is.
+    cancelAnimationFrame(dragRaf.current);
+    setDrag(Math.abs(p.dx) > Math.abs(p.dy) ? clamp((-p.dx * direction) / geo.gap, 0, 1) : 0);
   };
   const handlePointerUp = () => {
     const p = pointer.current;
@@ -287,10 +331,23 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     const counted = !!p && Math.max(Math.abs(p.dx), Math.abs(p.dy)) > SWIPE_THRESHOLD;
     if (counted) {
       ignoreNextClick.current = true;
-      releaseOffset.current = drag;
+      // Keep the bead where the finger left it; the count's stroke picks it up from there.
+      releaseStart.current = CONTACT * drag;
+      window.clearTimeout(dragClear.current);
+      dragClear.current = window.setTimeout(() => setDrag(0), 1500);
       void incrementOnce();
+      return;
     }
-    setDrag(0);
+    // Not far enough to count: the bead slides back to its place.
+    const back = drag;
+    if (back <= 0) return;
+    const t0 = performance.now();
+    const settleBack = (time: number) => {
+      const k = clamp01((time - t0) / 180);
+      setDrag(back * (1 - easeOut(k)));
+      if (k < 1) dragRaf.current = requestAnimationFrame(settleBack);
+    };
+    dragRaf.current = requestAnimationFrame(settleBack);
   };
   const handleClick = () => {
     if (ignoreNextClick.current) {
