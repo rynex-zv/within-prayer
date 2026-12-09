@@ -41,9 +41,19 @@ function Start-AppAndCollectLogs {
         [string]$OutDir
     )
 
+    $launcher = adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $PackageName |
+        Where-Object { $_ -match '^\S+/\S+$' } |
+        Select-Object -Last 1
+    if ($LASTEXITCODE -ne 0 -or -not $launcher) {
+        throw "Could not resolve the launcher activity for $PackageName."
+    }
+
     adb logcat -c | Out-Null
     adb shell am force-stop $PackageName | Out-Null
-    adb shell monkey -p $PackageName -c android.intent.category.LAUNCHER 1 | Out-Null
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $launcher | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not start the launcher activity for $PackageName."
+    }
     Start-Sleep -Seconds $WaitSeconds
 
     $logPath = Join-Path $OutDir "$Name-logcat.txt"
