@@ -297,7 +297,7 @@ public sealed class PrayerScheduleService {
         value.ToString("dddd, dd MMMM yyyy", DisplayCulture(language));
 
     private static string Clock(DateTime value, AppSettings settings, bool seconds = false) => settings.ClockFormat switch {
-        ClockFormat.TwelveHour => value.ToString(seconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.InvariantCulture),
+        ClockFormat.TwelveHour => ClockText.TwelveHour(value, settings.Language, seconds),
         _ => value.ToString(seconds ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture)
     };
 

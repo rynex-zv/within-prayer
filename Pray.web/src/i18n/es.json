@@ -1231,5 +1231,8 @@
   "durationMinutes": "{0} min",
   "durationHoursMinutes": "{0} h {1} min",
   "permissionWarning": "Puede que el adhan no suene: {0} no permitido.",
-  "permissionWarningFix": "Arreglar"
+  "permissionWarningFix": "Arreglar",
+  "clockAm": "a. m.",
+  "clockPm": "p. m.",
+  "previousPrayer": "Oración anterior"
 }

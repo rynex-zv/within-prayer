@@ -101,7 +101,7 @@ function AlarmPage() {
         <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
         <h1 className="mt-2 text-3xl font-bold">{data.prayerName}</h1>
       </div>
-      <div className="text-6xl font-bold tabular-nums text-primary" dir="ltr">{data.prayerClock}</div>
+      <div className="text-6xl font-bold tabular-nums text-primary" dir="auto">{data.prayerClock}</div>
       {data.delayFromBase ? <p className="text-lg font-semibold">{data.delayFromBase}</p> : null}
       {data.reminderText ? <p className="max-w-sm text-sm text-muted-foreground">{data.reminderText}</p> : null}
 

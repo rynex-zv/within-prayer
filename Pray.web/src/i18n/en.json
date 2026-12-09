@@ -1231,5 +1231,8 @@
   "durationMinutes": "{0}m",
   "durationHoursMinutes": "{0}h {1}m",
   "permissionWarning": "The adhan may not sound: {0} not allowed.",
-  "permissionWarningFix": "Fix"
+  "permissionWarningFix": "Fix",
+  "clockAm": "AM",
+  "clockPm": "PM",
+  "previousPrayer": "Previous prayer"
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, BellOff, ChevronRight, Play, Square, Vibrate } from "lucide-react";
-import { Sheet } from "@/components/Sheet";
+import { Sheet, type SheetSteps } from "@/components/Sheet";
 import { Picker } from "@/components/Picker";
 import { MinuteStepper } from "@/components/MinuteStepper";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -43,8 +43,8 @@ export function PrayerBell({ prayer, name, alerts, className }: { prayer: string
 }
 
 /** Everything about one prayer's alert, opened by tapping the prayer on Today. */
-export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
-  prayer: string; name: string; time?: string; alerts: PrayerAlerts; onClose: () => void;
+export function PrayerSheet({ prayer, name, time, alerts, onClose, steps }: {
+  prayer: string; name: string; time?: string; alerts: PrayerAlerts; onClose: () => void; steps?: SheetSteps;
 }) {
   const t = useAppLabels();
   const [playing, setPlaying] = useState(false);
@@ -86,8 +86,9 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose }: {
   return (
     <Sheet
       title={name}
-      subtitle={time ? <bdi dir="ltr" className="tabular-nums">{time}</bdi> : undefined}
+      subtitle={time ? <bdi dir="auto" className="tabular-nums">{time}</bdi> : undefined}
       onClose={onClose}
+      steps={steps}
       selectorName="prayer"
     >
       {!alerts.ready ? (

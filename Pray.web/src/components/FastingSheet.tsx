@@ -20,7 +20,7 @@ export function FastingSheet({ imsakTime, iftarTime, onClose }: { imsakTime?: st
           <section className="flex flex-col gap-2" data-selector-name="fasting:imsak">
             <h3 className="flex items-baseline justify-between gap-2 text-sm font-semibold">
               {t("imsak")}
-              {imsakTime ? <bdi dir="ltr" className="tabular-nums text-muted-foreground">{imsakTime}</bdi> : null}
+              {imsakTime ? <bdi dir="auto" className="tabular-nums text-muted-foreground">{imsakTime}</bdi> : null}
             </h3>
             <p className="text-xs text-muted-foreground">{t("imsakAdvanceHint")}</p>
             <MinuteStepper label={t("imsakAdvance")} selectorName="adhan:imsak-advance" signed={false} value={data.fasting.imsakAdvance} onChange={(imsakAdvance) => { void save({ ...data, fasting: { ...data.fasting, imsakAdvance } }); }} />
@@ -30,7 +30,7 @@ export function FastingSheet({ imsakTime, iftarTime, onClose }: { imsakTime?: st
           <section className="flex flex-col gap-2" data-selector-name="fasting:iftar">
             <h3 className="flex items-baseline justify-between gap-2 text-sm font-semibold">
               {t("iftar")}
-              {iftarTime ? <bdi dir="ltr" className="tabular-nums text-muted-foreground">{iftarTime}</bdi> : null}
+              {iftarTime ? <bdi dir="auto" className="tabular-nums text-muted-foreground">{iftarTime}</bdi> : null}
             </h3>
             <p className="text-xs text-muted-foreground">{t("iftarDelayHint")}</p>
             <MinuteStepper label={t("iftarDelay")} selectorName="adhan:iftar-delay" signed={false} value={data.fasting.iftarDelay} onChange={(iftarDelay) => { void save({ ...data, fasting: { ...data.fasting, iftarDelay } }); }} />
