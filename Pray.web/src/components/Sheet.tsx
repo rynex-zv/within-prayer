@@ -5,10 +5,9 @@ import { useAppStore } from "@/state/appStore";
 
 /**
  * A sheet that settings open in, beside what they change: from the bottom on phones, as a panel on the side on wider
- * screens. Escape, the close button and a tap outside close it. With `steps`, arrows on the window's two sides go to
- * the previous and next item (the prayer sheet steps through the day's prayers); a missing side shows no arrow. The
- * arrows are fixed to the middle of the screen (of the panel on wide screens), so they stay under the finger whatever
- * height each item gives the sheet; the sheet's content keeps clear of them.
+ * screens. Escape, the close button and a tap outside close it. With `steps`, arrows on the sheet's two sides go to
+ * the previous and next item (the prayer sheet steps through the day's prayers); a missing side shows no arrow. They sit
+ * on the sheet's own right and left edges, halfway down it; the sheet's content keeps clear of them.
  */
 export type SheetSteps = { previous?: () => void; next?: () => void; previousLabel: string; nextLabel: string };
 
@@ -65,12 +64,12 @@ export function Sheet({ title, subtitle, onClose, selectorName, steps, children 
 }
 
 function StepButton({ onClick, label, selectorName, side, children }: { onClick: () => void; label: string; selectorName: string; side: "start" | "end"; children: ReactNode }) {
-  // Phones: fixed to the middle of the screen at its edge. Wide screens: the middle of the side panel at its edge.
+  // On the sheet's own edge, halfway down it.
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`fixed top-1/2 z-50 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 shadow-lg hover:bg-muted md:absolute ${side === "start" ? "start-1" : "end-1"}`}
+      className={`absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 shadow hover:bg-muted ${side === "start" ? "start-1" : "end-1"}`}
       aria-label={label}
       data-selector-name={selectorName}
     >
