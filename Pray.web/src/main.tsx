@@ -24,9 +24,24 @@ if (!root) {
 }
 
 async function startApplication() {
+  const preview = import.meta.env.DEV && import.meta.env.MODE === "store-preview" && window.location.hostname === "127.0.0.1"
+    ? await import("./storePreview")
+    : undefined;
+  if (preview?.isPreviewSettings()) {
+    createRoot(root!).render(<preview.StorePreviewSettings />);
+    completeWebBoot();
+    return;
+  }
+  if (preview?.isLockWidgetsPreview()) {
+    createRoot(root!).render(<preview.StoreLockWidgetsPreview />);
+    completeWebBoot();
+    return;
+  }
+
   if (!window.mauiWebber && window.location.protocol !== "file:" && window.location.hostname !== "app.prayadfree.local") {
     reportWebBoot("loading", undefined, "Initializing shared calculation engine");
-    await preloadBrowserBackend(interfaceLabelsPayload());
+    await preloadBrowserBackend(interfaceLabelsPayload(), preview?.isPreviewPage() ? preview.prepareStorePreview : undefined);
+    if (preview?.isPreviewPage()) await preview.prepareStorePreviewCalendar();
   }
 
   const shouldRunAutomation = import.meta.env.VITE_PRAY_AUTOMATION === "true" && automationEnabled();
@@ -34,7 +49,7 @@ async function startApplication() {
     latchAutomationRuntime();
   }
 
-  const router = getRouter();
+  const router = getRouter(preview?.isPreviewPage() ? preview.previewRewrite : undefined);
   createRoot(root!).render(
     <StrictMode>
       <RouterProvider router={router} />
@@ -42,10 +57,12 @@ async function startApplication() {
   );
   completeWebBoot();
   // Opt-in crash and performance reports; installs nothing unless the person turned them on.
-  startDiagnostics({
-    bootMs: typeof performance !== "undefined" ? performance.now() : undefined,
-    subscribeRoute: (onRoute) => router.subscribe("onResolved", (event) => onRoute(event.toLocation.pathname)),
-  });
+  if (!preview) {
+    startDiagnostics({
+      bootMs: typeof performance !== "undefined" ? performance.now() : undefined,
+      subscribeRoute: (onRoute) => router.subscribe("onResolved", (event) => onRoute(event.toLocation.pathname)),
+    });
+  }
 
   if (shouldRunAutomation) {
     const { startAutomationRun } = await import("./automation/runner");

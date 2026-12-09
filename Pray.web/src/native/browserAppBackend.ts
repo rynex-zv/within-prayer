@@ -61,9 +61,10 @@ async function executeQueuedOperation<T>(method: string, payload: unknown, start
  * every page load without them. Give them before the bootstrap is built, or its snapshots carry raw keys
  * (e.g. the Home editor's "homeDevice_phone").
  */
-export async function preloadBrowserBackend(labels: unknown): Promise<void> {
+export async function preloadBrowserBackend(labels: unknown, prepare?: () => Promise<void>): Promise<void> {
   await Promise.all([ready ??= migrateLegacyState(), preloadWasmCore()]);
   await executeOperation("app.setLabels", labels);
+  await prepare?.();
   preloadedBootstrap ??= await executeOperation("app.bootstrap", {});
 }
 

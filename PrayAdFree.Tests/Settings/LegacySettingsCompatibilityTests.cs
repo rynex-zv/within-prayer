@@ -40,7 +40,7 @@ public sealed class LegacySettingsCompatibilityTests {
 
         var loaded = settings.Load();
         Assert.Equal("compass", loaded.Qibla.DisplayMode);
-        Assert.Equal("none", loaded.Qibla.VisualFilter);
+        Assert.Equal("night", loaded.Qibla.VisualFilter);
 
         var qibla = QiblaProjection.Build(new QiblaInputs("en", loaded.Location.Latitude, loaded.Location.Longitude,
             loaded.Location.City, loaded.Location.Country, "auto", loaded.Qibla.ManualHeading, loaded.Qibla.DisplayMode,

@@ -177,7 +177,7 @@ public sealed class BackendArchitectureTests {
         var setLabels = browserBackend.IndexOf("await executeOperation(\"app.setLabels\", labels);", StringComparison.Ordinal);
         var bootstrap = browserBackend.IndexOf("preloadedBootstrap ??= await executeOperation(\"app.bootstrap\"", StringComparison.Ordinal);
         Assert.True(setLabels > 0 && bootstrap > setLabels, "The browser preload must send the interface texts before it builds the bootstrap.");
-        Assert.Contains("preloadBrowserBackend(interfaceLabelsPayload())", main, StringComparison.Ordinal);
+        Assert.Contains("preloadBrowserBackend(interfaceLabelsPayload()", main, StringComparison.Ordinal);
 
         var send = store.IndexOf("await sendInterfaceLanguages();", StringComparison.Ordinal);
         var refetch = store.IndexOf("await appClient.bootstrap<BootstrapResult>", send, StringComparison.Ordinal);
@@ -249,14 +249,15 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Today_exposes_the_web_bundle_version_and_device_downloads_never_fail_silently() {
+    public void About_exposes_the_web_bundle_version_and_device_downloads_never_fail_silently() {
         var root = FindRepoRoot();
         var today = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "index.tsx"));
         var about = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.about.tsx"));
         var manifest = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "public", "downloads", "manifest.json"));
 
-        Assert.Contains("today:version", today, StringComparison.Ordinal);
-        Assert.Contains("useWebVersion", today, StringComparison.Ordinal);
+        Assert.DoesNotContain("today:version", today, StringComparison.Ordinal);
+        Assert.DoesNotContain("useWebVersion", today, StringComparison.Ordinal);
+        Assert.Contains("about:web-version", about, StringComparison.Ordinal);
         Assert.Contains("about:download-native-app-status", about, StringComparison.Ordinal);
         Assert.Contains("detectDevicePlatform", about, StringComparison.Ordinal);
         Assert.Contains("contentType.includes(\"html\")", about, StringComparison.Ordinal);
@@ -274,7 +275,7 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
-    public void Android_native_version_has_one_visible_contract_across_project_manifest_and_downloads() {
+    public void Android_native_version_defaults_live_in_project_and_match_downloads() {
         var root = FindRepoRoot();
         var project = File.ReadAllText(Path.Combine(root, "PrayAdFree", "PrayAdFree.csproj"));
         var androidManifest = File.ReadAllText(Path.Combine(root, "PrayAdFree", "Platforms", "Android", "AndroidManifest.xml"));
@@ -286,8 +287,8 @@ public sealed class BackendArchitectureTests {
         var code = defaults.SelectMany(group => group.Elements("ApplicationVersion")).Single().Value;
         Assert.True(Version.TryParse(version, out _));
         Assert.True(int.TryParse(code, out var versionCode) && versionCode > 0);
-        Assert.Contains($"android:versionCode=\"{code}\"", androidManifest, StringComparison.Ordinal);
-        Assert.Contains($"android:versionName=\"{version}\"", androidManifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("android:versionCode=", androidManifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("android:versionName=", androidManifest, StringComparison.Ordinal);
         using var downloads = System.Text.Json.JsonDocument.Parse(downloadManifest.TrimStart('\uFEFF'));
         var android = downloads.RootElement.GetProperty("files").EnumerateArray()
             .Single(file => file.GetProperty("platform").GetString() == "android");

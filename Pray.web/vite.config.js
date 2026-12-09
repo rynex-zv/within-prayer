@@ -51,9 +51,39 @@ function serveWasmDuringDevelopment() {
   };
 }
 
-export default defineConfig({
+function storePreview() {
+  return {
+    name: 'store-preview',
+    apply: 'serve',
+    configureServer(server) {
+      if (server.config.server.host !== '127.0.0.1') {
+        throw new Error('Store preview requires a loopback-only server (127.0.0.1).');
+      }
+      server.middlewares.use('/__store-preview/lock-widgets', async (request, response, next) => {
+        const locale = /^\/(ar|en)\.png$/.exec(request.url ?? '')?.[1];
+        if (!locale) { next(); return; }
+        try {
+          const sample = new URL(`../artifacts/store/WithinPrayer/GooglePlay/preset-screenshots/${locale}/lock-widgets-sample.png`, import.meta.url);
+          response.setHeader('Content-Type', 'image/png');
+          response.end(await readFile(sample));
+        } catch {
+          response.statusCode = 404;
+          response.end('Lock-screen sample not available.');
+        }
+      });
+    },
+    async transformIndexHtml(html) {
+      const build = (await readFile(new URL('./version.web.info', import.meta.url), 'utf8')).trim();
+      const { cacheEpoch } = JSON.parse(await readFile(new URL('./release.web.json', import.meta.url), 'utf8'));
+      return html.replace('</head>', `  <meta name="pray-web-version" content="0.0.${cacheEpoch}.${build}">\n</head>`);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     serveWasmDuringDevelopment(),
+    ...(mode === 'store-preview' ? [storePreview()] : []),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: false,
@@ -90,4 +120,4 @@ export default defineConfig({
       },
     } : undefined,
   }
-});
+}));
