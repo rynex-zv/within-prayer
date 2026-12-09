@@ -140,6 +140,7 @@ public sealed class WebCoreRpcDispatcher {
             "mauiWebber.setRemoteUrl" => SetRemoteUrl(GetString(payload, "url", _state.RemoteWebUrl)),
             "mauiWebber.pullRemote" => BrowserUnavailable(T("webRemotePullUnavailable")),
             "mauiWebber.useEmbedded" => BrowserUnavailable(T("webEmbeddedResetUnavailable")),
+            "mauiWebber.setKeepAfterAppUpdate" => BrowserUnavailable(T("webEmbeddedResetUnavailable")),
             _ => throw new InvalidOperationException($"No web core handler for \"{method}\".")
         };
         if (operationKind is RpcOperationKind.Command or RpcOperationKind.CompatibilityAdapter) {
@@ -284,7 +285,10 @@ public sealed class WebCoreRpcDispatcher {
     private object RemoteUrlSnapshot() => new {
         url = _state.RemoteWebUrl,
         manifestUrl = BuildManifestUrl(_state.RemoteWebUrl),
-        lastPulledVersion = "browser"
+        lastPulledVersion = "browser",
+        // The browser has no app update that could replace its interface.
+        isCustom = false,
+        keepAfterAppUpdate = false
     };
 
     private object AboutSnapshot() => new {

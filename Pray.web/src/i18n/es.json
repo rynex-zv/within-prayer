@@ -448,6 +448,8 @@
   "ReminderValue": "Valor",
   "remoteWebBundleUrl": "URL del paquete web remoto",
   "remoteWebUrlSaved": "URL web remota guardada",
+  "keepCustomWebAfterUpdate": "Conservar esta versión web al actualizar la app",
+  "keepCustomWebAfterUpdateHint": "Al actualizarse, la app empieza normalmente con la interfaz web que trae. Actívalo para conservar la de tu dirección personalizada.",
   "remove": "Eliminar",
   "repeatMode": "Modo de repetición",
   "report": "Informar de un problema",

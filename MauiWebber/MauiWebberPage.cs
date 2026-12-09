@@ -686,7 +686,9 @@ public class MauiWebberPage : ContentPage {
                 Ok = true,
                 Data = new {
                     url = _updater.RemoteBaseUrl.AbsoluteUri,
-                    manifestUrl = _updater.ManifestUrl.AbsoluteUri
+                    manifestUrl = _updater.ManifestUrl.AbsoluteUri,
+                    isCustom = _updater.IsCustomRemoteBaseUrl,
+                    keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
                 }
             }).ConfigureAwait(false);
             return;
@@ -706,7 +708,9 @@ public class MauiWebberPage : ContentPage {
                     Ok = true,
                     Data = new {
                         url = normalized.AbsoluteUri,
-                        manifestUrl = _updater.ManifestUrl.AbsoluteUri
+                        manifestUrl = _updater.ManifestUrl.AbsoluteUri,
+                        isCustom = _updater.IsCustomRemoteBaseUrl,
+                        keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
                     }
                 }).ConfigureAwait(false);
             } catch (Exception ex) {
@@ -715,6 +719,21 @@ public class MauiWebberPage : ContentPage {
                     Error = ex.Message
                 }).ConfigureAwait(false);
             }
+            return;
+        }
+
+        if (string.Equals(request.Method, "mauiWebber.setKeepAfterAppUpdate", StringComparison.Ordinal)) {
+            var keep = request.Payload.ValueKind == JsonValueKind.Object &&
+                       request.Payload.TryGetProperty("keep", out var keepElement) &&
+                       keepElement.ValueKind == JsonValueKind.True;
+            _updater.KeepRemoteAfterAppUpdate = keep;
+            await ResolveAsync(request.Id, new MauiWebberRpcResponse {
+                Ok = true,
+                Data = new {
+                    isCustom = _updater.IsCustomRemoteBaseUrl,
+                    keepAfterAppUpdate = _updater.KeepRemoteAfterAppUpdate
+                }
+            }).ConfigureAwait(false);
             return;
         }
 

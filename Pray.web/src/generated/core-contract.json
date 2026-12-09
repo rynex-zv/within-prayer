@@ -120,6 +120,7 @@
     "mauiWebber.getRemoteUrl",
     "mauiWebber.trace",
     "mauiWebber.setRemoteUrl",
+    "mauiWebber.setKeepAfterAppUpdate",
     "mauiWebber.clearSiteData",
     "mauiWebber.pullRemote",
     "mauiWebber.useEmbedded"
@@ -702,6 +703,11 @@
     },
     {
       "name": "mauiWebber.setRemoteUrl",
+      "kind": "command",
+      "domain": "mauiWebber"
+    },
+    {
+      "name": "mauiWebber.setKeepAfterAppUpdate",
       "kind": "command",
       "domain": "mauiWebber"
     },

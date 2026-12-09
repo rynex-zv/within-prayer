@@ -12,6 +12,8 @@ public sealed class MauiWebberUpdater {
     private const string ManifestFileName = "webber-manifest.json";
     private const string UseRemoteSlotPreferencePrefix = "MauiWebber.UseRemoteSlot.";
     private const string RemoteBaseUrlPreferencePrefix = "MauiWebber.RemoteBaseUrl.";
+    private const string AppInstallPreferencePrefix = "MauiWebber.AppInstall.";
+    private const string KeepAfterAppUpdatePreferencePrefix = "MauiWebber.KeepRemoteAfterAppUpdate.";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         WriteIndented = true
@@ -56,6 +58,19 @@ public sealed class MauiWebberUpdater {
         return normalized;
     }
 
+    /// <summary>True when the user set a web address other than the app's own.</summary>
+    public bool IsCustomRemoteBaseUrl =>
+        !string.Equals(LoadRemoteBaseUrl().AbsoluteUri, NormalizeRemoteBaseUrl(_options.RemoteBaseUrl.AbsoluteUri).AbsoluteUri, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Keep a web interface downloaded from a custom address when the app is updated (off by default).</summary>
+    public bool KeepRemoteAfterAppUpdate {
+        get => Preferences.Get(KeepAfterAppUpdatePreferenceKey(), false);
+        set {
+            Preferences.Set(KeepAfterAppUpdatePreferenceKey(), value);
+            _logger.Log("KeepRemoteAfterAppUpdate.Set", value ? "true" : "false");
+        }
+    }
+
     public void ResetRemoteBaseUrl() {
         Preferences.Remove(RemoteBaseUrlPreferenceKey());
         _logger.Log("RemoteBaseUrl.Reset", _options.RemoteBaseUrl.AbsoluteUri);
@@ -67,6 +82,7 @@ public sealed class MauiWebberUpdater {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try {
             var embeddedManifest = await LoadEmbeddedManifestAsync(cancellationToken).ConfigureAwait(false);
+            StartWithOwnWebAfterAppUpdate(embeddedManifest);
 #if DEBUG
             if (Preferences.Get(UseRemoteSlotPreferenceKey(), false)) {
                 var active = SlotPath(ActiveSlot);
@@ -280,6 +296,36 @@ public sealed class MauiWebberUpdater {
         };
         } finally { _gate.Release(); }
     }
+
+    // A new app (store update, installed APK) starts with the web interface it carries, whatever version number a
+    // downloaded one has: the numbers come from one counter shared by every build, so a higher one need not contain
+    // what this app was built with. Update then offers anything newer from the website. A downloaded interface is
+    // kept only for a custom web address, and only when the user asked for that.
+    private void StartWithOwnWebAfterAppUpdate(MauiWebberManifest embedded) {
+        var stamp = $"{_options.AppInstallStamp?.Invoke()}|{BundleIdentity(embedded)}";
+        var key = AppInstallPreferencePrefix + _options.AppId;
+        var known = Preferences.Get(key, string.Empty);
+        if (string.Equals(known, stamp, StringComparison.Ordinal)) return;
+        Preferences.Set(key, stamp);
+        if (KeepRemoteAfterAppUpdate && IsCustomRemoteBaseUrl) {
+            _logger.Log("AppUpdate.KeptDownloadedWeb", LoadRemoteBaseUrl().AbsoluteUri);
+            return;
+        }
+        var dropped = new[] { ActiveSlot, PreviousSlot, StagingSlot }.Where(slot => Directory.Exists(SlotPath(slot))).ToArray();
+        foreach (var slot in dropped) DeleteDirectory(SlotPath(slot));
+        Preferences.Set(UseRemoteSlotPreferenceKey(), false);
+        _logger.Log("AppUpdate.UsingOwnWeb", $"version={embedded.Version};dropped={string.Join(',', dropped)}");
+    }
+
+    private static string BundleIdentity(MauiWebberManifest manifest) {
+        var files = manifest.Files.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
+            .Select(file => new { path = file.Path.ToLowerInvariant(), sha256 = file.Sha256?.ToLowerInvariant() });
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
+            manifest.Version, manifest.CacheVersion, manifest.ContractVersion, manifest.Entry, files
+        })));
+    }
+
+    private string KeepAfterAppUpdatePreferenceKey() => KeepAfterAppUpdatePreferencePrefix + _options.AppId;
 
     public void UseEmbeddedOnNextStartup() {
         Preferences.Set(UseRemoteSlotPreferenceKey(), false);

@@ -456,6 +456,8 @@
   "ReminderValue": "Value",
   "remoteWebBundleUrl": "Remote web bundle URL",
   "remoteWebUrlSaved": "Remote web URL saved",
+  "keepCustomWebAfterUpdate": "Keep this web version when the app updates",
+  "keepCustomWebAfterUpdateHint": "An app update normally starts with the web interface it comes with. Turn this on to keep the one from your custom address.",
   "remove": "Remove",
   "repeatMode": "Repeat mode",
   "report": "Report issue",

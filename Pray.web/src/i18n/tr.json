@@ -448,6 +448,8 @@
   "ReminderValue": "DeÃ„Å¸er",
   "remoteWebBundleUrl": "Uzak web paketi adresi",
   "remoteWebUrlSaved": "Uzak web adresi kaydedildi",
+  "keepCustomWebAfterUpdate": "Uygulama güncellenince bu web sürümünü koru",
+  "keepCustomWebAfterUpdateHint": "Uygulama güncellenince normalde kendi web arayüzüyle başlar. Özel adresinizdeki arayüzü korumak için bunu açın.",
   "remove": "Kaldır",
   "repeatMode": "Tekrar modu",
   "report": "Sorun bildir",
