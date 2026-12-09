@@ -91,14 +91,11 @@ public sealed class BackendArchitectureTests {
     [Fact]
     public void Cache_eviction_preserves_authoritative_browser_repository_and_ui_state_is_memory_only() {
         var root = FindRepoRoot();
-        var reset = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "lib", "siteDataReset.ts"));
+        // The interface's cache reset button is gone (dc6c0e5); the native host still clears only its disk cache.
+        Assert.False(File.Exists(Path.Combine(root, "Pray.web", "src", "lib", "siteDataReset.ts")));
         var calendar = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "calendar.tsx"));
         var nativeHost = File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberPage.cs"));
-        Assert.DoesNotContain("indexedDB", reset, StringComparison.Ordinal);
-        Assert.DoesNotContain("localStorage", reset, StringComparison.Ordinal);
-        Assert.DoesNotContain("clearIndexedDb", reset, StringComparison.Ordinal);
         Assert.DoesNotContain("localStorage", calendar, StringComparison.Ordinal);
-        Assert.Contains("clearCacheStorage", reset, StringComparison.Ordinal);
         Assert.DoesNotContain("DeleteAllData", nativeHost, StringComparison.Ordinal);
         Assert.DoesNotContain("AllWebsiteDataTypes", nativeHost, StringComparison.Ordinal);
         Assert.DoesNotContain("RemoveAllCookies", nativeHost, StringComparison.Ordinal);
