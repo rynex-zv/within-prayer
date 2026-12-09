@@ -6,7 +6,7 @@ import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 import { useQada } from "@/domains/qada/qadaClient";
-import { BucketsCard, EmptyCard, SummaryCard, TodayCard, useQadaUndo, type T } from "@/components/qada/QadaCards";
+import { ActivityCard, EmptyCard, PrayersCard, SummaryCard, useQadaUndo, type T } from "@/components/qada/QadaCards";
 
 export const Route = createFileRoute("/qada")({
   head: () => ({ meta: [] }),
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/qada")({
 });
 
 /**
- * The Qada page does one job: what is left and recording what was prayed today. Everything else has its own page,
+ * The Qada page does one job: what is left, how it has been going, and recording what was prayed today. Everything else has its own page,
  * one row each: adding missed prayers, the plan and reminders, the history, and preferences with backup.
  */
 function QadaPage() {
@@ -47,10 +47,10 @@ function QadaPage() {
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
           <div className="flex min-w-0 flex-col gap-3">
             <SummaryCard t={t} data={data} />
-            <TodayCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
+            <ActivityCard t={t} data={data} />
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-            <BucketsCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
+            <PrayersCard t={t} data={data} qada={qada} onUndoable={offerUndo} />
             <QadaMenu t={t} direction={direction} />
           </div>
         </div>
