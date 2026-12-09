@@ -9,7 +9,7 @@ namespace PrayAdFree.Core.Services;
 /// the in-app cards (HomeWidgets.tsx, QadaWidgets.tsx).
 /// </summary>
 public static class WidgetCardData {
-    private static readonly IslamicOccasionCatalog Occasions = new();
+    private static readonly IslamicOccasionCatalog Catalog = new();
     private static readonly string[] WeekdayKeys = ["wdSun", "wdMon", "wdTue", "wdWed", "wdThu", "wdFri", "wdSat"];
 
     /// <param name="locationNow">The location's wall clock (<see cref="LocationClock"/>).</param>
@@ -18,6 +18,8 @@ public static class WidgetCardData {
         Qada = Try(() => QadaService.WidgetCards(settings.Qada, locationNow, language)),
         Calendar = Try(() => Calendar(settings, locationNow, language)),
         HijriCalendar = Try(() => HijriCalendar(settings, locationNow, language)),
+        MainCalendarIsHijri = settings.Calendar.Main == MainCalendar.Hijri,
+        Occasions = Try(() => Occasions(settings, locationNow, language)),
         Moon = Try(() => Moon(DateTime.UtcNow, settings.Location.Latitude < 0, language)),
         Sky = QiblaProjection.HasLocation(settings.Location.Latitude, settings.Location.Longitude)
             ? Try(() => SkyModel.Guides(DateTime.UtcNow, settings.Location.Latitude, settings.Location.Longitude))
@@ -65,7 +67,7 @@ public static class WidgetCardData {
     }
 
     private static WidgetCalendarData Grid(AppSettings settings, string language, DateOnly first, int count, string title, string otherTitle, DateOnly today, Func<DateOnly, int> number) {
-        var tradition = IslamicOccasionCatalog.TraditionOf(settings);
+        var traditions = IslamicOccasionCatalog.TraditionsOf(settings);
         return new WidgetCalendarData {
             MonthTitle = title,
             HijriTitle = otherTitle,
@@ -74,7 +76,7 @@ public static class WidgetCardData {
             Leading = (int)first.DayOfWeek,
             Days = Enumerable.Range(0, count).Select(offset => {
                 var date = first.AddDays(offset);
-                var occasion = Occasions.On(tradition, date).FirstOrDefault();
+                var occasion = Catalog.Days(traditions, date).FirstOrDefault()?.Occasion;
                 return new WidgetCalendarDay {
                     Day = number(date),
                     IsToday = date == today,
@@ -83,6 +85,54 @@ public static class WidgetCardData {
                 };
             }).ToArray()
         };
+    }
+
+    /// <summary>
+    /// The next occasions from today (one that lasts several days: its first day, or today's day while it runs), with
+    /// their dates in the main calendar first and how far away they are.
+    /// </summary>
+    public static WidgetOccasionsData Occasions(AppSettings settings, DateTime locationNow, string language, int count = 8) {
+        var culture = PrayerScheduleService.DisplayCulture(language);
+        var traditions = IslamicOccasionCatalog.TraditionsOf(settings);
+        var hijriMain = settings.Calendar.Main == MainCalendar.Hijri;
+        var today = DateOnly.FromDateTime(locationNow);
+        string HijriText(DateOnly date) {
+            var (year, month, day) = IslamicOccasionCatalog.HijriOf(date);
+            return $"{day} {WebCatalog.Translate(language, $"hijriMonth_{month}")} {year}";
+        }
+        string GregorianText(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy", culture);
+        var items = new List<WidgetOccasion>();
+        for (var offset = 0; offset < 400 && items.Count < count; offset++) {
+            var date = today.AddDays(offset);
+            foreach (var item in Catalog.Days(traditions, date)) {
+                if (item.N > 1 && offset > 0) continue;
+                items.Add(new WidgetOccasion {
+                    Label = item.Label(language),
+                    Kind = item.Occasion.Kind,
+                    Eve = item.Occasion.Eve,
+                    Date = hijriMain ? HijriText(date) : GregorianText(date),
+                    OtherDate = hijriMain ? GregorianText(date) : HijriText(date),
+                    Weekday = culture.DateTimeFormat.GetDayName(date.DayOfWeek),
+                    DaysAway = offset,
+                    When = InDays(offset, language)
+                });
+                if (items.Count >= count) break;
+            }
+        }
+        return new WidgetOccasionsData { Title = WebCatalog.Translate(language, "homeWidget_occasions"), Items = items };
+    }
+
+    /// <summary>"Today", "Tomorrow", "In 5 days" (Arabic: two, few and many have their own forms).</summary>
+    public static string InDays(int days, string language) {
+        string T(string key) => WebCatalog.Translate(language, key);
+        var key = days switch {
+            0 => "today",
+            1 => "calTomorrow",
+            2 => "calInDays_two",
+            <= 10 => "calInDays_few",
+            _ => "calInDays_other"
+        };
+        return T(key).Replace("{n}", days.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     /// <summary>The first two letters, as the in-app card shows weekday names.</summary>

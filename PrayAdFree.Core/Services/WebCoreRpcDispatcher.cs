@@ -242,7 +242,7 @@ public sealed class WebCoreRpcDispatcher {
         return section switch {
             "locations" => _location.Snapshot(CurrentLanguage),
             "theme" => _shell.ThemeSection(),
-            "adhan" or "notifications" or "alarmReminders" => _alerts.Snapshot(section, CurrentLanguage),
+            "adhan" or "notifications" or "alarmReminders" or "calendar" => _alerts.Snapshot(section, CurrentLanguage),
             "permissions" => PermissionsSnapshot(),
             "about" => AboutSnapshot(),
             null or "" => new { locations = SettingsSnapshot("locations"), theme = SettingsSnapshot("theme"), adhan = SettingsSnapshot("adhan") },

@@ -64,6 +64,10 @@ public sealed record WidgetProjection {
     public WidgetCalendarData? Calendar { get; init; }
     /// <summary>This month's calendar card, Hijri month (the card's default; the "hijri" piece off shows <see cref="Calendar"/>).</summary>
     public WidgetCalendarData? HijriCalendar { get; init; }
+    /// <summary>The main calendar of the calendar settings; the month card's "hijri" piece (now "main calendar") off shows the other.</summary>
+    public bool MainCalendarIsHijri { get; init; } = true;
+    /// <summary>The next occasions card.</summary>
+    public WidgetOccasionsData? Occasions { get; init; }
     /// <summary>The moon phase card.</summary>
     public WidgetMoonData? Moon { get; init; }
     /// <summary>Sun, moon and shadow for the Qibla dial (as on the Qibla page), at the time the widget was drawn.</summary>
@@ -120,6 +124,25 @@ public sealed record WidgetCalendarData {
     /// <summary>Empty cells before day 1 (0 = the month starts on Sunday).</summary>
     public int Leading { get; init; }
     public IReadOnlyList<WidgetCalendarDay> Days { get; init; } = [];
+}
+
+public sealed record WidgetOccasionsData {
+    public string Title { get; init; } = "";
+    public IReadOnlyList<WidgetOccasion> Items { get; init; } = [];
+}
+
+public sealed record WidgetOccasion {
+    public string Label { get; init; } = "";
+    public string Kind { get; init; } = "";
+    /// <summary>A night: it begins at Maghrib of <see cref="Date"/>.</summary>
+    public bool Eve { get; init; }
+    /// <summary>In the main calendar.</summary>
+    public string Date { get; init; } = "";
+    public string OtherDate { get; init; } = "";
+    public string Weekday { get; init; } = "";
+    public int DaysAway { get; init; }
+    /// <summary>"Today", "Tomorrow", "In 5 days".</summary>
+    public string When { get; init; } = "";
 }
 
 public sealed record WidgetCalendarDay {

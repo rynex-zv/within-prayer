@@ -152,6 +152,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
                 ScheduleFastingReminders(day, settings, requests, signatures, now);
                 ScheduleQadaReminders(day, settings, requests, signatures, now);
+                ScheduleOccasionAlerts(day, settings, requests, signatures, now);
                 ScheduleAdhanReminders(day, settings, requests, signatures, now, alarmDecision.SchedulingMode);
             }
 
@@ -502,6 +503,60 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                     ChannelId = QadaReminderChannelId,
                     Priority = AndroidPriority.High,
                     VisibilityType = AndroidVisibilityType.Private
+                }
+#endif
+            });
+        }
+    }
+
+    public const string OccasionSoundChannelId = "occasion_sound_v1";
+    public const string OccasionVibrateChannelId = "occasion_vibrate_v1";
+    public const string OccasionSilentChannelId = "occasion_silent_v1";
+    /// <summary>ReturningData of an occasion notification with sound: Windows toasts are muted unless it asks for sound.</summary>
+    public const string OccasionSoundData = "occasion:sound";
+
+    /// <summary>Occasion notifications (group 10) on their day; Core decides which and when (IslamicOccasionCatalog.Alerts).</summary>
+    private static void ScheduleOccasionAlerts(
+        PrayerDay day,
+        AppSettings settings,
+        ICollection<NotificationRequest> requests,
+        ISet<string> signatures,
+        DateTime now) {
+        foreach (var alert in new IslamicOccasionCatalog().Alerts(settings, day, LocalizationManager.CurrentLanguage)) {
+            if (!ShouldSchedule(alert.Time, now)) {
+                continue;
+            }
+
+            var sound = alert.Mode == OccasionAlertMode.Sound;
+            AddIfUnique(requests, signatures, new NotificationRequest {
+                NotificationId = BuildReminderId(day.Date, 10, alert.Index),
+                Title = alert.Title,
+                Description = alert.Body,
+                // Android: the channel decides sound and vibration; the soft knock is the qada reminders' sound.
+                Sound = sound && !OperatingSystem.IsWindows() ? QadaService.ReminderSoundFile : string.Empty,
+                Silent = !sound,
+                ReturningData = sound ? OccasionSoundData : string.Empty,
+                Schedule = new NotificationRequestSchedule {
+                    NotifyTime = ToLocalKind(alert.Time),
+                    NotifyRepeatInterval = null
+#if ANDROID
+                    ,
+                    Android = new AndroidScheduleOptions {
+                        AlarmType = AndroidAlarmType.RtcWakeup
+                    }
+#endif
+                }
+#if ANDROID
+                ,
+                Android = new AndroidOptions {
+                    ChannelId = alert.Mode switch {
+                        OccasionAlertMode.Sound => OccasionSoundChannelId,
+                        OccasionAlertMode.Vibrate => OccasionVibrateChannelId,
+                        _ => OccasionSilentChannelId
+                    },
+                    VibrationPattern = alert.Mode == OccasionAlertMode.Vibrate ? new long[] { 0, 300, 200, 300 } : null,
+                    Priority = alert.Mode == OccasionAlertMode.Silent ? AndroidPriority.Default : AndroidPriority.High,
+                    VisibilityType = AndroidVisibilityType.Public
                 }
 #endif
             });
@@ -861,9 +916,10 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
                 var soundFile = ResolveAndroidChannelSound(sample.Sound);
                 var isSilentChannel = IsAndroidSilentChannel(group.Key);
                 var isQada = string.Equals(group.Key, QadaReminderChannelId, StringComparison.OrdinalIgnoreCase);
+                var isOccasion = group.Key.StartsWith("occasion_", StringComparison.OrdinalIgnoreCase);
                 return new NotificationChannelRequest {
                     Id = group.Key,
-                    Name = LocalizationManager.Translate(isQada ? "qadaReminderChannel" : "AdhanReminders"),
+                    Name = LocalizationManager.Translate(isQada ? "qadaReminderChannel" : isOccasion ? "occasionAlertChannel" : "AdhanReminders"),
                     Description = LocalizationManager.Translate("ReminderType_Notification"),
                     Importance = AndroidImportance.High,
                     EnableVibration = vibrationPattern.Length > 0,
@@ -892,6 +948,8 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
 
     private static bool IsAndroidSilentChannel(string channelId) {
         return channelId.StartsWith("prayer_silent", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(channelId, OccasionSilentChannelId, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(channelId, OccasionVibrateChannelId, StringComparison.OrdinalIgnoreCase)
             || channelId.StartsWith("prayer_runtime_media", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -980,6 +1038,7 @@ public sealed class LocalNotificationScheduler : ILocalNotificationScheduler {
         return string.Join('|',
             $"reconciliation:{ScheduleReconciliationVersion}",
             $"qada:{QadaService.ReminderScheduleKey(settings, DateTime.UtcNow)}",
+            $"occasions:{settings.Calendar.Alerts}:{string.Join(',', IslamicOccasionCatalog.TraditionsOf(settings))}",
             $"requestPermissions:{requestPermissions}",
             $"alarm:{alarmDecision.SchedulingMode}:{alarmDecision.PresentationMode}:{alarmDecision.SupportStatus}:{alarmDecision.Permissions.NotificationsGranted}:{alarmDecision.Permissions.ExactAlarmsGranted}:{alarmDecision.Permissions.FullScreenIntentsGranted}:{alarmDecision.Permissions.DisplayOverAppsGranted}:{alarmDecision.ScreenOnAndUnlocked}",
             settings.Location.Latitude.ToString("F4", System.Globalization.CultureInfo.InvariantCulture),

@@ -1,5 +1,5 @@
 [
-  { "id": "tasua",          "hijriMonth": 1,  "hijriDay": 9,  "labelKey": "occasion_tasua_fast",     "importance": "minor", "kind": "fast" },
+  { "id": "muharram_9",     "hijriMonth": 1,  "hijriDay": 9,  "labelKey": "occasion_muharram_9_fast",     "importance": "minor", "kind": "fast" },
   { "id": "ashura",         "hijriMonth": 1,  "hijriDay": 10, "labelKey": "occasion_ashura",         "importance": "major", "kind": "fast" },
   { "id": "mawlid",         "hijriMonth": 3,  "hijriDay": 12, "labelKey": "occasion_mawlid",         "importance": "major", "kind": "birth" },
   { "id": "isra_miraj",     "hijriMonth": 7,  "hijriDay": 27, "labelKey": "occasion_isra_miraj",     "importance": "major", "kind": "night", "eve": true },

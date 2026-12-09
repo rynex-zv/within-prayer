@@ -501,7 +501,7 @@ public sealed class NativeAppBackend {
             "theme" => _shell.ThemeSection(),
             "adhan" or "notifications" => _alerts.Snapshot(section, _shell.Language()),
             "permissions" => await BuildPermissionsSettingsAsync().ConfigureAwait(false),
-            "alarmReminders" => _alerts.Snapshot(section, _shell.Language()),
+            "alarmReminders" or "calendar" => _alerts.Snapshot(section, _shell.Language()),
             "about" => BuildAboutSettings(),
             null or "" => new {
                 locations = _location.Snapshot(_shell.Language()),
@@ -549,7 +549,14 @@ public sealed class NativeAppBackend {
 
         if (PrayerAlertSettingsService.Handles(section)) {
             var result = _alerts.Update(section, field, value, _shell.Language());
-            if (section is "adhan" or "notifications") ReconcileNotificationsInBackground(section);
+            if (section is "adhan" or "notifications" or "calendar") ReconcileNotificationsInBackground(section);
+            if (section == "calendar") {
+                // The month and occasions cards follow the main calendar and the chosen traditions.
+                QueueWindowsWidgetRefresh("calendar-settings");
+#if ANDROID
+                global::Pray_Ad_Free.Platforms.Android.WidgetUpdateCoordinator.RequestImmediateRefresh("calendar-settings");
+#endif
+            }
             return result;
         }
 

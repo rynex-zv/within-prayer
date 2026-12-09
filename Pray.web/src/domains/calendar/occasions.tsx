@@ -6,7 +6,12 @@ import { CalendarRange, Flag, Flame, Flower2, Moon, Sparkles, Star, Sunset, type
  * the hook for occasion themes later. Native widgets use the same colors (AndroidCardPainter.OccasionColor).
  */
 export type OccasionKind = "eid" | "night" | "fast" | "holy" | "birth" | "remembrance" | "event" | "season";
-export type Occasion = { id: string; key: string; kind: OccasionKind; importance: "major" | "minor"; eve: boolean };
+/** label: the name in the interface language (with the day of a several-day occasion); older programs send only key. */
+export type Occasion = { id: string; key: string; label?: string; kind: OccasionKind; importance: "major" | "minor"; eve: boolean; n?: number };
+
+export function occasionLabel(occasion: Occasion, t: (key: string) => string) {
+  return occasion.label || t(occasion.key);
+}
 
 type Tone = { icon: LucideIcon; dot: string; bar: string; soft: string; text: string };
 
@@ -25,14 +30,14 @@ export function occasionTone(kind: string | null | undefined): Tone {
   return TONES[(kind ?? "") as OccasionKind] ?? TONES.holy;
 }
 
-type DayWithOccasions = { occasions?: Occasion[] | null; occasionKey?: string | null; occasionImportance?: string | null; occasionKind?: string | null };
+type DayWithOccasions = { occasions?: Occasion[] | null; occasionKey?: string | null; occasionLabel?: string | null; occasionImportance?: string | null; occasionKind?: string | null };
 
 /** A day's occasions; a program built before the list sends only the first one. */
 export function dayOccasions(day: DayWithOccasions | null | undefined): Occasion[] {
   if (!day) return [];
   if (day.occasions) return day.occasions;
   return day.occasionKey
-    ? [{ id: day.occasionKey, key: day.occasionKey, kind: (day.occasionKind as OccasionKind) ?? "holy", importance: day.occasionImportance === "major" ? "major" : "minor", eve: false }]
+    ? [{ id: day.occasionKey, key: day.occasionKey, label: day.occasionLabel ?? undefined, kind: (day.occasionKind as OccasionKind) ?? "holy", importance: day.occasionImportance === "major" ? "major" : "minor", eve: false }]
     : [];
 }
 
@@ -44,7 +49,7 @@ export function OccasionCard({ occasion, t, compact = false }: { occasion: Occas
     <div className={`flex items-start gap-3 rounded-xl border ${tone.soft} ${compact ? "px-3 py-2" : "px-3 py-2.5"}`} data-selector-name={`calendar:occasion:${occasion.id}`}>
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone.text}`} aria-hidden />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-semibold leading-snug">{t(occasion.key)}</span>
+        <span className="text-sm font-semibold leading-snug">{occasionLabel(occasion, t)}</span>
         <span className="text-xs text-muted-foreground">
           {t(`occasionKind_${occasion.kind}`)}{occasion.eve ? ` · ${t("calOccasionEve")}` : ""}
         </span>

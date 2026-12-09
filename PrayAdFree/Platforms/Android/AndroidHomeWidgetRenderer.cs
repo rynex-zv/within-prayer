@@ -17,7 +17,7 @@ using RectF = Android.Graphics.RectF;
 namespace Pray_Ad_Free.Platforms.Android;
 
 /// <summary>The home-screen widgets, one per in-app Home widget.</summary>
-internal enum HomeWidgetKind { NextPrayer, Times, HijriDate, Fasting, Tasbih, Qada, Qibla, QadaTap, QadaRemaining, QadaByPrayer, QadaPlan, QadaActivity, Ruler, SunPath, Calendar, Moon }
+internal enum HomeWidgetKind { NextPrayer, Times, HijriDate, Fasting, Tasbih, Qada, Qibla, QadaTap, QadaRemaining, QadaByPrayer, QadaPlan, QadaActivity, Ruler, SunPath, Calendar, Moon, Occasions }
 
 /// <summary>
 /// Draws the Android home and lock-screen widgets the way the in-app Home draws its widgets (HomeWidgets.tsx): the same
@@ -71,6 +71,7 @@ internal static class AndroidHomeWidgetRenderer {
         WidgetTemplateKind.SunPath => HomeWidgetKind.SunPath,
         WidgetTemplateKind.CalendarMonth => HomeWidgetKind.Calendar,
         WidgetTemplateKind.MoonPhase => HomeWidgetKind.Moon,
+        WidgetTemplateKind.Occasions => HomeWidgetKind.Occasions,
         _ => HomeWidgetKind.Qibla
     };
 
@@ -240,7 +241,7 @@ internal static class AndroidHomeWidgetRenderer {
         }
         var route = kind switch {
             >= HomeWidgetKind.QadaTap and <= HomeWidgetKind.QadaActivity => "/qada",
-            HomeWidgetKind.Calendar => "/calendar",
+            HomeWidgetKind.Calendar or HomeWidgetKind.Occasions => "/calendar",
             _ => "/"
         };
         views.SetOnClickPendingIntent(Resource.Id.hw_root, OpenRoute(context, route, id, 1));
@@ -328,9 +329,10 @@ internal static class AndroidHomeWidgetRenderer {
                     HomeWidgetKind.Ruler => "homeWidget_ruler",
                     HomeWidgetKind.SunPath => "homeWidget_sunPath",
                     HomeWidgetKind.Calendar => "homeWidget_calendarMonth",
+                    HomeWidgetKind.Occasions => "homeWidget_occasions",
                     _ => "homeWidget_moonPhase"
                 }));
-                c = T(kind is HomeWidgetKind.Ruler or HomeWidgetKind.SunPath ? projection.NextPrayerName : kind == HomeWidgetKind.Moon ? projection.Moon?.Name : kind == HomeWidgetKind.Calendar ? projection.Calendar?.MonthTitle : projection.Qada?.PrayedToday);
+                c = T(kind is HomeWidgetKind.Ruler or HomeWidgetKind.SunPath ? projection.NextPrayerName : kind == HomeWidgetKind.Moon ? projection.Moon?.Name : kind == HomeWidgetKind.Calendar ? projection.Calendar?.MonthTitle : kind == HomeWidgetKind.Occasions ? projection.Occasions?.Items.FirstOrDefault()?.Label : projection.Qada?.PrayedToday);
                 break;
             default:
                 a = T($"{projection.QiblaBearingDegrees}°", clock: true);

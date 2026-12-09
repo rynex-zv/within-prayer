@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 type Search = { step?: "choose" | "edit"; id?: string; base?: WidgetTemplate };
 
 const TEMPLATES: WidgetTemplate[] = [
-  "NextPrayer", "DailyPrayer", "Ruler", "SunPath", "DateAndPrayer", "CalendarMonth", "MoonPhase", "Fasting", "Tasbih", "QiblaBearing",
+  "NextPrayer", "DailyPrayer", "Ruler", "SunPath", "DateAndPrayer", "CalendarMonth", "Occasions", "MoonPhase", "Fasting", "Tasbih", "QiblaBearing",
   "Qada", "QadaTap", "QadaRemaining", "QadaByPrayer", "QadaPlan", "QadaActivity",
 ];
 
@@ -55,6 +55,7 @@ const PIECES: Record<WidgetTemplate, string[]> = {
   SunPath: ["next", "countdown"],
   CalendarMonth: ["hijri", "other", "weekdays"],
   MoonPhase: ["illumination", "upcoming"],
+  Occasions: ["other", "when"],
 };
 
 /** Home grid size (columns × rows) each widget is previewed at; the rest are 2 × 2. */

@@ -23,6 +23,8 @@ public sealed record AppSettings {
     public QadaSettings Qada { get; init; } = new QadaSettings();
     /// <summary>Customizable Home screen: one independent widget layout per device class.</summary>
     public HomeLayoutSettings Home { get; init; } = new HomeLayoutSettings();
+    /// <summary>Occasion traditions, main calendar and occasion alerts.</summary>
+    public CalendarSettings Calendar { get; init; } = new CalendarSettings();
     public string Language { get; init; } = "auto";
     public bool LanguageSelected { get; init; }
     public ThemeMode ThemeMode { get; init; } = ThemeMode.Auto;

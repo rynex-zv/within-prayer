@@ -3,14 +3,15 @@ import { useState } from "react";
 import { useProjection } from "@/hooks/useProjection";
 import { executeProjectionCommand } from "@/client/applicationClient";
 import { Card } from "@/components/Card";
-import { ChevronLeft, ChevronRight, CalendarDays, X, Moon } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, X, Moon, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 import { useDeviceClass } from "@/domains/home/homeClient";
-import { dayOccasions, occasionTone, OccasionCard, type Occasion } from "@/domains/calendar/occasions";
+import { dayOccasions, occasionLabel, occasionTone, OccasionCard, type Occasion } from "@/domains/calendar/occasions";
+import { CalendarSettingsSheet } from "@/domains/calendar/CalendarSettingsSheet";
 
 export const Route = createFileRoute("/calendar")({
   head: () => ({ meta: [] }),
@@ -59,28 +60,33 @@ type Snapshot = {
   todayDate: string;
   gregorian: CalendarPeriod;
   hijriPeriod: CalendarPeriod;
-  /** "sunni" | "shia": which occasions are shown, from the calculation method. */
-  tradition?: string;
+  /** The main calendar of the calendar settings: the page opens on it. */
+  mainCalendar?: CalendarMode;
 };
 
 type ViewMode = "year" | "month" | "week" | "day";
 type CalendarMode = "gregorian" | "hijri";
 
-/** The calendar opens on Hijri; a switch to Gregorian holds while the app stays open (UI state is memory-only). */
-let lastMode: CalendarMode = "hijri";
+/**
+ * The calendar opens on the main calendar of its settings (the pencil); switching on the page holds while the app
+ * stays open (UI state is memory-only) and is dropped when the settings change.
+ */
+let lastMode: CalendarMode | null = null;
 
 function CalendarPage() {
   usePageLog("calendar");
   const t = useAppLabels();
   const language = useAppStore((state) => state.language);
   const direction = useAppStore((state) => state.direction);
-  const { data, setData } = useProjection<Snapshot>("calendar.getSnapshot");
+  const { data, setData, refresh } = useProjection<Snapshot>("calendar.getSnapshot");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [view, setView] = useState<ViewMode>("month");
-  const [mode, setModeState] = useState<CalendarMode>(() => lastMode);
+  const [modeOverride, setModeOverride] = useState<CalendarMode | null>(() => lastMode);
+  const mode: CalendarMode = modeOverride ?? data?.mainCalendar ?? "hijri";
   const setMode = (next: CalendarMode) => {
     lastMode = next;
-    setModeState(next);
+    setModeOverride(next);
   };
   const [selectedIso, setSelectedIso] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,8 +141,22 @@ function CalendarPage() {
     <div className="calendar-page @container flex flex-col gap-4 pb-4" data-selector-name="calendar:page">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{t("calendar")}</h1>
-        <PageLog page="calendar" />
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setSettingsOpen(true)} aria-label={t("calSettings")} title={t("calSettings")}
+            data-selector-name="calendar:settings-open" className="rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground">
+            <Pencil className="h-4 w-4" />
+          </button>
+          <PageLog page="calendar" />
+        </div>
       </div>
+      {settingsOpen ? (
+        <CalendarSettingsSheet onClose={() => setSettingsOpen(false)} onSaved={() => {
+          // New traditions or main calendar: the page follows the settings again and reloads its occasions.
+          lastMode = null;
+          setModeOverride(null);
+          void refresh(true);
+        }} />
+      ) : null}
 
       <Card className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-5">
         <div className="flex items-center justify-between gap-2 xl:flex-1">
@@ -295,7 +315,7 @@ function MonthOccasions({ days, mode, onSelect, t }: { days: Day[]; mode: Calend
         const tone = occasionTone(occasion.kind);
         const Icon = tone.icon;
         return (
-          <button key={`${day.sourceDate}:${occasion.id}`} type="button" onClick={() => onSelect(day.sourceDate)}
+          <button key={`${day.sourceDate}:${occasion.id}:${occasion.key}`} type="button" onClick={() => onSelect(day.sourceDate)}
             data-selector-name={`calendar:occasion-row:${occasion.id}`}
             className={cn("flex items-center gap-3 rounded-xl border px-3 py-2 text-start transition hover:brightness-110", tone.soft, day.isToday && "ring-1 ring-primary/50")}>
             <span className="flex w-10 shrink-0 flex-col items-center leading-none">
@@ -303,7 +323,7 @@ function MonthOccasions({ days, mode, onSelect, t }: { days: Day[]; mode: Calend
               <span className="mt-1 text-[0.625rem] text-muted-foreground">{t(weekdayKeys[day.weekday])}</span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm font-semibold leading-snug">{t(occasion.key)}</span>
+              <span className="text-sm font-semibold leading-snug">{occasionLabel(occasion, t)}</span>
               <span className="truncate text-xs text-muted-foreground" dir="auto">
                 {mode === "hijri" ? day.date : `${day.hijriDay} ${localizedHijriMonth(day, t)}`}{occasion.eve ? ` · ${t("calOccasionEve")}` : ""}
               </span>
@@ -362,7 +382,7 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
                     ? tone.soft
                     : "border-border/40 bg-card hover:bg-muted/60"
               )}
-              aria-label={[day.date, day.hijri, ...occasions.map((item) => t(item.key))].join(" · ")}
+              aria-label={[day.date, day.hijri, ...occasions.map((item) => occasionLabel(item, t))].join(" · ")}
               data-selector-name={`calendar:day:${day.sourceDate}`}
             >
               <span className="absolute top-1 end-1 text-[0.5625rem] leading-none text-muted-foreground tabular-nums">
@@ -375,9 +395,9 @@ function MonthView({ data, mode, onSelect, selectedIso = null }: { data: Snapsho
               {main && tone ? (
                 <>
                   {/* Wide cells name the occasion; narrow ones show its color as a bar (more than one: a bar each). */}
-                  <span className={cn("hidden w-full truncate text-center text-[0.625rem] font-medium leading-tight @2xl:block", tone.text)}>{t(main.key)}</span>
+                  <span className={cn("hidden w-full truncate text-center text-[0.625rem] font-medium leading-tight @2xl:block", tone.text)}>{occasionLabel(main, t)}</span>
                   <span className="absolute inset-x-2 bottom-1 flex gap-0.5 @2xl:hidden">
-                    {occasions.slice(0, 3).map((item) => <span key={item.id} className={cn("h-1 flex-1 rounded-full", occasionTone(item.kind).bar)} />)}
+                    {occasions.slice(0, 3).map((item) => <span key={`${item.id}:${item.key}`} className={cn("h-1 flex-1 rounded-full", occasionTone(item.kind).bar)} />)}
                   </span>
                 </>
               ) : null}
@@ -414,8 +434,8 @@ function WeekView({ data, mode, anchorIso, onSelect, t }: { data: Snapshot; mode
                   const tone = occasionTone(occasion.kind);
                   const Icon = tone.icon;
                   return (
-                    <span key={occasion.id} className={cn("inline-flex max-w-44 items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[0.625rem] font-medium", tone.soft, tone.text)}>
-                      <Icon className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{t(occasion.key)}</span>
+                    <span key={`${occasion.id}:${occasion.key}`} className={cn("inline-flex max-w-44 items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[0.625rem] font-medium", tone.soft, tone.text)}>
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{occasionLabel(occasion, t)}</span>
                     </span>
                   );
                 })}
@@ -453,7 +473,7 @@ function DayView({ day, mode, t }: { day: Day; mode: CalendarMode; t: (k: string
       </div>
       {dayOccasions(day).length > 0 && (
         <div className="flex flex-col gap-2">
-          {dayOccasions(day).map((occasion) => <OccasionCard key={occasion.id} occasion={occasion} t={t} />)}
+          {dayOccasions(day).map((occasion) => <OccasionCard key={`${occasion.id}:${occasion.key}`} occasion={occasion} t={t} />)}
         </div>
       )}
       <PrayerGrid day={day} t={t} />
@@ -592,7 +612,7 @@ function DayBottomSheet({ day, mode, onClose, t }: { day: Day; mode: CalendarMod
         </div>
         {dayOccasions(day).length > 0 && (
           <div className="mb-3 flex flex-col gap-2">
-            {dayOccasions(day).map((occasion) => <OccasionCard key={occasion.id} occasion={occasion} t={t} compact />)}
+            {dayOccasions(day).map((occasion) => <OccasionCard key={`${occasion.id}:${occasion.key}`} occasion={occasion} t={t} compact />)}
           </div>
         )}
         <PrayerGrid day={day} t={t} />
