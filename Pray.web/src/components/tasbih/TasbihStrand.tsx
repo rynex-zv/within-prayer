@@ -208,6 +208,9 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
   const from = layout(anim.from, geo);
   const to = layout(anim.to, geo);
   const single = anim.to - anim.from === 1;
+  // Any other change (reset, preset change, a count from elsewhere) shows only the new strand, sliding in a few beads
+  // in the direction the beads went; beads of the old count are not drawn, so nothing is left lying on top.
+  const jump = -clamp(anim.from - anim.to, -3, 3) * geo.d;
   const t = anim.t;
   // One count: the bead moves on its own across the gap; when it reaches the bead opposite it pushes, and that push is
   // what moves the strand by one bead. Nothing else moves before the contact.
@@ -221,7 +224,9 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
     const a = from.get(id);
     const b = to.get(id);
     const kind = (a ?? b)!.kind;
-    const s0 = a ? a.s : b!.s + geo.d;
+    // Once a stroke has finished, only the beads of the current count are drawn.
+    if (!b && (!single || t >= 1)) continue;
+    const s0 = !single ? b!.s + jump : a ? a.s : b!.s + geo.d;
     const s1 = b ? b.s : a!.s - geo.d;
     let s: number;
     let lift = 0;
