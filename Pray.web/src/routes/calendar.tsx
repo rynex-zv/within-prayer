@@ -10,6 +10,7 @@ import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useAppStore } from "@/state/appStore";
 import { useDeviceClass } from "@/domains/home/homeClient";
+import { useToday } from "@/domains/today/todayClient";
 import { dayOccasions, occasionLabel, occasionTone, OccasionCard, type Occasion } from "@/domains/calendar/occasions";
 import { CalendarSettingsSheet } from "@/domains/calendar/CalendarSettingsSheet";
 
@@ -253,6 +254,7 @@ function CalendarPage() {
               <div className="flex flex-col gap-4">
                 <MonthView data={visibleData} mode={mode} onSelect={(iso) => setSelectedIso(iso)} selectedIso={sidePanel ? anchorIso : null} />
                 {device !== "wide" ? <MonthOccasions days={visibleData.days} mode={mode} onSelect={setSelectedIso} t={t} /> : null}
+                {device === "tablet" ? <TabletTodayPrayers t={t} /> : null}
               </div>
             ) : (
               <WeekView data={{ ...data, days: data.contextDays }} mode={mode} anchorIso={anchorIso} onSelect={setSelectedIso} t={t} />
@@ -569,21 +571,39 @@ function localizedHijriMonth(day: Day, t: (k: string) => string) {
     : day.hijriMonthName;
 }
 
-function PrayerGrid({ day, t }: { day: Day; t: (k: string) => string }) {
+type PrayerTimes = Pick<Day, "fajr" | "sunrise" | "dhuhr" | "asr" | "maghrib" | "isha">;
+
+function TabletTodayPrayers({ t }: { t: (key: string) => string }) {
+  const { data } = useToday();
+  if (!data?.todayTimings.length || data.error) return null;
+  const times = Object.fromEntries(data.todayTimings.map(({ id, time }) => [id, time]));
+  return (
+    <Card className="flex flex-col gap-3" data-selector-name="calendar:today-prayers">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">{t("today")}</h2>
+        <span className="text-xs text-muted-foreground">{data.gregorianDate}</span>
+      </header>
+      <PrayerGrid day={times} t={t} spacious />
+    </Card>
+  );
+}
+
+function PrayerGrid({ day, t, spacious = false }: { day: Partial<PrayerTimes>; t: (k: string) => string; spacious?: boolean }) {
+  const timeFor = (key: keyof PrayerTimes) => day[key] ?? "—";
   const rows: [string, string][] = [
-    [t("prayer_Fajr"), day.fajr],
-    [t("prayer_Sunrise"), day.sunrise],
-    [t("prayer_Dhuhr"), day.dhuhr],
-    [t("prayer_Asr"), day.asr],
-    [t("prayer_Maghrib"), day.maghrib],
-    [t("prayer_Isha"), day.isha],
+    [t("prayer_Fajr"), timeFor("fajr")],
+    [t("prayer_Sunrise"), timeFor("sunrise")],
+    [t("prayer_Dhuhr"), timeFor("dhuhr")],
+    [t("prayer_Asr"), timeFor("asr")],
+    [t("prayer_Maghrib"), timeFor("maghrib")],
+    [t("prayer_Isha"), timeFor("isha")],
   ];
   return (
-    <div className="grid grid-cols-3 gap-1.5 text-xs">
+    <div className={cn("grid grid-cols-3 gap-1.5 text-xs", spacious && "gap-2 @2xl:grid-cols-6")}>
       {rows.map(([label, time]) => (
-        <div key={label} className="rounded-md bg-muted/60 px-2 py-1.5">
+        <div key={label} className={cn("min-w-0 rounded-md bg-muted/60 px-2 py-1.5", spacious && "space-y-1 px-3 py-3")}>
           <div className="text-[0.625rem] uppercase text-muted-foreground">{label}</div>
-          <div className="font-medium tabular-nums" dir="auto">{time}</div>
+          <div className={cn("font-medium tabular-nums", spacious && "text-base")} dir="auto">{time}</div>
         </div>
       ))}
     </div>

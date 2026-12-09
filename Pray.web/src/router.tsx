@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createHashHistory, createRouter } from "@tanstack/react-router";
+import { createHashHistory, createRouter, type LocationRewrite } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 const shouldUseHashHistory = () =>
@@ -7,11 +7,12 @@ const shouldUseHashHistory = () =>
   (typeof window !== "undefined" &&
     (window.location.protocol === "file:" || window.location.hostname === "app.prayadfree.local" || Boolean(window.mauiWebber)));
 
-export const getRouter = () => {
+export const getRouter = (rewrite?: LocationRewrite) => {
   const queryClient = new QueryClient();
 
   const router = createRouter({
     routeTree,
+    rewrite,
     context: { queryClient },
     history: shouldUseHashHistory() ? createHashHistory() : undefined,
     scrollRestoration: true,

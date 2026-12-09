@@ -115,9 +115,9 @@ function PickCard({ preview, title, subtitle, wide, onPick, selector }: { previe
   return (
     <div className={cn("relative space-y-1.5 text-start", wide && "col-span-2")}>
       {preview}
-      <div className="px-1">
-        <div className="truncate text-sm font-semibold">{title}</div>
-        <div className="text-xs text-muted-foreground">{subtitle}</div>
+      <div className="min-w-0 px-1">
+        <div className="break-words text-sm font-semibold leading-tight">{title}</div>
+        <div className="break-words text-xs leading-tight text-muted-foreground">{subtitle}</div>
       </div>
       <button type="button" onClick={onPick} aria-label={title} className="absolute inset-0 rounded-3xl" data-selector-name={selector} />
     </div>

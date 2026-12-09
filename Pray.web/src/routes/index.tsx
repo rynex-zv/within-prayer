@@ -16,7 +16,6 @@ import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
-import { formatWebVersionLabel, useWebVersion } from "@/hooks/useWebVersion";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { DayTimeline } from "@/components/home/HomeWidgets";
@@ -178,7 +177,6 @@ function TodayPage() {
   const L = useAppLabels();
   const [now, setNow] = useState(() => new Date());
   const [shareStatus, setShareStatus] = useState("");
-  const webVersion = useWebVersion();
   const locationRuntime = useAppStore((state) => state.locationRuntime);
   const renderTraceSent = useRef(false);
   const currentTime = useMemo(() => formatCurrentTime(now, data?.currentTime, data?.timeZoneId, [L("clockAm"), L("clockPm")]), [now, data?.currentTime, data?.timeZoneId, L]);
@@ -365,9 +363,6 @@ function TodayPage() {
         </section>
 
         {data.statusMessage ? <p className="text-center text-sm text-muted-foreground">{data.statusMessage}</p> : null}
-        {webVersion ? (
-          <div data-selector-name="today:version" className="text-center text-xs text-muted-foreground" dir="ltr">{formatWebVersionLabel(L, webVersion)}</div>
-        ) : null}
       </div>
     );
   }
@@ -381,12 +376,6 @@ function TodayPage() {
         <p className="text-center text-sm font-medium text-primary" dir={data.isRtl ? "rtl" : "ltr"}>{L("basmala")}</p>
         <PageLog page="today" />
       </div>
-
-      {webVersion ? (
-        <div data-selector-name="today:version" className="text-center text-[0.6875rem] text-muted-foreground" dir="ltr">
-          {formatWebVersionLabel(L, webVersion)}
-        </div>
-      ) : null}
 
       <PermissionWarning />
       {/* The name has the whole first row. Under it: the dates, and beside them the clock above its buttons, so the
@@ -458,7 +447,7 @@ function TodayPage() {
       </Link>
 
       {/* Next prayer hero */}
-      <Card className="overflow-hidden border-0 p-0 shadow-[var(--shadow-hero)]">
+      <Card className="overflow-hidden border-0 p-0">
         <div className="p-5 text-primary-foreground" style={{ background: "var(--gradient-primary)" }}>
           <div className="text-xs uppercase tracking-widest opacity-80">{text("nextPrayer")} · {text(data.nextPrayerDayId)}</div>
           <div className="mt-1 flex items-end justify-between gap-3">

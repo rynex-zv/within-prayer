@@ -13,6 +13,7 @@ import { useLookStyle, useShow } from "./widgetLook";
 import type { WidgetTemplate } from "@/domains/widgets/types";
 import { occasionTone } from "@/domains/calendar/occasions";
 import { QadaActivityWidget, QadaByPrayerWidget, QadaPlanWidget, QadaRemainingWidget, QadaTapWidget, useQadaWidgetData } from "./QadaWidgets";
+import "./homeWidgets.css";
 
 export type WidgetProps = { width: number; height: number };
 
@@ -73,20 +74,20 @@ export function NextPrayerWidget(_: WidgetProps) {
   const countdown = formatCountdown(now, readNextPrayerTimestampFromSnapshot(data), data.countdown);
   const { percent } = calculatePrayerProgress(now, data);
   return (
-    <WidgetFrame label={L("homeWidget_nextPrayer")} className="justify-between">
+    <WidgetFrame label={L("homeWidget_nextPrayer")} className="justify-center gap-2 p-3 @[260px]:gap-3 @[260px]:p-4">
       <SheetLink search={{ prayer: data.nextPrayerId }} label={prayer(data.nextPrayerId)} selectorName="home:next-prayer-open" />
       {show("label") || show("countdown") ? (
-        <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-          {show("label") ? <span>{L("nextPrayer")}</span> : <span />}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs leading-tight text-muted-foreground">
+          {show("label") ? <span>{L("nextPrayer")}</span> : null}
           {show("countdown") ? <Clock className="font-semibold text-primary">{countdown}</Clock> : null}
         </div>
       ) : null}
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-2xl font-bold @[260px]:text-4xl">{prayer(data.nextPrayerId)}</span>
-        {show("time") ? <Clock className="text-xl font-semibold text-primary @[260px]:text-3xl">{data.nextPrayerClock}</Clock> : null}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 leading-none">
+        <span className="min-w-0 break-words text-xl font-bold @[260px]:text-3xl @[420px]:text-4xl">{prayer(data.nextPrayerId)}</span>
+        {show("time") ? <Clock className="whitespace-nowrap text-lg font-semibold text-primary @[260px]:text-2xl">{data.nextPrayerClock}</Clock> : null}
       </div>
       {show("progress") ? (
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-1 shrink-0 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       ) : null}
@@ -115,11 +116,11 @@ export function HijriDateWidget(_: WidgetProps) {
   // The Gregorian line already starts with the weekday; without it, the card names the day in that line's place.
   const weekday = show("gregorian") ? null : weekdayName(data.timeZoneId);
   return (
-    <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-between">
+    <WidgetFrame label={L("homeWidget_hijriDate")} className="justify-center gap-1.5 p-3 @[260px]:gap-2 @[260px]:p-4">
       <SheetLink search={{ location: true }} label={L("changeLocation")} selectorName="home:hijri-open" />
       {show("gregorian") ? <span className="text-xs text-muted-foreground">{data.gregorianDate}</span> : weekday ? <span className="text-sm font-semibold text-primary" data-selector-name="home:hijri-weekday">{weekday}</span> : <span />}
-      <span className="font-arabic text-xl font-bold leading-snug @[260px]:text-3xl">{data.hijriDate}</span>
-      {show("location") ? <span className="truncate text-xs text-muted-foreground">{data.locationTitle}</span> : <span />}
+      <span className="break-words text-sm font-bold leading-tight rtl:font-arabic rtl:text-lg @[180px]:text-base @[260px]:text-2xl">{data.hijriDate}</span>
+      {show("location") ? <span className="break-words text-xs leading-tight text-muted-foreground">{data.locationTitle}</span> : null}
     </WidgetFrame>
   );
 }
@@ -132,18 +133,18 @@ export function FastingWidget(_: WidgetProps) {
   const { data } = useToday();
   if (!data) return <WidgetSkeleton label={L("homeWidget_fasting")} />;
   return (
-    <WidgetFrame label={L("homeWidget_fasting")} className="justify-center">
+    <WidgetFrame label={L("homeWidget_fasting")} className="justify-center p-3 @[260px]:p-4">
       <SheetLink search={{ fasting: true }} label={L("fastingTitle")} selectorName="home:fasting-open" />
       <div className="flex flex-col gap-3 @[300px]:grid @[300px]:grid-cols-2">
         {show("imsak") ? (
           <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", data.isImsakNext && "text-primary")}>
             <span className="text-xs text-muted-foreground">{L("imsak")}</span>
-            <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.imsakTime}</Clock>
+            <Clock className="whitespace-nowrap text-lg font-semibold @[300px]:text-3xl">{data.imsakTime}</Clock>
           </div>
         ) : null}
         {show("iftar") ? <div className={cn("flex items-baseline justify-between gap-2 @[300px]:flex-col", show("imsak") && "border-t border-border pt-3 @[300px]:border-s @[300px]:border-t-0 @[300px]:ps-4 @[300px]:pt-0", data.isIftarNext && "text-primary")}>
           <span className="text-xs text-muted-foreground">{L("iftar")}</span>
-          <Clock className="text-xl font-semibold @[300px]:text-3xl">{data.iftarTime}</Clock>
+          <Clock className="whitespace-nowrap text-lg font-semibold @[300px]:text-3xl">{data.iftarTime}</Clock>
         </div> : null}
       </div>
     </WidgetFrame>
@@ -473,11 +474,11 @@ export function TasbihCounterWidget(_: WidgetProps) {
       <button
         type="button"
         onClick={() => { void increment(); }}
-        className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-3xl p-4 transition active:scale-[0.98]"
+        className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-3xl p-3 text-center transition active:scale-[0.98]"
         data-selector-name="home:tasbih-increment"
       >
-        {show("phrase") ? <span className="font-arabic text-lg text-primary">{data.currentPhrase}</span> : null}
-        <span className="text-5xl font-bold tabular-nums">{data.count}</span>
+        {show("phrase") ? <span className="w-full break-words text-sm leading-tight text-primary rtl:font-arabic rtl:text-lg">{data.currentPhrase}</span> : null}
+        <span className="text-4xl font-bold tabular-nums @[260px]:text-5xl">{data.count}</span>
         {show("progress") ? <span dir="ltr" className="text-xs text-muted-foreground">{data.progressText}</span> : null}
       </button>
     </WidgetFrame>
@@ -501,12 +502,12 @@ export function QadaWidget(_: WidgetProps) {
   return (
     <WidgetFrame label={L("homeWidget_qada")} className="p-0">
       <div className="flex h-full w-full items-stretch">
-        <Link to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-between gap-1 rounded-3xl p-4 transition active:scale-[0.98]">
-          {show("label") ? <span className="truncate text-xs text-muted-foreground">{L("qadaTitle")}</span> : <span />}
+        <Link to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl p-3 transition active:scale-[0.98] @[260px]:p-4">
+          {show("label") ? <span className="break-words text-xs leading-tight text-muted-foreground">{L("qadaTitle")}</span> : null}
           {data.hasData ? (
             <>
               <span dir="ltr" className={cn("self-start text-3xl font-bold tabular-nums rtl:self-end", plan?.complete && "text-primary")}>{value}</span>
-              {show("caption") ? <span className="truncate text-xs text-muted-foreground">{L(plan ? "qadaWidgetPlan" : "qadaWidgetToday")}</span> : <span />}
+              {show("caption") ? <span className="break-words text-xs leading-tight text-muted-foreground">{L(plan ? "qadaWidgetPlan" : "qadaWidgetToday")}</span> : null}
             </>
           ) : (
             <span className="text-sm text-muted-foreground">{L("qadaWidgetEmpty")}</span>
@@ -545,11 +546,11 @@ export function QiblaWidget(_: WidgetProps) {
     return { x: 60 + radius * Math.sin(a), y: 60 - radius * Math.cos(a) };
   };
   return (
-    <WidgetFrame label={L("homeWidget_qibla")} className="items-center justify-center gap-2 @[260px]:flex-row @[260px]:gap-5">
+    <WidgetFrame label={L("homeWidget_qibla")} className="items-center justify-center gap-1 p-3 @[260px]:flex-row @[260px]:gap-5 @[260px]:p-4">
       <SheetLink to="/qibla" label={L("homeWidget_qibla")} selectorName="home:qibla-open" />
       {show("dial") ? <svg viewBox="0 0 120 120" className="h-full max-h-40 w-auto min-h-0 flex-1" role="img" aria-label={`${Math.round(data.bearing)}°`}>
         <circle cx="60" cy="60" r="54" fill="none" className="stroke-border" strokeWidth="2" />
-        <text x="60" y="17" textAnchor="middle" fontSize="11" className="fill-muted-foreground">N</text>
+        <text x="60" y="17" textAnchor="middle" fontSize="11" className="fill-muted-foreground">{L("cardinalNorth")}</text>
         {sky.guides.map((guide) => {
           if (guide.id !== "shadow" || guide.state.kind !== "visible") return null;
           const end = at(guide.state.azimuth, Math.max(0.25, Math.min(1, (guide.length ?? 1) / 3)) * 46);
@@ -569,9 +570,9 @@ export function QiblaWidget(_: WidgetProps) {
         })}
       </svg> : null}
       {show("degrees") || show("direction") ? (
-        <div className="text-center @[260px]:text-start">
+        <div className="min-w-0 text-center @[260px]:text-start">
           {show("degrees") ? <div dir="ltr" className={cn("font-bold tabular-nums", show("dial") ? "text-3xl" : "text-5xl")}>{Math.round(data.bearing)}°</div> : null}
-          {show("direction") ? <div className="text-sm font-semibold text-primary">{data.directionLabel}</div> : null}
+          {show("direction") ? <div className="break-words text-sm font-semibold leading-tight text-primary">{data.directionLabel}</div> : null}
         </div>
       ) : null}
     </WidgetFrame>
@@ -614,26 +615,29 @@ export function CalendarMonthWidget(_: WidgetProps) {
   const short = (index: number) => grid.weekdays[index] ?? L(keys[index]).slice(0, 2);
   const long = (index: number) => grid.weekdaysLong[index] ?? L(keys[index]);
   return (
-    <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-2">
+    <WidgetFrame label={L("homeWidget_calendarMonth")} className="gap-1 p-2.5 @[260px]:gap-2 @[260px]:p-4">
       <SheetLink to="/calendar" label={L("homeWidget_calendarMonth")} selectorName="home:calendar-open" />
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate font-semibold">{grid.title}</span>
-        {show("other") && (data?.homeMonth || show("hijri")) ? <span className="truncate text-xs text-muted-foreground">{grid.otherTitle}</span> : null}
+      <div className="flex min-w-0 flex-col gap-0.5 @[260px]:flex-row @[260px]:items-baseline @[260px]:justify-between @[260px]:gap-2">
+        <span className="break-words text-xs font-semibold leading-tight @[260px]:text-base">{grid.title}</span>
+        {show("other") && (data?.homeMonth || show("hijri")) ? <span className="break-words text-[11px] leading-tight text-muted-foreground @[260px]:text-xs">{grid.otherTitle}</span> : null}
       </div>
-      <div className="grid flex-1 grid-cols-7 content-between text-center text-xs">
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 text-center text-[11px] leading-none @[260px]:text-xs" data-selector-name="home:calendar-grid">
         {show("weekdays") && keys.map((key, index) => (
           // Full day names once every column has room for them.
-          <span key={key} className={cn("truncate font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")}>
-            <span className="@[520px]:hidden">{short(index)}</span>
+          <span key={key} className={cn("flex items-center justify-center font-semibold", index === 5 ? "text-primary" : "text-muted-foreground")} title={long(index)}>
+            <span className="@[180px]:hidden" aria-hidden>{Array.from(short(index))[0]}</span>
+            <span className="hidden @[180px]:inline @[520px]:hidden" aria-hidden>{short(index)}</span>
             <span className="hidden @[520px]:inline">{long(index)}</span>
           </span>
         ))}
         {cells.map((day, index) => (
-          <span key={index} className={cn("relative mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-full tabular-nums",
-            day?.isToday && "bg-primary font-bold text-primary-foreground",
+          <span key={index} className="flex min-h-0 min-w-0 items-center justify-center">
+            <span className={cn("relative grid h-full max-h-7 w-full max-w-7 place-items-center rounded-full tabular-nums",
+            day?.isToday && "bg-primary/20 font-bold text-primary",
             day?.isOccasion && !day.isToday && cn("font-semibold", occasionTone(day.kind).text))}>
-            {day?.day ?? ""}
-            {day?.isOccasion && !day.isToday ? <span className={cn("absolute bottom-0.5 h-0.5 w-3 rounded-full", occasionTone(day.kind).bar)} /> : null}
+              {day?.day ?? ""}
+              {day?.isOccasion && !day.isToday ? <span className={cn("absolute bottom-0 h-0.5 w-2 rounded-full @[260px]:w-3", occasionTone(day.kind).bar)} /> : null}
+            </span>
           </span>
         ))}
       </div>
@@ -653,7 +657,7 @@ export function OccasionsWidget({ width, height }: WidgetProps) {
   const room = height >= 2 ? (width >= 2 ? 4 : 3) : width >= 2 ? 2 : 1;
   const single = room === 1;
   return (
-    <WidgetFrame label={L("homeWidget_occasions")} className="gap-2">
+    <WidgetFrame label={L("homeWidget_occasions")} className="home-occasions gap-2 p-3 @[260px]:p-4">
       <SheetLink to="/calendar" label={L("homeWidget_occasions")} selectorName="home:occasions-open" />
       <span className="text-xs font-semibold text-muted-foreground">{L("homeWidget_occasions")}</span>
       {items.length === 0 ? <span className="text-sm text-muted-foreground">—</span> : null}
@@ -661,16 +665,15 @@ export function OccasionsWidget({ width, height }: WidgetProps) {
         {items.slice(0, room).map((item, index) => {
           const tone = occasionTone(item.kind);
           return (
-            <div key={`${item.label}:${item.date}:${index}`} className="flex min-w-0 items-stretch gap-2" data-selector-name="home:occasion">
+            <div key={`${item.label}:${item.date}:${index}`} className="home-occasion flex min-w-0 items-stretch gap-2" data-selector-name="home:occasion">
               <span className={cn("w-1 shrink-0 rounded-full", tone.bar)} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className={cn("truncate font-semibold", single ? "text-base" : "text-sm")}>{item.label}</span>
-                  {show("when") ? <span className={cn("shrink-0 text-xs font-semibold", item.daysAway <= 1 ? "text-primary" : "text-muted-foreground")}>{item.when}</span> : null}
+                <span className={cn("break-words font-semibold leading-tight", single ? "text-sm @[260px]:text-base" : "text-xs @[260px]:text-sm")}>{item.label}</span>
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] leading-tight @[260px]:text-xs">
+                  <span className="text-muted-foreground" dir="auto">{item.date}</span>
+                  {show("other") ? <span className="hidden text-muted-foreground @[260px]:inline" dir="auto">{item.otherDate}</span> : null}
+                  {show("when") ? <span className={cn("font-semibold", item.daysAway <= 1 ? "text-primary" : "text-muted-foreground")}>{item.when}</span> : null}
                 </div>
-                <span className="truncate text-xs text-muted-foreground" dir="auto">
-                  {item.date}{show("other") ? ` · ${item.otherDate}` : ""}
-                </span>
               </div>
             </div>
           );
@@ -710,17 +713,16 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
   const name = moonPhaseName(phase);
   const big = width >= 2 && height >= 2;
   const wide = width >= 2;
-  const nextFull = upcoming.find((event) => event.name === "full");
-  const nextNew = upcoming.find((event) => event.name === "new");
+  const upcomingMajor = upcoming.filter((event) => event.name === "full" || event.name === "new");
   return (
-    <WidgetFrame label={L("homeWidget_moonPhase")} className={cn("gap-3", !big && "items-center justify-center", wide && !big && "flex-row")}>
+    <WidgetFrame label={L("homeWidget_moonPhase")} className={cn("justify-center gap-2 p-3 @[260px]:p-4", wide && !big && "@[260px]:flex-row @[260px]:items-center")}>
       <SheetLink to="/calendar" label={L("homeWidget_moonPhase")} selectorName="home:moon-open" />
-      <div className={cn("flex min-h-0 items-center gap-3", !wide && "flex-col gap-1 text-center", big && "flex-1")} data-selector-name="home:moon-phase">
-        <div className={cn("shrink-0", big ? "h-24 w-24" : wide ? "h-16 w-16" : "h-14 w-14")}>
+      <div className={cn("flex min-w-0 items-center justify-center gap-2", !wide && "flex-col text-center", big && "flex-1 @[260px]:gap-3")} data-selector-name="home:moon-phase">
+        <div className={cn("aspect-square w-10 shrink-0 @[180px]:w-14", big && "@[260px]:w-20")}>
           <MoonMark fill label={L(`moonPhase_${name}`)} illumination={illumination} waxing={phase < 0.5} southern={southern} />
         </div>
         <div className="min-w-0">
-          <div className={cn("font-semibold", big ? "text-xl" : "text-sm")}>{L(`moonPhase_${name}`)}</div>
+          <div className={cn("break-words text-sm font-semibold leading-tight", big && "@[260px]:text-xl")}>{L(`moonPhase_${name}`)}</div>
           {show("illumination") && <div className="text-xs text-muted-foreground">
             {L("moonIlluminated").split("{pct}").map((part, index) => (
               <span key={index}>{index > 0 && <bdi dir="ltr">{moonPercent(illumination)}</bdi>}{part}</span>
@@ -729,9 +731,9 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
         </div>
       </div>
       {wide && !big && show("upcoming") && (
-        <div className="ms-auto flex min-w-0 flex-col gap-1 text-xs">
-          {[nextFull, nextNew].map((event) => event && (
-            <div key={event.name} className="flex items-center justify-end gap-2 whitespace-nowrap">
+        <div className="grid min-w-0 grid-cols-2 gap-1 text-[11px] @[260px]:ms-auto @[260px]:flex @[260px]:flex-col @[260px]:text-xs">
+          {upcomingMajor.map((event) => (
+            <div key={event.name} className="flex min-w-0 flex-wrap items-center gap-x-2 leading-tight">
               <span className="text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
               <span className="font-semibold tabular-nums">{moonDate(event.at)}</span>
             </div>
@@ -739,14 +741,14 @@ export function MoonPhaseWidget({ width, height }: WidgetProps) {
         </div>
       )}
       {big && show("upcoming") && (
-        <div className="grid grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center text-[11px]">
+        <div className="grid grid-cols-2 gap-1 border-t border-border/60 pt-2 text-center text-[11px] leading-tight @[260px]:grid-cols-4 @[260px]:gap-2">
           {upcoming.map((event) => (
-            <div key={event.name} className="flex min-w-0 flex-col items-center gap-1">
-              <span className="h-7 w-7">
+            <div key={event.name} className={cn("min-w-0 flex-col items-center gap-0.5", upcomingMajor.includes(event) ? "flex" : "hidden @[260px]:flex")}>
+              <span className="h-5 w-5 shrink-0 @[260px]:h-7 @[260px]:w-7">
                 <MoonMark fill illumination={event.name === "new" ? 0 : event.name === "full" ? 1 : 0.5} waxing={event.name === "firstQuarter" || event.name === "new"} southern={southern} />
               </span>
-              <span className="w-full truncate text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
-              <span className="w-full truncate font-semibold tabular-nums">{moonDate(event.at)}</span>
+              <span className="w-full break-words text-muted-foreground">{L(`moonPhase_${event.name}`)}</span>
+              <span className="w-full font-semibold tabular-nums">{moonDate(event.at)}</span>
             </div>
           ))}
         </div>
