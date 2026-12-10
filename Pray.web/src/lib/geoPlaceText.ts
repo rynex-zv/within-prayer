@@ -1,4 +1,4 @@
-import labelsText from "../../../PrayAdFree.Core/Resources/Geo/display-names.ar.json?raw";
+import labelsText from "../../../WithinPrayer.Core/Resources/Geo/display-names.ar.json?raw";
 
 const labels = JSON.parse(labelsText) as { countries: Record<string, string>; names: Record<string, string>;
   originalNames: Record<string, string>; countryCodes: Record<string, string>; order: number[] };

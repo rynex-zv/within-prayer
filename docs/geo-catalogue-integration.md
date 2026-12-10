@@ -5,7 +5,7 @@ The saved location is still authoritative in the existing Core/settings reposito
 ## Local layers
 
 - The six original canonical entries keep their coordinates and priority.
-- `PrayAdFree.Core/Resources/Geo/starter.json` provides 252 source country entries and 997 major places. It is 57,748 UTF-8 bytes, below 300,000 bytes even without compression. It contains country/timezone dictionaries and compact rows. It is embedded in Core and imported by the shared catalogue backend, so browser and native builds work without an initial download.
+- `WithinPrayer.Core/Resources/Geo/starter.json` provides 252 source country entries and 997 major places. It is 57,748 UTF-8 bytes, below 300,000 bytes even without compression. It contains country/timezone dictionaries and compact rows. It is embedded in Core and imported by the shared catalogue backend, so browser and native builds work without an initial download.
 - Previously downloaded starters and complete country packs are reconstructable caches. They never own the selected location. Complete packs are restored when the picker opens, without requiring the API or another country selection.
 - The selected place remains available while browsing. An unrelated saved place is never inserted into text search results.
 

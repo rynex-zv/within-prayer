@@ -1,7 +1,7 @@
-# Lovable Prompt: Pray Ad Free React Frontend
+# Lovable Prompt: Within Prayer React Frontend
 
 ## Product Summary
-Build a React/Vite frontend for **Pray Ad Free**, a prayer-time app that runs on web, Android, iOS, desktop, and inside a .NET MAUI WebView.
+Build a React/Vite frontend for **Within Prayer**, a prayer-time app that runs on web, Android, iOS, desktop, and inside a .NET MAUI WebView.
 
 The app shows:
 - Today prayer times and countdowns.
@@ -11,7 +11,7 @@ The app shows:
 - Settings for location, calculation method, adhan, notifications, permissions, alarm reminders, theme, language, and about/contact.
 - First-run onboarding for language, permissions, and location.
 
-Important: this is a frontend-only UI. Do not implement prayer calculations, qibla math, tasbih rules, GPS logic, notification scheduling, adhan playback, permission handling, file picking, or settings persistence in JavaScript. Business logic lives in `PrayAdFree.Core`. React displays snapshots and sends user actions through the runtime adapter.
+Important: this is a frontend-only UI. Do not implement prayer calculations, qibla math, tasbih rules, GPS logic, notification scheduling, adhan playback, permission handling, file picking, or settings persistence in JavaScript. Business logic lives in `WithinPrayer.Core`. React displays snapshots and sends user actions through the runtime adapter.
 
 ## Build Targets / Modes
 The frontend must support multiple build/use modes:
@@ -49,7 +49,7 @@ src/generated/core-contract.ts
 
 Generated files include RPC method names, labels, defaults, app catalogs, options, and preview-safe values. Do not hand-edit generated files.
 
-When Lovable needs new app data, do not hardcode it in React. Add it to `PrayAdFree.Core`, then run:
+When Lovable needs new app data, do not hardcode it in React. Add it to `WithinPrayer.Core`, then run:
 
 ```txt
 dotnet run --project tools/generate-web-contracts/GenerateWebContracts.csproj
@@ -79,7 +79,7 @@ src/native/mauiWebberClient.ts
 ```
 
 ## Translation / Text Rule
-The source of truth for text is `PrayAdFree.Core`.
+The source of truth for text is `WithinPrayer.Core`.
 
 Inside MAUI:
 - Every snapshot should include `labels` or localized display values.

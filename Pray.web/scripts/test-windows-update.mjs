@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright-core';
 const root=resolve('..'),port=9947;
-const exe=process.argv[2]||resolve(root,'PrayAdFree/bin/Debug/net10.0-windows10.0.19041.0/win-x64/PrayAdFree.exe');
+const exe=process.argv[2]||resolve(root,'WithinPrayer/bin/Debug/net10.0-windows10.0.19041.0/win-x64/WithinPrayer.exe');
 const dist=resolve(process.env.PRAY_UPDATE_TEST_DIST||'.web-staging');
 const out=resolve(root,'artifacts/android-web-update-2026-12-02/windows-regression');
 await mkdir(out,{recursive:true});

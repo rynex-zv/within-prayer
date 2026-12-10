@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "templateName": "Multi-surface App",
-  "sourceRepository": "PrayAdFree",
+  "sourceRepository": "WithinPrayer",
   "folderNaming": "generic-role-names",
   "roles": [
     {
@@ -62,11 +62,11 @@
     "app.host",
     "core.tests"
   ],
-  "currentPrayAdFreeMapping": {
-    "core": "PrayAdFree.Core",
+  "currentWithinPrayerMapping": {
+    "core": "WithinPrayer.Core",
     "web.client": "Pray.web",
-    "web.bridge": "PrayAdFree.WebBridge",
-    "app.host": "PrayAdFree",
-    "core.tests": "PrayAdFree.Tests"
+    "web.bridge": "WithinPrayer.WebBridge",
+    "app.host": "WithinPrayer",
+    "core.tests": "WithinPrayer.Tests"
   }
 }

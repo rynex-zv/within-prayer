@@ -3,7 +3,7 @@
 Use this repository as the project source:
 
 ```text
-PrayAdFree
+WithinPrayer
 ```
 
 Lovable should work in:
@@ -12,7 +12,7 @@ Lovable should work in:
 web.client
 ```
 
-In the current `PrayAdFree` repo, `web.client` is the folder `Pray.web/`.
+In the current `WithinPrayer` repo, `web.client` is the folder `Pray.web/`.
 
 Lovable should treat these files as readable contracts:
 
@@ -84,4 +84,4 @@ dotnet run --project tools/generate-web-contracts/GenerateWebContracts.csproj
 
 ## Message for Lovable
 
-Use the `PrayAdFree` repo as the source of the project. Work only inside the `web.client` role unless explicitly asked otherwise; in this repo that means `Pray.web`. Read `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, and `web.client/src/generated/core-contract.ts` before editing UI. Do not edit generated files, DLL-facing code, `web.bridge`, or native host code. If a UI needs new app data, ask for a Core contract update instead of hardcoding it.
+Use the `WithinPrayer` repo as the source of the project. Work only inside the `web.client` role unless explicitly asked otherwise; in this repo that means `Pray.web`. Read `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, and `web.client/src/generated/core-contract.ts` before editing UI. Do not edit generated files, DLL-facing code, `web.bridge`, or native host code. If a UI needs new app data, ask for a Core contract update instead of hardcoding it.

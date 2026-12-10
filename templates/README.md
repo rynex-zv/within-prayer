@@ -1,6 +1,6 @@
 # App Template Direction
 
-The template should create a project family with generic role folders, not PrayAdFree-specific folder names.
+The template should create a project family with generic role folders, not WithinPrayer-specific folder names.
 
 ## Visual Studio Project Choices
 
@@ -14,15 +14,15 @@ When the template is packaged for Visual Studio, the developer should choose one
 
 The app name should be applied to namespaces, assembly names, app display names, package identifiers, and bundle identifiers. The role folder names should stay generic.
 
-## Current PrayAdFree Mapping
+## Current WithinPrayer Mapping
 
 | Template role | Current path |
 | --- | --- |
-| `core` | `PrayAdFree.Core` |
+| `core` | `WithinPrayer.Core` |
 | `web.client` | `Pray.web` |
-| `web.bridge` | `PrayAdFree.WebBridge` |
-| `app.host` | `PrayAdFree` |
-| `core.tests` | `PrayAdFree.Tests` |
+| `web.bridge` | `WithinPrayer.WebBridge` |
+| `app.host` | `WithinPrayer` |
+| `core.tests` | `WithinPrayer.Tests` |
 
 ## Packaging Note
 

@@ -30,11 +30,11 @@ This is not a plan for fixing Adhan, Tasbih, calendar, language, GPS, alarms, or
 
 | Role | Path | Current responsibility |
 | --- | --- | --- |
-| Shared Core | `PrayAdFree.Core/` | Models, calculations, defaults, catalogs, generated-contract inputs, browser RPC behavior |
+| Shared Core | `WithinPrayer.Core/` | Models, calculations, defaults, catalogs, generated-contract inputs, browser RPC behavior |
 | React client | `Pray.web/` | Routes, components, hooks, client state, runtime calls |
-| MAUI host/backend | `PrayAdFree/` | Native host, persistence, services, platform behavior, ViewModels, RPC |
-| Browser bridge | `PrayAdFree.WebBridge/` | Loads Core/WASM and dispatches browser calls |
-| Tests | `PrayAdFree.Tests/` | Core, contract, cache, scheduling, integration tests |
+| MAUI host/backend | `WithinPrayer/` | Native host, persistence, services, platform behavior, ViewModels, RPC |
+| Browser bridge | `WithinPrayer.WebBridge/` | Loads Core/WASM and dispatches browser calls |
+| Tests | `WithinPrayer.Tests/` | Core, contract, cache, scheduling, integration tests |
 
 ## Real current flows
 
@@ -72,11 +72,11 @@ React
 - `Pray.web/src/native/webPlatformAdapter.ts` can perform snapshot -> set -> snapshot -> set -> snapshot for one browser GPS action.
 - `Pray.web/src/hooks/useSnapshot.ts` fetches isolated state on component mount.
 - `Pray.web/src/hooks/useStoredSnapshot.ts` displays stored data but still requests the backend on mount.
-- `PrayAdFree/Services/WebAppRpcHandler.cs` depends directly on Calendar, Qibla, and Tasbih ViewModels.
-- `PrayAdFree/Services/TodayWebRpcHandler.cs` builds backend responses from `HomeViewModel` and owns another memory/disk snapshot.
-- `PrayAdFree/Services/PrayerDataService.cs` writes settings and broadcasts complete `AppSettings` instances.
-- `PrayAdFree/ViewModels/SettingsViewModel.cs` has many property-change paths that schedule complete settings saves.
-- `PrayAdFree.Core/Services/WebCoreRpcDispatcher.cs` owns mutable browser `WebState`.
+- `WithinPrayer/Services/WebAppRpcHandler.cs` depends directly on Calendar, Qibla, and Tasbih ViewModels.
+- `WithinPrayer/Services/TodayWebRpcHandler.cs` builds backend responses from `HomeViewModel` and owns another memory/disk snapshot.
+- `WithinPrayer/Services/PrayerDataService.cs` writes settings and broadcasts complete `AppSettings` instances.
+- `WithinPrayer/ViewModels/SettingsViewModel.cs` has many property-change paths that schedule complete settings saves.
+- `WithinPrayer.Core/Services/WebCoreRpcDispatcher.cs` owns mutable browser `WebState`.
 - Startup work is spread across React shell mounting, route hooks, Today preload, MAUI lifecycle callbacks, notification bootstrap, and widget refresh.
 
 These are architectural symptoms. Do not patch only the cited files or examples.
