@@ -33,7 +33,7 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED`.
 | TAS-3 | Settings Tasbih | Add new item text/count inputs. | DONE | `settings-tasbih:new-item-text:*` and `new-item-count:*` feed `addTasbihItem`. |
 | TAS-4 | Settings Tasbih | Add item start index value. | DONE | Item cards show `startIndex` with LTR numeric value. |
 | TAS-5 | Settings Tasbih | Add move up/down controls. | DONE | Move controls call backend `moveTasbihItem`. |
-| ABT-1 | Settings About | Change contact email to `rynex@rynex.nl`. | DONE | `settings.about.tsx` uses `rynex@rynex.nl`. |
+| ABT-1 | Settings About | Change contact email to `info@rynex.nl`. | DONE | `settings.about.tsx` uses `info@rynex.nl`. |
 | ABT-2 | Settings About | Change phone to `+31610331734`. | DONE | `settings.about.tsx` uses `+31610331734`. |
 | ABT-3 | Settings About | Use XAML-equivalent button labels. | DONE | Buttons read `Email Rynex`, `Call +31 6 10331734`, `Open website`, and localized report label. |
 | ONB-1 | Onboarding | Replace language picker with grid/card language selection. | DONE | `onboarding.tsx` renders language buttons. |
