@@ -27,7 +27,7 @@ function Resolve-ApkPath {
     }
 
     $root = Repo-Root
-    $candidate = Join-Path $root "PrayAdFree\bin\Debug\net10.0-android\com.rynex.withinprayer-Signed.apk"
+    $candidate = Join-Path $root "WithinPrayer\bin\Debug\net10.0-android\com.rynex.withinprayer-Signed.apk"
     if (-not (Test-Path $candidate)) {
         throw "APK not found at $candidate. Build Android Debug first."
     }
@@ -61,7 +61,7 @@ function Start-AppAndCollectLogs {
 
     $filteredPath = Join-Path $OutDir "$Name-mauiwebber.txt"
     Get-Content $logPath |
-        Select-String -Pattern "MauiWebber|PrayAdFree|chromium|WebView|AndroidRuntime|FATAL|No assemblies" |
+        Select-String -Pattern "MauiWebber|WithinPrayer|chromium|WebView|AndroidRuntime|FATAL|No assemblies" |
         ForEach-Object { $_.Line } |
         Set-Content $filteredPath
 
@@ -91,8 +91,8 @@ function Pull-AppLogs {
 
 function Clear-WebberActiveSlot {
     try {
-        adb shell run-as $PackageName rm -rf files/MauiWebber/prayadfree-today/active
-        adb shell run-as $PackageName rm -rf files/MauiWebber/prayadfree-today/staging
+        adb shell run-as $PackageName rm -rf files/MauiWebber/withinprayer-today/active
+        adb shell run-as $PackageName rm -rf files/MauiWebber/withinprayer-today/staging
     } catch {
         Write-Warning "Could not clear Webber active slot via run-as: $($_.Exception.Message)"
     }

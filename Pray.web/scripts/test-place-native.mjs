@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 const out = resolve('../artifacts/place-search-localization/windows'); mkdirSync(out, { recursive: true });
-const app = spawn(resolve('../PrayAdFree/bin/Debug/net10.0-windows10.0.19041.0/win-x64/PrayAdFree.exe'), [], {
+const app = spawn(resolve('../WithinPrayer/bin/Debug/net10.0-windows10.0.19041.0/win-x64/WithinPrayer.exe'), [], {
   windowsHide: true, stdio: 'ignore', env: { ...process.env, PRAY_AUTOMATION: 'true', PRAY_WEBVIEW2_DEBUG_PORT: '9945', PRAY_BRIDGE_TRACE: 'false' }
 });
 let browser, page;

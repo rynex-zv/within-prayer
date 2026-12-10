@@ -365,7 +365,7 @@ FodyWeavers.xsd
 
 # ---------------------------------------------------------------------------
 # Project-specific rules. Every path is anchored so it cannot match folders
-# elsewhere (for example the shipped PrayAdFree/Resources/Raw/web/assets).
+# elsewhere (for example the shipped WithinPrayer/Resources/Raw/web/assets).
 # Frontend build output is ignored in Pray.web/.gitignore.
 # ---------------------------------------------------------------------------
 

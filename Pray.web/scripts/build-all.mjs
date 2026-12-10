@@ -38,11 +38,11 @@ async function main() {
 
   const skipDotnet = process.env.PRAY_WEB_SKIP_DOTNET === '1';
   if (!skipDotnet) {
-    const bridgeCsproj = resolve(repoRoot, 'PrayAdFree.WebBridge', 'PrayAdFree.WebBridge.csproj');
+    const bridgeCsproj = resolve(repoRoot, 'WithinPrayer.WebBridge', 'WithinPrayer.WebBridge.csproj');
     if (!existsSync(bridgeCsproj)) {
       throw new Error(`WebBridge project not found: ${bridgeCsproj}`);
     }
-    const publishRoot = resolve(repoRoot, 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish');
+    const publishRoot = resolve(repoRoot, 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish');
     console.log('[build-all] 1/3 clean + publish Core/WebBridge/WASM');
     await rm(publishRoot, { recursive: true, force: true });
     await run('dotnet', ['publish', bridgeCsproj, '-c', 'Release'], repoRoot);

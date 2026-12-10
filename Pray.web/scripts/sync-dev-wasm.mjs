@@ -1,5 +1,5 @@
 // Keeps Pray.web/wasm (served by the Vite dev server) on the SAME Core build as production and native.
-// Republishes PrayAdFree.WebBridge only when Core/WebBridge sources are newer than the last publish,
+// Republishes WithinPrayer.WebBridge only when Core/WebBridge sources are newer than the last publish,
 // then mirrors the publish output (removing stale hashed files from older builds).
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises';
@@ -7,11 +7,11 @@ import { join, resolve } from 'node:path';
 
 const webRoot = process.cwd();
 const repoRoot = resolve(webRoot, '..');
-const publishFramework = resolve(repoRoot, 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
+const publishFramework = resolve(repoRoot, 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
 const devFramework = resolve(webRoot, 'wasm', '_framework');
 const sourceRoots = [
-  resolve(repoRoot, 'PrayAdFree.Core'),
-  resolve(repoRoot, 'PrayAdFree.WebBridge'),
+  resolve(repoRoot, 'WithinPrayer.Core'),
+  resolve(repoRoot, 'WithinPrayer.WebBridge'),
 ];
 
 if (String(process.env.PRAY_WEB_SKIP_DOTNET ?? '') === '1') {
@@ -33,7 +33,7 @@ async function newestSourceMtime(directory) {
 async function publishedCoreMtime() {
   try {
     const files = await readdir(publishFramework);
-    const core = files.find((name) => /^PrayAdFree\.Core\.[^.]+\.wasm$/.test(name));
+    const core = files.find((name) => /^WithinPrayer\.Core\.[^.]+\.wasm$/.test(name));
     return core ? (await stat(join(publishFramework, core))).mtimeMs : 0;
   } catch {
     return 0;
@@ -42,8 +42,8 @@ async function publishedCoreMtime() {
 
 const sourceMtime = Math.max(...(await Promise.all(sourceRoots.map(newestSourceMtime))));
 if ((await publishedCoreMtime()) < sourceMtime) {
-  console.log('[sync-dev-wasm] Core changed since last publish; publishing PrayAdFree.WebBridge (Release)…');
-  const result = spawnSync('dotnet', ['publish', resolve(repoRoot, 'PrayAdFree.WebBridge', 'PrayAdFree.WebBridge.csproj'), '-c', 'Release', '--nologo'], {
+  console.log('[sync-dev-wasm] Core changed since last publish; publishing WithinPrayer.WebBridge (Release)…');
+  const result = spawnSync('dotnet', ['publish', resolve(repoRoot, 'WithinPrayer.WebBridge', 'WithinPrayer.WebBridge.csproj'), '-c', 'Release', '--nologo'], {
     stdio: 'inherit',
     shell: false,
   });

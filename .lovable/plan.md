@@ -28,7 +28,7 @@ Top bar: `[Year] [Month] [Week] [Day]` segmented control, `< today >` navigator,
 
 ### 4) Islamic occasions (local JSON in Core)
 
-New files under `PrayAdFree.Core/Resources/CalendarEvents/`:
+New files under `WithinPrayer.Core/Resources/CalendarEvents/`:
 
 - `base.c.event.json` — shared occasions (Ramadan 1, Eid al-Fitr, Arafah, Eid al-Adha, Muharram 1, Ashura 10, Mawlid, Isra & Mi'raj, Laylat al-Qadr window, etc.) keyed by Hijri month/day.
 - `<madhhab>.c.event.json` — per-madhhab additions/overrides (naming follows existing calc-method / madhhab keys already in Core, so the resolver reuses that source of truth).

@@ -22,7 +22,7 @@ const files = mockPlaces.map((p, index) => {
     uncompressedBytes: Buffer.byteLength(raw), sha256: createHash("sha256").update(bytes).digest("hex") } };
 });
 const app = native
-  ? spawn(resolve("../PrayAdFree/bin/Debug/net10.0-windows10.0.19041.0/win-x64/PrayAdFree.exe"), [], {
+  ? spawn(resolve("../WithinPrayer/bin/Debug/net10.0-windows10.0.19041.0/win-x64/WithinPrayer.exe"), [], {
       windowsHide: true, stdio: "ignore", env: { ...process.env, PRAY_AUTOMATION: "true", PRAY_WEBVIEW2_DEBUG_PORT: "9941", PRAY_BRIDGE_TRACE: "false" } })
   : spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4381", "--strictPort"], { windowsHide: true, stdio: "ignore" });
 let browser, context, page;

@@ -12,5 +12,5 @@ export function useAppLabels() {
 }
 
 export function refreshShellLabels() {
-  window.dispatchEvent(new CustomEvent("prayadfree:shell-refresh"));
+  window.dispatchEvent(new CustomEvent("withinprayer:shell-refresh"));
 }

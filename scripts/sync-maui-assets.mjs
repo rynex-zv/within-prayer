@@ -2,7 +2,7 @@ import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
 const source = resolve('dist');
-const mauiTarget = resolve('../PrayAdFree/Resources/Raw/web');
+const mauiTarget = resolve('../WithinPrayer/Resources/Raw/web');
 const siteRoot = resolve('.');
 const phone = process.argv.includes('--phone');
 
