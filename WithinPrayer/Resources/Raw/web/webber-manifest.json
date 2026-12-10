@@ -1,7 +1,7 @@
 {
-  "version": "927",
-  "displayVersion": "0.0.3.927",
-  "cacheVersion": "0.0.3.927",
+  "version": "930",
+  "displayVersion": "0.0.3.930",
+  "cacheVersion": "0.0.3.930",
   "minimumSupportedVersion": "0.0.3.0",
   "contractVersion": 7,
   "target": "phone",
@@ -61,7 +61,7 @@
     },
     {
       "path": "assets/chunk-main.js",
-      "sha256": "8d75e297693379acd9744ff87cc6c0277b66707df3acd6d8da324de40835745d"
+      "sha256": "b329c421ad40c370e20326c761f8d7b42e833d0bb5996e04e35cfecafa11854b"
     },
     {
       "path": "assets/chunk-runner.js",
@@ -301,7 +301,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "e00aabd7c76de51a6de9a5c081f4bb68c05dfe33011a53de4184a27bd04fcc8d"
+      "sha256": "3a866d4e9b315b8e558ccd401d909e1b8d9f147e95689c7940be433212cbea05"
     }
   ]
 }

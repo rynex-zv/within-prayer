@@ -650,7 +650,7 @@ async function launchBrowserExternalIntent<T>(method: string, request: PlatformP
     if (!request?.number) return { ok: false, error: "Phone number is required." };
     href = `tel:${encodeURIComponent(request.number)}`;
   } else if (method === "external.reportIssue") {
-    href = "mailto:rynex@rynex.nl?subject=Pray%20Ad%20Free%20Issue";
+    href = "mailto:info@rynex.nl?subject=Within%20Prayer%20Issue";
   } else if (method === "external.openUrl") {
     let parsed: URL;
     try {

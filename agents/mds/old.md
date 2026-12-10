@@ -201,7 +201,7 @@ Visible values/actions:
 - App icon, app name, tagline.
 - Privacy text, source text.
 - Maintainer, contact text.
-- Email: `rynex@rynex.nl`.
+- Email: `info@rynex.nl`.
 - Phone: `+31610331734`.
 - Website.
 - Buttons: Email Rynex, Call +31 6 10331734, Open website, Report issue.

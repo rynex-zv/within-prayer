@@ -377,7 +377,7 @@ export const automationScenarios: ScenarioDefinition[] = [
     run: async (ctx) => {
       const browserOnlyFailure = automationPlatform() === "web" ? "failed" as const : "completed" as const;
       const operations: Array<{ name: string; domain: string; payload?: Record<string, unknown>; completion?: "completed" | "failed" }> = [
-        { name: "external.openEmail", domain: "external", payload: { to: "rynex@rynex.nl" } },
+        { name: "external.openEmail", domain: "external", payload: { to: "info@rynex.nl" } },
         { name: "external.call", domain: "external", payload: { number: "+31610331734" } },
         { name: "external.openUrl", domain: "external", payload: { url: "https://pray.rynex.nl/" } },
         { name: "external.reportIssue", domain: "external" },

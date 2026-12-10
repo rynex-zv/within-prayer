@@ -1,18 +1,18 @@
 {
   "files": [
     {
-      "version": "0.0.507 (web 642)",
-      "kind": "apk",
-      "url": "/downloads/android/PrayAdFree-Android-0.0.507-web642.apk",
       "label": "Download Android APK",
-      "platform": "android"
+      "kind": "apk",
+      "version": "0.0.507 (web 930)",
+      "platform": "android",
+      "url": "/downloads/android/WithinPrayer-Android-0.0.507-web930.apk"
     },
     {
-      "version": "0.0.507 (web 642)",
-      "kind": "zip",
-      "url": "/downloads/windows/PrayAdFree-Windows-x64-0.0.507-web642.zip",
       "label": "Download Windows x64 ZIP",
-      "platform": "windows"
+      "kind": "zip",
+      "version": "0.0.507 (web 930)",
+      "platform": "windows",
+      "url": "/downloads/windows/WithinPrayer-Windows-x64-0.0.507-web930.zip"
     }
   ]
 }
