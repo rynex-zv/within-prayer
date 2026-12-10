@@ -86,7 +86,7 @@ public static class WebCatalog {
     public static WebAboutInfo AboutInfo { get; } = new(
         Name: "Within Prayer",
         Maintainer: "Rynex",
-        Email: "rynex@rynex.nl",
+        Email: "info@rynex.nl",
         Website: "https://pray.rynex.nl",
         RemoteWebUrl: WebStateDefaults.DefaultRemoteWebUrl);
 

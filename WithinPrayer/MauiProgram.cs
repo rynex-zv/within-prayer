@@ -170,7 +170,7 @@ namespace WithinPrayer {
             });
             builder.Services.AddHttpClient<NominatimGeoProvider>(client => {
                 client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: rynex@rynex.nl)");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: info@rynex.nl)");
             });
             builder.Services.AddSingleton<GeoService>(sp => new GeoService(
                 new IGeoProvider[] {
@@ -183,7 +183,7 @@ namespace WithinPrayer {
             builder.Services.AddSingleton<ILocationProvider, LocationProvider>();
             builder.Services.AddHttpClient<IIpLocationService, IpLocationService>(client => {
                 client.BaseAddress = new Uri("https://ipapi.co/");
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: rynex@rynex.nl)");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: info@rynex.nl)");
             });
             builder.Services.AddSingleton<INetworkPrivacyService, NetworkPrivacyService>();
             builder.Services.AddSingleton<IWindowsBackgroundModeService, WindowsBackgroundModeService>();
