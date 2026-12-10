@@ -1,14 +1,14 @@
 # Attribution requirement
 
-Prayer Companion / Within Prayer is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), together with the attribution term below for project-authored material where the copyright holder is authorized to apply it.
+Within Prayer – Muslim Companion is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), together with the attribution term below for project-authored material where the copyright holder is authorized to apply it.
 
 This file does not modify the text of the GNU AGPL. It states an additional term under section 7(b) of AGPL-3.0.
 
 ## Required attribution
 
-When you copy, modify, redistribute, or publicly deploy a covered work that contains copyrightable material taken from project-authored portions of Prayer Companion / Within Prayer, preserve the following reasonable author attribution:
+When you copy, modify, redistribute, or publicly deploy a covered work that contains copyrightable material taken from project-authored portions of Within Prayer – Muslim Companion, preserve the following reasonable author attribution:
 
-> **Prayer Companion / Within Prayer — originally created by Rynex Akil (@rynex-zv).**  
+> **Within Prayer – Muslim Companion — originally created by Rynex Akil (@rynex-zv).**  
 > Source: https://github.com/rynex-zv/within-prayer
 
 The attribution must remain reasonably visible and accessible:
@@ -29,7 +29,7 @@ Third-party components, fonts, libraries, recordings, icons, and other third-par
 
 ## No endorsement
 
-Preserving attribution does not mean that Rynex Akil or the Prayer Companion project endorses a fork, modification, product, service, or its authors.
+Preserving attribution does not mean that Rynex Akil or the Within Prayer project endorses a fork, modification, product, service, or its authors.
 
 ## AGPL
 
