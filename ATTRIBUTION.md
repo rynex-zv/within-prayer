@@ -9,7 +9,7 @@ This file does not modify the text of the GNU AGPL. It states an additional term
 When you copy, modify, redistribute, or publicly deploy a covered work that contains copyrightable material taken from project-authored portions of Prayer Companion / Pray Ad Free, preserve the following reasonable author attribution:
 
 > **Prayer Companion / Pray Ad Free — originally created by Rynex Akil (@rynex-zv).**  
-> Source: https://github.com/rynex-zv/prayer-companion
+> Source: https://github.com/rynex-zv/within-prayer
 
 The attribution must remain reasonably visible and accessible:
 
