@@ -265,8 +265,8 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("native-download-head", about, StringComparison.Ordinal);
         Assert.DoesNotContain("readWebBuild(candidate.version) <= readWebBuild(currentWebVersion)", about, StringComparison.Ordinal);
         Assert.DoesNotContain("currentWebVersion", about, StringComparison.Ordinal);
-        Assert.Matches(@"PrayAdFree-Android-\d+\.\d+\.\d+-web\d+\.apk", manifest);
-        Assert.Matches(@"PrayAdFree-Windows-x64-\d+\.\d+\.\d+-web\d+\.zip", manifest);
+        Assert.Matches(@"WithinPrayer-Android-\d+\.\d+\.\d+-web\d+\.apk", manifest);
+        Assert.Matches(@"WithinPrayer-Windows-x64-\d+\.\d+\.\d+-web\d+\.zip", manifest);
         Assert.Matches(@"\d+\.\d+\.\d+ \(web \d+\)", manifest);
         var webConfig = File.ReadAllText(Path.Combine(root, "Pray.web", "web.config"));
         Assert.Contains("application/vnd.android.package-archive", webConfig, StringComparison.Ordinal);
@@ -292,7 +292,7 @@ public sealed class BackendArchitectureTests {
         using var downloads = System.Text.Json.JsonDocument.Parse(downloadManifest.TrimStart('\uFEFF'));
         var android = downloads.RootElement.GetProperty("files").EnumerateArray()
             .Single(file => file.GetProperty("platform").GetString() == "android");
-        Assert.StartsWith($"/downloads/android/PrayAdFree-Android-{version}-web", android.GetProperty("url").GetString());
+        Assert.StartsWith($"/downloads/android/WithinPrayer-Android-{version}-web", android.GetProperty("url").GetString());
         Assert.StartsWith($"{version} (web ", android.GetProperty("version").GetString());
     }
 

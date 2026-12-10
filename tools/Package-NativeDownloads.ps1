@@ -10,12 +10,12 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root "WithinPrayer\WithinPrayer.csproj"
 [xml]$projectXml = Get-Content -LiteralPath $project
-$appVersion = ([string]$projectXml.Project.PropertyGroup.ApplicationDisplayVersion).Trim()
+$appVersion = ([string]($projectXml.Project.PropertyGroup | Where-Object { -not $_.Condition -and $_.ApplicationDisplayVersion } | Select-Object -First 1).ApplicationDisplayVersion).Trim()  # the unconditional one; the Store (MSIX) group has its own
 if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "ApplicationDisplayVersion is missing." }
 
 $downloads = Join-Path $root "Pray.web\src\public\downloads"
-$androidName = "PrayAdFree-Android-$appVersion-web$WebVersion.apk"
-$windowsName = "PrayAdFree-Windows-x64-$appVersion-web$WebVersion.zip"
+$androidName = "WithinPrayer-Android-$appVersion-web$WebVersion.apk"
+$windowsName = "WithinPrayer-Windows-x64-$appVersion-web$WebVersion.zip"
 $androidSource = Join-Path $root "WithinPrayer\bin\Release\net10.0-android\publish\com.rynex.withinprayer-Signed.apk"
 $windowsSource = Join-Path $root $WindowsSource
 $androidTarget = Join-Path $downloads "android\$androidName"
