@@ -4,8 +4,8 @@ import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import ts from "typescript";
 
-const starterText = readFileSync(new URL("../../PrayAdFree.Core/Resources/Geo/starter.json", import.meta.url), "utf8");
-const labelsText = readFileSync(new URL("../../PrayAdFree.Core/Resources/Geo/display-names.ar.json", import.meta.url), "utf8");
+const starterText = readFileSync(new URL("../../WithinPrayer.Core/Resources/Geo/starter.json", import.meta.url), "utf8");
+const labelsText = readFileSync(new URL("../../WithinPrayer.Core/Resources/Geo/display-names.ar.json", import.meta.url), "utf8");
 const textSource = readFileSync(new URL("../src/lib/geoPlaceText.ts", import.meta.url), "utf8")
   .replace(/^import labelsText.*$/m, `const labelsText = ${JSON.stringify(labelsText)};`);
 const textJs = ts.transpileModule(textSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;

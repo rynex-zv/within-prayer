@@ -1,9 +1,9 @@
 // End-to-end smoke test of the REAL Windows app (MAUI + WebView2), driven over the Chrome DevTools Protocol.
 //
 // Prerequisites (Debug only; Release never opens a debugging port):
-//   dotnet build ../PrayAdFree/PrayAdFree.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:PrayAutomation=true
+//   dotnet build ../WithinPrayer/WithinPrayer.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:PrayAutomation=true
 // Run:
-//   node scripts/test-windows-app.mjs [path-to-PrayAdFree.exe]
+//   node scripts/test-windows-app.mjs [path-to-WithinPrayer.exe]
 //
 // The app is started with PRAY_AUTOMATION=true, so it uses its isolated AutomationState data folder and never
 // touches the user's real settings. PRAY_WEBVIEW2_DEBUG_PORT exposes CDP on localhost only.
@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright-core";
 
 const root = resolve(process.cwd(), "..");
-const exe = process.argv[2] ?? resolve(root, "PrayAdFree", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "PrayAdFree.exe");
+const exe = process.argv[2] ?? resolve(root, "WithinPrayer", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "WithinPrayer.exe");
 const port = Number(process.env.PRAY_WEBVIEW2_DEBUG_PORT ?? 9333);
 const out = resolve(process.env.PRAY_E2E_OUT ?? resolve(process.cwd(), "automation-results", "windows-e2e"));
 mkdirSync(out, { recursive: true });

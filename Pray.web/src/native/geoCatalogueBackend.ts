@@ -1,5 +1,5 @@
 import { geoLanguage, countryCode, countryName, placeName, placeMatchRank, normalizePlaceText } from "@/lib/geoPlaceText";
-import starterText from "../../../PrayAdFree.Core/Resources/Geo/starter.json?raw";
+import starterText from "../../../WithinPrayer.Core/Resources/Geo/starter.json?raw";
 
 export type GeoCountry = { code: string; name: string; originalName?: string };
 export type GeoPlace = { id: number; name: string; countryCode: string; countryName: string; region: string; latitude: number; longitude: number; timeZoneId: string; originalName?: string; displayLanguage?: string; nameIsLocalized?: boolean };

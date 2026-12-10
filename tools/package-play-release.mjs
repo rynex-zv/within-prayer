@@ -1,6 +1,6 @@
 // Collects a Google Play upload from a Release Android build:
 //   <name>.aab                  the signed bundle
-//   mapping.txt                 the "deobfuscation file" (R8, see PrayAdFree/Platforms/Android/proguard.cfg)
+//   mapping.txt                 the "deobfuscation file" (R8, see WithinPrayer/Platforms/Android/proguard.cfg)
 //   native-debug-symbols.zip    <abi>/lib*.so for every native library that still has a symbol table
 // Usage: node tools/package-play-release.mjs [--aab <signed.aab>] [--out <folder>]
 import { execFileSync } from "node:child_process";
@@ -9,8 +9,8 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, value, index, all) => (value.startsWith("--") ? [...pairs, [value.slice(2), all[index + 1]]] : pairs), []));
-const project = path.join(root, "PrayAdFree");
-const versionCode = /<ApplicationVersion>(\d+)<\/ApplicationVersion>/.exec(fs.readFileSync(path.join(project, "PrayAdFree.csproj"), "utf8"))?.[1] ?? "unknown";
+const project = path.join(root, "WithinPrayer");
+const versionCode = /<ApplicationVersion>(\d+)<\/ApplicationVersion>/.exec(fs.readFileSync(path.join(project, "WithinPrayer.csproj"), "utf8"))?.[1] ?? "unknown";
 const binRoot = path.join(project, "bin", "Release", "net10.0-android");
 const objRoot = path.join(project, "obj", "Release", "net10.0-android");
 

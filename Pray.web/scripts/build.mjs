@@ -253,8 +253,8 @@ function run(command, commandArgs) {
 }
 
 if (!phone && !skipDotnet) {
-  await rm(resolve(process.cwd(), '..', 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish'), { recursive: true, force: true });
-  await run('dotnet', ['publish', '../PrayAdFree.WebBridge/PrayAdFree.WebBridge.csproj', '-c', 'Release']);
+  await rm(resolve(process.cwd(), '..', 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish'), { recursive: true, force: true });
+  await run('dotnet', ['publish', '../WithinPrayer.WebBridge/WithinPrayer.WebBridge.csproj', '-c', 'Release']);
 }
 
 const viteArgs = ['build'];
@@ -269,7 +269,7 @@ if (!phone) {
   const entryPath = resolve(process.cwd(), distDir, 'index.html');
   const entryHtml = await readFile(entryPath, 'utf8');
   await writeFile(entryPath, entryHtml.replace(/(src|href)=(["'])\.\/assets\//g, '$1=$2/assets/'));
-  const wasmPublishRoot = resolve(process.cwd(), '..', 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
+  const wasmPublishRoot = resolve(process.cwd(), '..', 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
   const wasmDistRoot = resolve(process.cwd(), distDir, 'wasm', '_framework');
   await rm(resolve(process.cwd(), distDir, 'wasm'), { recursive: true, force: true });
   await cp(wasmPublishRoot, wasmDistRoot, { recursive: true });
@@ -368,12 +368,12 @@ if (phone) {
 if (!phone) {
   // Built-in adhan recordings, fetched only when one plays. The apps ship just Default (AdhanBuiltIn);
   // the other eight live only on the website (adhan-downloads) and are downloaded by choice.
-  const adhanSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'AdhanBuiltIn');
+  const adhanSource = resolve(process.cwd(), '..', 'WithinPrayer', 'Resources', 'Raw', 'AdhanBuiltIn');
   await rm(resolve(process.cwd(), distDir, 'adhan'), { recursive: true, force: true });
   await cp(adhanSource, resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
   await cp(resolve(process.cwd(), 'adhan-downloads'), resolve(process.cwd(), distDir, 'adhan'), { recursive: true });
   // Notification sounds (the qada reminder knock), shared with the native apps.
-  const soundsSource = resolve(process.cwd(), '..', 'PrayAdFree', 'Resources', 'Raw', 'NotifySounds');
+  const soundsSource = resolve(process.cwd(), '..', 'WithinPrayer', 'Resources', 'Raw', 'NotifySounds');
   await rm(resolve(process.cwd(), distDir, 'sounds'), { recursive: true, force: true });
   await cp(soundsSource, resolve(process.cwd(), distDir, 'sounds'), { recursive: true });
 }

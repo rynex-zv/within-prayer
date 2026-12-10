@@ -1,5 +1,5 @@
 {
-  "name": "prayadfree-root",
+  "name": "withinprayer-root",
   "private": true,
   "scripts": {
 	"dev": "cd Pray.web && bun run dev",

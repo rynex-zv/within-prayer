@@ -1,0 +1,257 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+
+		<!-- Note for MacCatalyst:
+		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
+		When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
+		The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
+		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
+		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>WithinPrayer</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<!-- XAML inflator set to default (Runtime in Debug, XamlC in Release) for compatibility. -->
+
+		<!-- Display name -->
+		<ApplicationTitle>Within Prayer</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>com.rynex.withinprayer</ApplicationId>
+		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>0.0.507</ApplicationDisplayVersion>
+		<ApplicationVersion>12</ApplicationVersion>
+
+		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">22.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<Platforms>AnyCPU;ARM32;ARM64;x64;x86</Platforms>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<EffectivePrayAutomation Condition="'$(Configuration)' == 'Debug' and '$(PrayAutomation)' == 'true'">true</EffectivePrayAutomation>
+		<EffectivePrayAutomation Condition="'$(EffectivePrayAutomation)' == ''">false</EffectivePrayAutomation>
+		<!-- Widgets (home screen, lock screen, Windows board, the widget editor) ship in every build since 2026-12-04.
+		     Pass -p:WidgetDevelopment=false to build without them. -->
+		<WidgetDevelopment Condition="'$(WidgetDevelopment)' == ''">true</WidgetDevelopment>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(EffectivePrayAutomation)' == 'true'">
+		<DefineConstants>$(DefineConstants);PRAY_AUTOMATION</DefineConstants>
+		<ApplicationTitle>Within Prayer Automation</ApplicationTitle>
+		<ApplicationId>com.rynex.withinprayer.automation</ApplicationId>
+	</PropertyGroup>
+
+	<!-- MSIX: `-p:WindowsPackaged=true` builds the Windows app as one MSIX that also carries the Windows 11
+	     Widgets Board provider. The plain build stays unpackaged (the ZIP download). The package writes to the same
+	     %LOCALAPPDATA%\PrayAdFree data as the unpackaged app (write virtualization is off), so switching keeps data. -->
+	<PropertyGroup Condition="'$(WindowsPackaged)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<ApplicationDisplayVersion>0.0.509</ApplicationDisplayVersion>
+		<ApplicationVersion>0</ApplicationVersion>
+		<WindowsPackageType>MSIX</WindowsPackageType>
+		<SelfContained>true</SelfContained>
+		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+		<AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
+		<AppxBundle>Never</AppxBundle>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' != ''">true</AppxPackageSigningEnabled>
+		<AppxPackageSigningEnabled Condition="'$(PackageCertificateThumbprint)' == ''">false</AppxPackageSigningEnabled>
+		<WidgetDevelopment>true</WidgetDevelopment>
+		<DefineConstants>$(DefineConstants);PRAY_MSIX</DefineConstants>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(WidgetDevelopment)' == 'true'">
+		<DefineConstants>$(DefineConstants);PRAY_WIDGETS</DefineConstants>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+		<!-- Samsung Secure Folder/Dual App expose extra Android users that ADB cannot manage.
+		     Local deploys should target only the primary phone user and use APK install.
+		     Release publishing can still override AndroidPackageFormat to aab from the command line. -->
+		<AndroidDeviceUserId>0</AndroidDeviceUserId>
+		<AndroidPackageFormat>apk</AndroidPackageFormat>
+		<AndroidPackageFormats>apk</AndroidPackageFormats>
+		<AndroidBuildApplicationPackage>true</AndroidBuildApplicationPackage>
+		<!-- Phones only (arm64). Each extra CPU type copies all native code (~80 MB for x86_64, used only by emulators
+		     and Chromebooks) and doubles the build time. Store builds can pass -p:RuntimeIdentifiers="android-arm64;android-x64". -->
+		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifiers>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<!-- Full AOT: every method is compiled ahead of time, so nothing is JIT-compiled at startup. Measured on the phone:
+		     first screen at ~1.1 s instead of ~1.25 s with the default profiled AOT. -->
+		<RunAOTCompilation>true</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+		<!-- R8 instead of D8 only to write mapping.txt for Google Play (see Platforms/Android/proguard.cfg: no shrinking or renaming). -->
+		<AndroidLinkTool>r8</AndroidLinkTool>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<ProguardConfiguration Include="Platforms\Android\proguard.cfg" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Debug'">
+		<!-- Avoid stale Fast Deployment override folders causing launch crashes after adb/VS deploys. -->
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' != 'net10.0-android'">
+		<!-- App Icon (non-Android targets) -->
+		<MauiIcon Include="Resources\AppIcon\appicon.png" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Splash Screen -->
+		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#512BD4" BaseSize="128,128" />
+
+		<!-- Images -->
+		<MauiImage Include="Resources\AppIcon\icon.png" />
+		<MauiImage Include="Resources\Images\*" />
+		
+		<!-- Custom Fonts -->
+		<MauiFont Include="Resources\Fonts\*" />
+
+		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.90" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<PackageReference Include="Plugin.LocalNotification" Version="12.0.0" />
+		<PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<AndroidResource Remove="WithinPrayer.Core\**" />
+		<Compile Remove="WithinPrayer.Core\**" />
+		<Compile Remove="WithinPrayer.Tests\**\*.cs" />
+		<EmbeddedResource Remove="WithinPrayer.Core\**" />
+		<MauiCss Remove="WithinPrayer.Core\**" />
+		<MauiXaml Remove="WithinPrayer.Core\**" />
+		<None Remove="WithinPrayer.Core\**" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260508005" />
+		<Content Include="Platforms\Windows\Assets\tray.ico" CopyToOutputDirectory="PreserveNewest">
+			<Link>tray.ico</Link>
+		</Content>
+		<FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+		<Content Include="Platforms\Windows\Public\widgets.txt" Link="Public\widgets.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(WindowsPackageType)' == 'MSIX'" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+		<!-- The shipped adhan goes in res/raw only (channel sounds and the player both read it there), not twice. -->
+		<MauiAsset Remove="Resources\Raw\AdhanBuiltIn\**" />
+		<AndroidResource Include="Resources\Raw\AdhanBuiltIn\*.*">
+			<Link>Resources\raw\%(Filename)%(Extension)</Link>
+		</AndroidResource>
+		<!-- Notification sounds (qada reminder knock) must live in res/raw for Android notification channels. -->
+		<AndroidResource Include="Resources\Raw\NotifySounds\*.wav">
+			<Link>Resources\raw\%(Filename)%(Extension)</Link>
+		</AndroidResource>
+	</ItemGroup>
+
+	<!-- iOS plays a custom notification sound only from the main app bundle. -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+		<BundleResource Include="Resources\Raw\NotifySounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(WindowsPackageType)' != 'MSIX'">
+		<ProjectReference Include="..\native-widgets\windows\WithinPrayer.WidgetProvider\WithinPrayer.WidgetProvider.csproj" />
+	</ItemGroup>
+
+	<!-- The Widgets Board starts the provider as its own process (COM server in the manifest), so the MSIX carries it
+	     self-contained in WidgetProvider\. -->
+	<PropertyGroup>
+		<WidgetProviderProject>$(MSBuildThisFileDirectory)..\native-widgets\windows\WithinPrayer.WidgetProvider\WithinPrayer.WidgetProvider.csproj</WidgetProviderProject>
+		<WidgetProviderPublishDir>$(MSBuildThisFileDirectory)obj\widget-provider\$(RuntimeIdentifier)\</WidgetProviderPublishDir>
+	</PropertyGroup>
+	<Target Name="PublishWidgetProviderForMsix" BeforeTargets="AssignTargetPaths" Condition="'$(WindowsPackageType)' == 'MSIX'">
+		<!-- A separate process: an in-build Restore of the provider would rewrite WithinPrayer.Core's assets mid-build. -->
+		<Exec Command="dotnet publish &quot;$(WidgetProviderProject)&quot; -c $(Configuration) -r $(RuntimeIdentifier) --self-contained true -p:WindowsAppSDKSelfContained=true -o &quot;$(WidgetProviderPublishDir.TrimEnd('\'))&quot; -nologo" />
+		<ItemGroup>
+			<WidgetProviderFiles Include="$(WidgetProviderPublishDir)**\*" />
+			<Content Include="@(WidgetProviderFiles)" Link="WidgetProvider\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		</ItemGroup>
+	</Target>
+	<ItemGroup>
+	  <ProjectReference Include="..\MauiWebber\MauiWebber.csproj" />
+	  <ProjectReference Include="..\WithinPrayer.Core\WithinPrayer.Core.csproj" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<BuildFrontend Condition="'$(BuildFrontend)' == ''">true</BuildFrontend>
+		<FrontendBuildArgs Condition="'$(FrontendBuildArgs)' == ''">--phone</FrontendBuildArgs>
+		<FrontendProjectDir>$(MSBuildProjectDirectory)\..\Pray.web</FrontendProjectDir>
+		<FrontendBuildOutput>$(MSBuildProjectDirectory)\Resources\Raw\web\webber-manifest.json</FrontendBuildOutput>
+
+		<NpmExecutable Condition="$([MSBuild]::IsOSPlatform('windows'))">npm</NpmExecutable>
+		<NpmExecutable Condition="'$(NpmExecutable)' == ''">npm</NpmExecutable>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
+	  <MtouchLink>SdkOnly</MtouchLink>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|ARM32'">
+	  <MtouchLink>SdkOnly</MtouchLink>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|ARM64'">
+	  <MtouchLink>SdkOnly</MtouchLink>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|x64'">
+	  <MtouchLink>SdkOnly</MtouchLink>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|x86'">
+	  <MtouchLink>SdkOnly</MtouchLink>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<FrontendBuildInput Include="$(FrontendProjectDir)\package.json" />
+		<FrontendBuildInput Include="$(FrontendProjectDir)\package-lock.json" />
+		<FrontendBuildInput Include="$(FrontendProjectDir)\vite.config.js" />
+		<FrontendBuildInput Include="$(FrontendProjectDir)\scripts\**\*" />
+		<FrontendBuildInput Include="$(FrontendProjectDir)\src\**\*" />
+	</ItemGroup>
+
+	<!-- Debug/Release and widget/non-widget modes share the embedded web output folder.
+	     Always rebuild it so Visual Studio can never reuse assets from another mode. -->
+	<Target Name="BuildPhoneFrontend" BeforeTargets="PrepareForBuild" Condition="'$(BuildFrontend)' == 'true' and '$(SkipFrontendBuild)' != 'true' and Exists('$(FrontendProjectDir)\package.json')">
+		<Warning Condition="!Exists('$(FrontendProjectDir)\node_modules')" Text="Skipping Pray.web frontend build because node_modules is missing. Run npm install in $(FrontendProjectDir)." />
+		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' != 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation)" />
+		<Exec Condition="Exists('$(FrontendProjectDir)\node_modules') and '$(WidgetDevelopment)' == 'true'" Command="$(NpmExecutable) run build -- $(FrontendBuildArgs)" WorkingDirectory="$(FrontendProjectDir)" EnvironmentVariables="PRAY_AUTOMATION=$(EffectivePrayAutomation);VITE_WIDGET_DEVELOPMENT=true" />
+	</Target>
+	<!-- MauiAsset globs are evaluated before BuildPhoneFrontend runs. When a frontend build changes the SET of
+	     web files (new chunk names, automation builds), the stale list made the embedded manifest reference files
+	     that were never copied, and the app failed to start. Re-collect the embedded web output after it is built. -->
+	<!-- Unconditional: inner (per-RID) builds skip the frontend build but must still see the files on disk. -->
+	<Target Name="RefreshEmbeddedWebAssets" AfterTargets="BuildPhoneFrontend" BeforeTargets="PrepareForBuild">
+		<ItemGroup>
+			<_FreshEmbeddedWebAsset Include="Resources\Raw\web\**" />
+			<MauiAsset Remove="Resources\Raw\web\**" />
+			<!-- Metadata must be qualified: an unqualified %(RecursiveDir) here would batch over every MauiAsset. -->
+			<MauiAsset Include="@(_FreshEmbeddedWebAsset)" LogicalName="web\%(_FreshEmbeddedWebAsset.RecursiveDir)%(_FreshEmbeddedWebAsset.Filename)%(_FreshEmbeddedWebAsset.Extension)" />
+		</ItemGroup>
+	</Target>
+</Project>
