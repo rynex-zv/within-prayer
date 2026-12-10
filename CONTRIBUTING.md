@@ -1,6 +1,6 @@
-# Contributing to Prayer Companion
+# Contributing to Within Prayer
 
-Thanks for your interest in improving Prayer Companion / Within Prayer.
+Thanks for your interest in improving Within Prayer – Muslim Companion.
 
 ## Contribution policy
 
