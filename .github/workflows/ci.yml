@@ -53,9 +53,9 @@ jobs:
           cache-dependency-path: Pray.web/package-lock.json
       - run: npm ci
         working-directory: Pray.web
-      # Restore evaluates every target framework of the project, not only the one being built,
-      # so install exactly what the projects ask for.
-      - run: dotnet workload restore WithinPrayer/WithinPrayer.csproj
+      # Restore evaluates every target framework of the project (android, ios, maccatalyst, windows),
+      # not only the one being built, so every MAUI workload must be present.
+      - run: dotnet workload install maui
       - name: Android
         run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true
       - name: Windows
@@ -75,7 +75,7 @@ jobs:
           cache-dependency-path: Pray.web/package-lock.json
       - run: npm ci
         working-directory: Pray.web
-      - run: dotnet workload restore WithinPrayer/WithinPrayer.csproj
+      - run: dotnet workload install maui
       - name: iOS (simulator build)
         run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-ios -c Debug -p:SkipFrontendBuild=true
       - name: Mac Catalyst
