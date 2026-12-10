@@ -169,7 +169,10 @@ function AboutPage() {
             <ShieldCheck aria-hidden="true" className="h-4 w-4" />
             {t("privacyPolicy")}
           </Link>
-          <p>{info.source}</p>
+          <button type="button" onClick={() => platformIntents.openUrl("https://github.com/rynex-zv/within-prayer")} data-selector-name="about:source" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
+            <Globe aria-hidden="true" className="h-4 w-4" />
+            {info.source}
+          </button>
           <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
         </Card>
