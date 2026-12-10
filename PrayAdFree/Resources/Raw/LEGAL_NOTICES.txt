@@ -1,8 +1,8 @@
-PRAYER COMPANION / PRAY AD FREE — LEGAL & ATTRIBUTION NOTICE
+WITHIN PRAYER – MUSLIM COMPANION — LEGAL & ATTRIBUTION NOTICE
 
 Original project attribution
 ----------------------------
-Prayer Companion / Pray Ad Free — originally created by Rynex Akil (@rynex-zv).
+Within Prayer – Muslim Companion — originally created by Rynex Akil (@rynex-zv).
 Source: https://github.com/rynex-zv/within-prayer
 
 Project license
