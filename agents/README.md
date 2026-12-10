@@ -1,4 +1,4 @@
-# Prayer Companion agent entry point
+# Within Prayer agent entry point
 
 Read these files in order before changing application state, transport, storage, or startup behavior:
 
