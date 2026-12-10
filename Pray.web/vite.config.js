@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 
 const wasmRoot = fileURLToPath(new URL('./wasm', import.meta.url));
-const soundsRoot = fileURLToPath(new URL('../PrayAdFree/Resources/Raw/NotifySounds', import.meta.url));
+const soundsRoot = fileURLToPath(new URL('../WithinPrayer/Resources/Raw/NotifySounds', import.meta.url));
 
 function serveWasmDuringDevelopment() {
   return {

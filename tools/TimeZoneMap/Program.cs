@@ -1,4 +1,4 @@
-// Builds the light time-zone map the apps ship (PrayAdFree.Core/Resources/Geo/timezones.bin) from the full
+// Builds the light time-zone map the apps ship (WithinPrayer.Core/Resources/Geo/timezones.bin) from the full
 // GeoTimeZone border data, which then stays out of the apps (it is 25 MB).
 //
 // The world is cut into 1° cells. A cell whose sample points all have the same clock (the same UTC offset and
@@ -6,7 +6,7 @@
 // four, again and again, down to 1/128° (~0.9 km). Zones that only differ in name (Amsterdam and Berlin) never cause
 // a cut, and the sea (Etc/GMT±N) is ignored, so coastlines cost nothing. Cell edges are sampled densely (a border
 // strip must cross an edge) and every catalogue city is a sample point,
-// so a city is never on the wrong side. Accuracy against the full data: PrayAdFree.Tests TimeZoneMapAccuracyTests.
+// so a city is never on the wrong side. Accuracy against the full data: WithinPrayer.Tests TimeZoneMapAccuracyTests.
 //
 // Run from the repository root:  dotnet run -c Release --project tools/TimeZoneMap
 using System.Collections.Concurrent;
@@ -20,8 +20,8 @@ const int TopSamples = 9;
 const int Samples = 5;
 
 var root = FindRepoRoot();
-var output = Path.Combine(root, "PrayAdFree.Core", "Resources", "Geo", "timezones.bin");
-var cities = LoadCities(Path.Combine(root, "PrayAdFree.Core", "Resources", "Geo", "starter.json"));
+var output = Path.Combine(root, "WithinPrayer.Core", "Resources", "Geo", "timezones.bin");
+var cities = LoadCities(Path.Combine(root, "WithinPrayer.Core", "Resources", "Geo", "starter.json"));
 var citiesByCell = cities.GroupBy(c => CellIndex(c.Lat, c.Lon)).ToDictionary(g => g.Key, g => g.ToList());
 var signatures = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
 
@@ -189,7 +189,7 @@ static List<(double Lat, double Lon)> LoadCities(string path) {
 
 static string FindRepoRoot() {
     for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir != null; dir = dir.Parent)
-        if (File.Exists(Path.Combine(dir.FullName, "PrayAdFree.slnx"))) return dir.FullName;
+        if (File.Exists(Path.Combine(dir.FullName, "WithinPrayer.slnx"))) return dir.FullName;
     throw new InvalidOperationException("Run from inside the repository.");
 }
 

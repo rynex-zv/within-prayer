@@ -1,14 +1,14 @@
-# PrayAdFree Architecture
+# WithinPrayer Architecture
 
-PrayAdFree is one repository with three runtime surfaces. The current app still has product-specific folder names, but the template architecture uses generic roles so new projects can be created with clean names.
+WithinPrayer is one repository with three runtime surfaces. The current app still has product-specific folder names, but the template architecture uses generic roles so new projects can be created with clean names.
 
 | Template role | Current path | Responsibility |
 | --- | --- | --- |
-| `core` | `PrayAdFree.Core` | Business logic, app defaults, labels, validation, prayer data, tasbih data, qibla data, and web RPC behavior |
+| `core` | `WithinPrayer.Core` | Business logic, app defaults, labels, validation, prayer data, tasbih data, qibla data, and web RPC behavior |
 | `web.client` | `Pray.web` | React user interface and runtime adapter calls |
-| `app.host` | `PrayAdFree` | MAUI phone and Windows shell, native permissions, storage, notifications, alerts, calls, email, and hosted web assets |
-| `web.bridge` | `PrayAdFree.WebBridge` | Browser WebAssembly connector only |
-| `core.tests` | `PrayAdFree.Tests` | Core and contract tests |
+| `app.host` | `WithinPrayer` | MAUI phone and Windows shell, native permissions, storage, notifications, alerts, calls, email, and hosted web assets |
+| `web.bridge` | `WithinPrayer.WebBridge` | Browser WebAssembly connector only |
+| `core.tests` | `WithinPrayer.Tests` | Core and contract tests |
 
 ## Runtime Flow
 
@@ -27,18 +27,18 @@ mauiCall / coreClient
 The UI always talks to one adapter shape. The selected adapter depends on the runtime:
 
 - MAUI app: `window.mauiWebber` handles RPC and native actions.
-- Browser app: `PrayAdFree.WebBridge` loads Core through .NET WebAssembly.
+- Browser app: `WithinPrayer.WebBridge` loads Core through .NET WebAssembly.
 - Lovable/design work: generated contract files provide stable method names, labels, defaults, and options.
 
 ## Source of Truth
 
-Core remains the source of truth. If the web needs new app data, labels, defaults, validation, or method behavior, add it to the `core` project first. In this repo that is `PrayAdFree.Core`. Then run the contract generator so the `web.client` generated contract updates.
+Core remains the source of truth. If the web needs new app data, labels, defaults, validation, or method behavior, add it to the `core` project first. In this repo that is `WithinPrayer.Core`. Then run the contract generator so the `web.client` generated contract updates.
 
 Do not duplicate Core rules in React. React can own presentation state, component layout, form interaction, and web-only capability fallbacks. It should not own prayer math, qibla math, tasbih defaults, app catalogs, settings defaults, or platform-neutral status messages.
 
 ## WebBridge Boundary
 
-`web.bridge` should stay small. In this repo that is `PrayAdFree.WebBridge`:
+`web.bridge` should stay small. In this repo that is `WithinPrayer.WebBridge`:
 
 - Parse the incoming method name and JSON payload.
 - Call `WebCoreRpcDispatcher` from Core.
@@ -66,7 +66,7 @@ The standalone web app must not trap users on a broken cached build.
 
 ## Repository Shape
 
-This repository is the canonical `PrayAdFree` repo. Keep all shared source, generated contracts, web UI, native shells, and template tooling here until there is a strong reason to split them.
+This repository is the canonical `WithinPrayer` repo. Keep all shared source, generated contracts, web UI, native shells, and template tooling here until there is a strong reason to split them.
 
 Generic template ownership:
 
@@ -84,11 +84,11 @@ docs/                         Architecture and collaboration rules
 Current repo mapping:
 
 ```text
-core/       -> PrayAdFree.Core/
-web.bridge/ -> PrayAdFree.WebBridge/
+core/       -> WithinPrayer.Core/
+web.bridge/ -> WithinPrayer.WebBridge/
 web.client/ -> Pray.web/
-app.host/   -> PrayAdFree/
-core.tests/ -> PrayAdFree.Tests/
+app.host/   -> WithinPrayer/
+core.tests/ -> WithinPrayer.Tests/
 ```
 
 When refactoring folders, move one role at a time and update build scripts immediately. Do not mix role renames with feature changes.
@@ -105,7 +105,7 @@ Move folder-by-folder. Do not reorganize the whole repo in one pass. Each refact
 
 ## Visual Studio Template Direction
 
-The future template should be a project-family template, not a copy of PrayAdFree-specific folder names. When creating a new app in Visual Studio, the template should let the developer choose the project shape, then create folders using generic role names:
+The future template should be a project-family template, not a copy of WithinPrayer-specific folder names. When creating a new app in Visual Studio, the template should let the developer choose the project shape, then create folders using generic role names:
 
 - `core`
 - `web.client`
