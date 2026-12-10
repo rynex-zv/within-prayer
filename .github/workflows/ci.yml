@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [Alpha]
   pull_request:
 
 jobs:
@@ -15,8 +15,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Core and parity tests
-        run: dotnet test WithinPrayer.Tests -c Release
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -37,6 +35,9 @@ jobs:
         run: |
           dotnet workload install wasm-tools
           npm run build:all
+      # After the web build: one test checks the freshly built Pray.web/dist (it is not in git).
+      - name: Core and parity tests
+        run: dotnet test WithinPrayer.Tests -c Release
 
   android-and-windows:
     runs-on: windows-latest
@@ -52,11 +53,13 @@ jobs:
           cache-dependency-path: Pray.web/package-lock.json
       - run: npm ci
         working-directory: Pray.web
-      - run: dotnet workload install maui-android maui-windows
+      # Restore evaluates every target framework of the project (android, ios, maccatalyst, windows),
+      # not only the one being built, so every MAUI workload must be present.
+      - run: dotnet workload install maui
       - name: Android
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug
+        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true
       - name: Windows
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-windows10.0.19041.0 -c Debug
+        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:SkipFrontendBuild=true
 
   apple:
     runs-on: macos-latest
@@ -72,8 +75,8 @@ jobs:
           cache-dependency-path: Pray.web/package-lock.json
       - run: npm ci
         working-directory: Pray.web
-      - run: dotnet workload install maui-ios maui-maccatalyst
+      - run: dotnet workload install maui
       - name: iOS (simulator build)
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-ios -c Debug
+        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-ios -c Debug -p:SkipFrontendBuild=true
       - name: Mac Catalyst
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-maccatalyst -c Debug
+        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-maccatalyst -c Debug -p:SkipFrontendBuild=true
