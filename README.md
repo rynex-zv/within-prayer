@@ -34,11 +34,11 @@ The project is split into native, shared-core, web UI, and test layers.
 ### Repository layout
 
 ```text
-PrayAdFree/              .NET MAUI application
-PrayAdFree.Core/         shared core logic, contracts, models and services
-PrayAdFree.Tests/        automated tests
+WithinPrayer/              .NET MAUI application
+WithinPrayer.Core/         shared core logic, contracts, models and services
+WithinPrayer.Tests/        automated tests
 Pray.web/                React / TypeScript frontend
-PrayAdFree.WebBridge/    bridge between native and web layers
+WithinPrayer.WebBridge/    bridge between native and web layers
 MauiWebber/              native/web hosting integration
 native-widgets/          native widget implementations/providers
 tools/                   repository tooling
@@ -72,7 +72,7 @@ cd ..
 Build the solution:
 
 ```bash
-dotnet build PrayAdFree.slnx
+dotnet build WithinPrayer.slnx
 ```
 
 The MAUI project can also build the phone frontend automatically when its frontend dependencies are installed.
@@ -101,7 +101,7 @@ For project-authored material where the copyright holder is authorized to apply 
 
 When copyrightable project material is copied, adapted, redistributed, or used in a covered public deployment, preserve this credit in the manner described in `ATTRIBUTION.md`:
 
-> **Prayer Companion / Pray Ad Free — originally created by Rynex Akil (@rynex-zv).**  
+> **Prayer Companion / Within Prayer — originally created by Rynex Akil (@rynex-zv).**  
 > Source: https://github.com/rynex-zv/within-prayer
 
 You may add your own modification credits, but do not remove or misrepresent the original project attribution from material to which the attribution term applies.

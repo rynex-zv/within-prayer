@@ -13,7 +13,7 @@ web.client/src/generated/core-contract.json
 web.client/src/generated/core-contract.ts
 ```
 
-In the current `PrayAdFree` repo, `web.client` maps to `Pray.web`.
+In the current `WithinPrayer` repo, `web.client` maps to `Pray.web`.
 
 These files are generated. Do not hand-edit them. Change Core first, then run:
 
@@ -41,15 +41,15 @@ The contract is intentionally not a second implementation. It is exported data f
 
 ## Change Workflow
 
-1. Add or change app behavior in the `core` project. In this repo that is `PrayAdFree.Core`.
+1. Add or change app behavior in the `core` project. In this repo that is `WithinPrayer.Core`.
 2. Update `WebCoreRpcDispatcher` if the web needs a new RPC method.
 3. Run `tools/generate-web-contracts`.
 4. Use the generated TypeScript/JSON from `web.client`.
 5. Run targeted checks:
 
 ```powershell
-dotnet build .\PrayAdFree.Core\PrayAdFree.Core.csproj
-dotnet build .\PrayAdFree.WebBridge\PrayAdFree.WebBridge.csproj
+dotnet build .\WithinPrayer.Core\WithinPrayer.Core.csproj
+dotnet build .\WithinPrayer.WebBridge\WithinPrayer.WebBridge.csproj
 cd .\Pray.web
 npm run typecheck
 npm run build

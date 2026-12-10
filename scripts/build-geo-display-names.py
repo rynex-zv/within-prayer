@@ -4,7 +4,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--source", type=pathlib.Path, required=True, help="GeoArabicCatalogue ar.json.gz snapshot")
 args = parser.parse_args()
 root = pathlib.Path(__file__).resolve().parents[1]
-folder = root / "PrayAdFree.Core/Resources/Geo"
+folder = root / "WithinPrayer.Core/Resources/Geo"
 source = args.source.read_bytes()
 data = json.loads(gzip.decompress(source))
 starter = json.loads((folder / "starter.json").read_text(encoding="utf-8"))

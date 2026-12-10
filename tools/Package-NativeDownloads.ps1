@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $root "PrayAdFree\PrayAdFree.csproj"
+$project = Join-Path $root "WithinPrayer\WithinPrayer.csproj"
 [xml]$projectXml = Get-Content -LiteralPath $project
 $appVersion = ([string]$projectXml.Project.PropertyGroup.ApplicationDisplayVersion).Trim()
 if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "ApplicationDisplayVersion is missing." }
@@ -16,15 +16,15 @@ if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "ApplicationDisplayVersio
 $downloads = Join-Path $root "Pray.web\src\public\downloads"
 $androidName = "PrayAdFree-Android-$appVersion-web$WebVersion.apk"
 $windowsName = "PrayAdFree-Windows-x64-$appVersion-web$WebVersion.zip"
-$androidSource = Join-Path $root "PrayAdFree\bin\Release\net10.0-android\publish\com.rynex.withinprayer-Signed.apk"
+$androidSource = Join-Path $root "WithinPrayer\bin\Release\net10.0-android\publish\com.rynex.withinprayer-Signed.apk"
 $windowsSource = Join-Path $root $WindowsSource
 $androidTarget = Join-Path $downloads "android\$androidName"
 $windowsTarget = Join-Path $downloads "windows\$windowsName"
 
 if (-not (Test-Path -LiteralPath $androidSource)) { throw "Android Release APK is missing: $androidSource" }
 if (-not (Test-Path -LiteralPath $windowsSource)) { throw "Windows Release directory is missing: $windowsSource" }
-if (-not (Test-Path -LiteralPath (Join-Path $windowsSource "PrayAdFree.exe"))) { throw "Windows Release executable is missing." }
-$windowsVersion = (Get-Item -LiteralPath (Join-Path $windowsSource "PrayAdFree.dll")).VersionInfo.ProductVersion.Split('+')[0]
+if (-not (Test-Path -LiteralPath (Join-Path $windowsSource "WithinPrayer.exe"))) { throw "Windows Release executable is missing." }
+$windowsVersion = (Get-Item -LiteralPath (Join-Path $windowsSource "WithinPrayer.dll")).VersionInfo.ProductVersion.Split('+')[0]
 if ($windowsVersion -ne $appVersion) { throw "Windows Release version $windowsVersion does not match $appVersion." }
 $embeddedVersion = (Get-Content -Raw -LiteralPath (Join-Path $windowsSource "web\version.web.json")) | ConvertFrom-Json
 if ([string]$embeddedVersion.build -ne $WebVersion) { throw "Windows embedded web version does not match $WebVersion." }

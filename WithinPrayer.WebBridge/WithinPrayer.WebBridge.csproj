@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <WasmMainJSPath>main.js</WasmMainJSPath>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Culture data for every app language (en, ar), whatever the browser's own language. By default the runtime
+         loads only the slice for the browser locale (EFIGS for English), so an Arabic app on an English browser
+         formatted dates in English while native showed Arabic. -->
+    <BlazorIcuDataFileName>icudt_no_CJK.dat</BlazorIcuDataFileName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WithinPrayer.Core\WithinPrayer.Core.csproj" />
+    <TrimmerRootAssembly Include="WithinPrayer.Core" />
+  </ItemGroup>
+</Project>

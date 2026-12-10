@@ -3,7 +3,7 @@ import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { platformIntents } from "@/client/applicationClient";
 import { useAppLabels } from "@/hooks/useAppLabels";
-import unicodeLicense from "../../../PrayAdFree.Core/Resources/Geo/unicode-license.txt?raw";
+import unicodeLicense from "../../../WithinPrayer.Core/Resources/Geo/unicode-license.txt?raw";
 
 export const Route = createFileRoute("/settings/credits")({ component: CreditsPage });
 

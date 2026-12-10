@@ -1,6 +1,6 @@
 # Third-party credits and notices
 
-Prayer Companion / Pray Ad Free uses open-source libraries, fonts, icons, and other third-party material. Those components remain the property of their respective copyright holders and are governed by their own licenses.
+Prayer Companion / Within Prayer uses open-source libraries, fonts, icons, and other third-party material. Those components remain the property of their respective copyright holders and are governed by their own licenses.
 
 This file is an attribution and compliance index for the project's direct dependencies and bundled assets. It is not a replacement for the complete license text supplied by each upstream project, and downstream distributors should preserve the complete notices shipped with the dependency packages they redistribute.
 
@@ -56,7 +56,7 @@ There is also an additional root-level adhan MP3 whose filename references the r
 
 ## Project attribution is separate
 
-The open-source credits above do not replace the attribution requirement for Prayer Companion / Pray Ad Free project-authored material. See [ATTRIBUTION.md](ATTRIBUTION.md).
+The open-source credits above do not replace the attribution requirement for Prayer Companion / Within Prayer project-authored material. See [ATTRIBUTION.md](ATTRIBUTION.md).
 
 ## Keeping this file current
 

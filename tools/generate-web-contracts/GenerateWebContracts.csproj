@@ -7,6 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\PrayAdFree.Core\PrayAdFree.Core.csproj" />
+    <ProjectReference Include="..\..\WithinPrayer.Core\WithinPrayer.Core.csproj" />
   </ItemGroup>
 </Project>
