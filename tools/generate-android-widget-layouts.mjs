@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const RES = join(ROOT, "PrayAdFree", "Platforms", "Android", "Resources");
+const RES = join(ROOT, "WithinPrayer", "Platforms", "Android", "Resources");
 const I18N = join(ROOT, "Pray.web", "src", "i18n");
 
 // Dark theme defaults (the app's .dark palette); light theme and accent are set at runtime.

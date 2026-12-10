@@ -164,7 +164,7 @@ v1 behaviour (to be revisited after real use — the person asked to decide the 
 
 ## 10. Data model (Core)
 
-Qada math lives in `PrayAdFree.Core` (Core is the source of truth; React only presents). Follow the `TasbihService` pattern: a `QadaService` with `Execute(method, payload, language)`, persisted through the settings service, exposed via `WebCoreRpcDispatcher` and the generated contract.
+Qada math lives in `WithinPrayer.Core` (Core is the source of truth; React only presents). Follow the `TasbihService` pattern: a `QadaService` with `Execute(method, payload, language)`, persisted through the settings service, exposed via `WebCoreRpcDispatcher` and the generated contract.
 
 ```csharp
 enum QadaPrayer { Fajr, Dhuhr, Asr, Maghrib, Isha, Witr }
@@ -247,7 +247,7 @@ Heatmap, forecasting, milestones, backup & restore, today-missed link (if a dail
 
 ## 14. v1 as built (2026-12-02)
 
-- Core: `QadaService` + `QadaSettings` (in `AppSettings.Qada`), wired into the browser (`WebCoreRpcDispatcher`) and native (`WebAppRpcHandler`) dispatchers and the generated contract. Tests: `PrayAdFree.Tests/Web/QadaTests.cs`.
+- Core: `QadaService` + `QadaSettings` (in `AppSettings.Qada`), wired into the browser (`WebCoreRpcDispatcher`) and native (`WebAppRpcHandler`) dispatchers and the generated contract. Tests: `WithinPrayer.Tests/Web/QadaTests.cs`.
 - Web: `Pray.web/src/domains/qada/qadaClient.ts` and the `/qada` route, added as a navigation tab between Tasbih and Settings.
 - Taps of one local day are merged into one ledger entry; undo subtracts exactly the tapped counts.
 - Owed figures are withheld from the projection itself in quiet mode.
@@ -266,7 +266,7 @@ Heatmap, forecasting, milestones, backup & restore, today-missed link (if a dail
 - **Forecast**: after 14 days of history, a finish range (month to month) from the 14- and 30-day pace. Hidden in quiet mode, when nothing is left, with no recent pace, or beyond 100 years.
 - **Heatmap**: the last 26 weeks of prayers made up per day. Shades only show what was done; empty days are neutral.
 - **Backup & restore** (`qada.export`, `qada.previewBackup`, `qada.importBackup`): a strict versioned JSON file (`prayadfree.qada` v1), saved as a file or copied as text. Restore always previews first (backup vs now), replaces everything, and can be undone right after. Any damage gives one clear error and changes nothing. Reminders are an optional field, so older backups still restore.
-- **Reminders** (`qada.setReminders`): up to 3, each at a fixed time or 0–240 minutes after a prayer. They use a soft, padded double-knock sound (`PrayAdFree/Resources/Raw/NotifySounds/qada_soft_knock.wav`, never the adhan or music), and work even with adhan off. Android plays it through its own channel `qada_reminder_knock_v1` (res/raw), iOS from the app bundle, Windows plays it itself next to a muted toast, and the browser fetches `sounds/qada_soft_knock.wav`. Core (`QadaService.ReminderAlerts`) skips rest days, skips today once the plan is done, and stops once everything is made up. The text never mentions counts. Native: `LocalNotificationScheduler` group 7; rescheduling follows `QadaService.ReminderScheduleKey`, which changes only when reminders, rest days, "today's plan is done" or "all made up" change (part of `AppSettingsFingerprint.PrayerSchedule`). Browser: `alerts.getUpcoming` includes them (`soundId adhan_silent`) and they fire only while the app is open. A fixed time follows the device clock on native and the location clock in the browser; these differ only for a manual city in another time zone.
+- **Reminders** (`qada.setReminders`): up to 3, each at a fixed time or 0–240 minutes after a prayer. They use a soft, padded double-knock sound (`WithinPrayer/Resources/Raw/NotifySounds/qada_soft_knock.wav`, never the adhan or music), and work even with adhan off. Android plays it through its own channel `qada_reminder_knock_v1` (res/raw), iOS from the app bundle, Windows plays it itself next to a muted toast, and the browser fetches `sounds/qada_soft_knock.wav`. Core (`QadaService.ReminderAlerts`) skips rest days, skips today once the plan is done, and stops once everything is made up. The text never mentions counts. Native: `LocalNotificationScheduler` group 7; rescheduling follows `QadaService.ReminderScheduleKey`, which changes only when reminders, rest days, "today's plan is done" or "all made up" change (part of `AppSettingsFingerprint.PrayerSchedule`). Browser: `alerts.getUpcoming` includes them (`soundId adhan_silent`) and they fire only while the app is open. A fixed time follows the device clock on native and the location clock in the browser; these differ only for a manual city in another time zone.
 - Save errors also show inside the Plan and Reminders cards, next to the button.
 - Settings → Notifications has a "Test qada reminder" button (`notification.testQada`): the real reminder (channel, knock, wording) shown now.
 - Native rescheduling has two gates (`AppSettingsFingerprint.PrayerSchedule` and `TodayApplicationService.ShouldScheduleNotifications`); both include `QadaService.ReminderScheduleKey`, otherwise reminder changes waited for the next app start.

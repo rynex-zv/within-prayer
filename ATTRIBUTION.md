@@ -1,14 +1,14 @@
 # Attribution requirement
 
-Prayer Companion / Pray Ad Free is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), together with the attribution term below for project-authored material where the copyright holder is authorized to apply it.
+Prayer Companion / Within Prayer is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), together with the attribution term below for project-authored material where the copyright holder is authorized to apply it.
 
 This file does not modify the text of the GNU AGPL. It states an additional term under section 7(b) of AGPL-3.0.
 
 ## Required attribution
 
-When you copy, modify, redistribute, or publicly deploy a covered work that contains copyrightable material taken from project-authored portions of Prayer Companion / Pray Ad Free, preserve the following reasonable author attribution:
+When you copy, modify, redistribute, or publicly deploy a covered work that contains copyrightable material taken from project-authored portions of Prayer Companion / Within Prayer, preserve the following reasonable author attribution:
 
-> **Prayer Companion / Pray Ad Free — originally created by Rynex Akil (@rynex-zv).**  
+> **Prayer Companion / Within Prayer — originally created by Rynex Akil (@rynex-zv).**  
 > Source: https://github.com/rynex-zv/within-prayer
 
 The attribution must remain reasonably visible and accessible:

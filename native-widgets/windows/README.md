@@ -1,7 +1,7 @@
 # Windows native widgets
 
-`PrayAdFree.WidgetProvider` is the Windows 11 Widgets Board COM provider, shipped inside the PrayAdFree MSIX
-(`dotnet build PrayAdFree/PrayAdFree.csproj -c Release -f net10.0-windows10.0.19041.0 -p:WindowsPackaged=true`).
+`WithinPrayer.WidgetProvider` is the Windows 11 Widgets Board COM provider, shipped inside the WithinPrayer MSIX
+(`dotnet build WithinPrayer/WithinPrayer.csproj -c Release -f net10.0-windows10.0.19041.0 -p:WindowsPackaged=true`).
 
 - Each Board widget shows one widget profile: a built-in Home card or one the user made in Settings → Widgets.
   The Board's **Customize** opens a chooser (`WindowsBoardCardRenderer.RenderChooser`).

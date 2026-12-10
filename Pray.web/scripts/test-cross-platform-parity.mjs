@@ -5,8 +5,8 @@
 //
 // Usage (from Pray.web):
 //   1. npm run build, serve dist (any static server) at WEB_URL (default http://127.0.0.1:4173/)
-//   2. dotnet build ../PrayAdFree/PrayAdFree.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:PrayAutomation=true
-//   3. node scripts/test-cross-platform-parity.mjs [WEB_URL] [path-to-PrayAdFree.exe]
+//   2. dotnet build ../WithinPrayer/WithinPrayer.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:PrayAutomation=true
+//   3. node scripts/test-cross-platform-parity.mjs [WEB_URL] [path-to-WithinPrayer.exe]
 // The Windows run uses the isolated automation data folder; its settings file is backed up and restored.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import { chromium } from "playwright-core";
 
 const webUrl = process.argv[2] ?? "http://127.0.0.1:4173/";
 const root = resolve(process.cwd(), "..");
-const exe = process.argv[3] ?? resolve(root, "PrayAdFree", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "PrayAdFree.exe");
+const exe = process.argv[3] ?? resolve(root, "WithinPrayer", "bin", "Debug", "net10.0-windows10.0.19041.0", "win-x64", "WithinPrayer.exe");
 const port = 9334;
 const automationState = join(process.env.LOCALAPPDATA ?? "", "User Name", "com.rynex.withinprayer", "Data", "AutomationState");
 const out = resolve(process.cwd(), "automation-results", "parity");

@@ -8,7 +8,7 @@ Scope: how the app *runs* — boot sequence, backend selection, RPC, state/revis
 
 ## TL;DR — the root causes
 
-1. **There are two backends, not one.** Web runs `PrayAdFree.Core/Services/WebCoreRpcDispatcher.cs` (1,275 lines) via WASM. Android/Windows run `PrayAdFree/Services/WebAppRpcHandler.cs` (2,640 lines) + `TodayWebRpcHandler` + `TodayApplicationService` etc. Same method names, different code, different behavior. `docs/ARCHITECTURE.md` says "Core is the source of truth"; at runtime it is not. **This is the main cause of "not consistent".**
+1. **There are two backends, not one.** Web runs `WithinPrayer.Core/Services/WebCoreRpcDispatcher.cs` (1,275 lines) via WASM. Android/Windows run `WithinPrayer/Services/WebAppRpcHandler.cs` (2,640 lines) + `TodayWebRpcHandler` + `TodayApplicationService` etc. Same method names, different code, different behavior. `docs/ARCHITECTURE.md` says "Core is the source of truth"; at runtime it is not. **This is the main cause of "not consistent".**
 2. **The client and server use two unrelated revision counters, and the client mixes them.** That drops real server updates and makes "not modified" responses wrong. **Second cause of "not consistent"** and a cause of stale screens.
 3. **Time-based data is cached as if it only changed when something is saved**, so after each prayer time passes, the Today screen enters a **refresh loop that runs every second**. On native, each pass recalculates the month and reschedules every notification.
 4. **Every call is slow by design:** web sends the *whole app state* through WASM and back on every call (then writes all of it to IndexedDB). Native sends each call through a one-at-a-time lock and the UI thread, and every call creates 3–5 extra trace messages back to native.
@@ -84,7 +84,7 @@ This runs **every second** (`setNow` interval). `refresh` = `today.refresh` comm
 
 ## 6. Build/dev setup that causes inconsistency
 
-- **`npm run dev` loads an old Core.** The Vite dev server serves `Pray.web/wasm/` (`PrayAdFree.Core.4bebxws2yf.wasm`, Jul 9, 126 KB). The production build uses `PrayAdFree.WebBridge/bin/Release/.../publish` (`9cd6m32ypp`, Aug 28, 950 KB). Neither matches the current Core source (modified today). So dev web ≠ prod web ≠ native.
+- **`npm run dev` loads an old Core.** The Vite dev server serves `Pray.web/wasm/` (`WithinPrayer.Core.4bebxws2yf.wasm`, Jul 9, 126 KB). The production build uses `WithinPrayer.WebBridge/bin/Release/.../publish` (`9cd6m32ypp`, Aug 28, 950 KB). Neither matches the current Core source (modified today). So dev web ≠ prod web ≠ native.
 - Old hashed files pile up in `wasm/_framework` (546 files, several generations).
 - Two React apps: root `src/` (5,244 lines, older Lovable copy) and `Pray.web/src/` (the real one). `lovable.toml` points at `Pray.web/src`, so root `src/` is dead and misleading.
 - `Pray.web/dist/downloads` is **1.7 GB** of APK/EXE inside the web output folder.

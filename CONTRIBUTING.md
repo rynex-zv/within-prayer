@@ -1,6 +1,6 @@
 # Contributing to Prayer Companion
 
-Thanks for your interest in improving Prayer Companion / Pray Ad Free.
+Thanks for your interest in improving Prayer Companion / Within Prayer.
 
 ## Contribution policy
 

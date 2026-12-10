@@ -179,13 +179,13 @@ function run(command, commandArgs) {
 }
 
 if (!phone) {
-  await run('dotnet', ['publish', '../PrayAdFree.WebBridge/PrayAdFree.WebBridge.csproj', '-c', 'Release']);
+  await run('dotnet', ['publish', '../WithinPrayer.WebBridge/WithinPrayer.WebBridge.csproj', '-c', 'Release']);
 }
 
 await run('vite', ['build', ...(phone ? ['--mode', 'phone'] : [])]);
 await cp(resolve(process.cwd(), 'web.config'), resolve(process.cwd(), 'dist', 'web.config'));
 if (!phone) {
-  const wasmPublishRoot = resolve(process.cwd(), '..', 'PrayAdFree.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
+  const wasmPublishRoot = resolve(process.cwd(), '..', 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
   const wasmDistRoot = resolve(process.cwd(), 'dist', 'wasm', '_framework');
   await rm(resolve(process.cwd(), 'dist', 'wasm'), { recursive: true, force: true });
   await cp(wasmPublishRoot, wasmDistRoot, { recursive: true });

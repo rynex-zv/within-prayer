@@ -1,21 +1,21 @@
-<!-- Development-only registration fragment. Merge into the signed PrayAdFree MSIX only after package upgrade/migration acceptance succeeds. -->
+<!-- Development-only registration fragment. Merge into the signed WithinPrayer MSIX only after package upgrade/migration acceptance succeeds. -->
 <Extensions xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
             xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10">
   <com:Extension Category="windows.comServer">
     <com:ComServer>
-      <com:ExeServer Executable="WidgetProvider\PrayAdFree.WidgetProvider.exe" DisplayName="Within Prayer Widget Provider">
+      <com:ExeServer Executable="WidgetProvider\WithinPrayer.WidgetProvider.exe" DisplayName="Within Prayer Widget Provider">
         <com:Class Id="9d71dc86-64bb-48d2-a842-9df78ddf86f7" DisplayName="Within Prayer Widget Provider" />
       </com:ExeServer>
     </com:ComServer>
   </com:Extension>
   <uap3:Extension Category="windows.appExtension">
-    <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Within Prayer" Id="PrayAdFreeWidgets" PublicFolder="Public">
+    <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Within Prayer" Id="WithinPrayerWidgets" PublicFolder="Public">
       <uap3:Properties>
         <WidgetProvider>
           <ProviderIcons><Icon Path="Assets\Square44x44Logo.png" /></ProviderIcons>
           <Activation><CreateInstance ClassId="9d71dc86-64bb-48d2-a842-9df78ddf86f7" /></Activation>
           <Definitions>
-            <Definition Id="PrayAdFree_Widget" DisplayName="Within Prayer" Description="Prayer, fasting, Tasbih, date, and Qibla profiles" AllowMultiple="true" IsCustomizable="true">
+            <Definition Id="WithinPrayer_Widget" DisplayName="Within Prayer" Description="Prayer, fasting, Tasbih, date, and Qibla profiles" AllowMultiple="true" IsCustomizable="true">
               <Capabilities><Capability><Size Name="small" /></Capability><Capability><Size Name="medium" /></Capability><Capability><Size Name="large" /></Capability></Capabilities>
               <ThemeResources><Icons><Icon Path="Assets\Square44x44Logo.png" /></Icons><Screenshots><Screenshot Path="Assets\Square310x310Logo.png" DisplayAltText="Within Prayer widget preview" /></Screenshots></ThemeResources>
             </Definition>

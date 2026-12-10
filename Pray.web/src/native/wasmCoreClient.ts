@@ -52,7 +52,7 @@ async function loadWasmCore(): Promise<StatefulWasmCall | undefined> {
         const runtime = await mod.dotnet.create();
         const config = runtime.getConfig();
         const exports = await runtime.getAssemblyExports(config.mainAssemblyName);
-        const bridge = (((exports.PrayAdFree as Record<string, unknown>)?.WebBridge as Record<string, unknown>)?.WebRpcBridge as Record<string, unknown>);
+        const bridge = (((exports.WithinPrayer as Record<string, unknown>)?.WebBridge as Record<string, unknown>)?.WebRpcBridge as Record<string, unknown>);
         const call = bridge?.CallWithState as StatefulWasmCall | undefined;
         if (typeof call !== "function") {
           throw new Error("The shared calculation engine did not expose its RPC entry point.");

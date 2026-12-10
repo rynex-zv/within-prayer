@@ -1,0 +1,3320 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-01",
+  "policy": "Every bundled country has an explicit automatic method. Preserve established country presets; use the documented Muslim World League convention for remaining countries with global-authority scope, never describe it as national adoption. Country selection is not timetable certification. User-selected methods, madhhab, high-latitude rules and offsets remain authoritative. No runtime network dependency or neighbouring-country inference.",
+  "sources": [
+    {
+      "id": "existing-configuration",
+      "publisher": "Existing repository configuration",
+      "url": null,
+      "reference": "WithinPrayer.Core/Services/MethodResolver.cs at 3ea912a43690bff7ca8fc12d33b1d589178e9b1c",
+      "scope": "Existing automatic mappings retained for compatibility; no new religious or official verification is claimed."
+    },
+    {
+      "id": "sy-mow-mwl-2025",
+      "publisher": "Syrian Ministry of Awqaf, announcement published by SANA",
+      "url": "https://sana.sy/uncategorized/2194359/",
+      "publishedOn": "2025-02-28",
+      "scope": "Identifies Muslim World League as the adopted named convention. Does not specify all per-prayer offsets, rounding, city coordinates or high-latitude rules."
+    },
+    {
+      "id": "sy-aleppo-muharram-1447",
+      "publisher": "Aleppo Directorate of Awqaf",
+      "url": "https://t.me/awqaf_aleppo/19",
+      "scope": "Official Aleppo timetable for 2025-06-26 through 2025-07-25. City-specific reference, not a nationwide minute-accuracy certification."
+    },
+    {
+      "id": "my-subuh-2019",
+      "publisher": "Jabatan Mufti Wilayah Persekutuan",
+      "url": "https://muftiwp.gov.my/index.php?Itemid=408&catid=82&id=3858%3Abayan-linnas-khas-isu-tambahan-waktu-8-minit-bagi-permulaan-azan-subuh-dan-hukum-solat-subuh-sebelum-masuk-waktu&lang=ms&option=com_content&view=article",
+      "scope": "Documents the 2019 decision to use an 18-degree Fajr parameter. The shared JAKIM engine/display preset was corrected accordingly; timetable-level precision remains unvalidated."
+    },
+    {
+      "id": "mwl-worldwide",
+      "publisher": "Muslim World League",
+      "url": "https://themwl.org/ar/jdwl-awqat-alslat",
+      "scope": "Official worldwide prayer-time service. Supports use of a global religious reference; does not establish national adoption or exact equivalence between this engine and the portal."
+    },
+    {
+      "id": "praytimes-conventions",
+      "publisher": "PrayTimes",
+      "url": "https://praytimes.org/docs/calculation",
+      "scope": "Published numerical definitions of MWL 18/17, ISNA 15/15, Karachi 18/18 and Tehran 17.7/14. Software reference for parameters, not a religious endorsement."
+    },
+    {
+      "id": "fcna-fajr-isha",
+      "publisher": "Fiqh Council of North America",
+      "url": "https://fiqhcouncil.org/the-suggested-calculation-method-for-fajr-and-isha/",
+      "scope": "Recommends Fajr/Isha 15/15 in USA and 13/13 in Canada. Does not certify a complete national timetable."
+    },
+    {
+      "id": "id-kemenag-subuh",
+      "publisher": "Kementerian Agama Republik Indonesia",
+      "url": "https://kemenag.go.id/nasional/kriteria-waktu-subuh-20-derajat-benar-secara-fikih-dan-sains-qq3pfh",
+      "scope": "Official explanation of the 20-degree Fajr criterion; no claim that all local margins are reproduced."
+    },
+    {
+      "id": "tr-diyanet-imsak",
+      "publisher": "Diyanet",
+      "url": "https://www.diyanet.gov.tr/icerik/7686",
+      "scope": "Official explanation of the 18-degree dawn criterion. Existing preset does not reproduce all Diyanet temkin and high-latitude rules."
+    },
+    {
+      "id": "sg-muis-timetable",
+      "publisher": "MUIS / Singapore Government",
+      "url": "https://data.gov.sg/datasets?query=muis&resultId=d_d441e7242e78efc566024dd5b0d9829c",
+      "scope": "Official 2026 Singapore timetable. Singapore preset is a calculated convention; published timetable has not been certified equivalent."
+    },
+    {
+      "id": "ir-calendar-centre",
+      "publisher": "University of Tehran Calendar Centre",
+      "url": "https://calendar.ut.ac.ir/",
+      "scope": "Publishes Iranian calendars and prayer times. Tehran convention parameters are documented separately by PrayTimes; no nationwide minute-equivalence claim."
+    },
+    {
+      "id": "ma-habous-timetable",
+      "publisher": "Moroccan Ministry of Habous",
+      "url": "https://habous.gov.ma/prieres/horaire_hijri_2.php?ville=22",
+      "scope": "Official city-specific timetable reference; existing Morocco preset is not certified equivalent."
+    }
+  ],
+  "countries": [
+    {
+      "countryCode": "AD",
+      "countryName": "Andorra",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AE",
+      "countryName": "United Arab Emirates",
+      "method": "Dubai",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "AF",
+      "countryName": "Afghanistan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AG",
+      "countryName": "Antigua and Barbuda",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AI",
+      "countryName": "Anguilla",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AL",
+      "countryName": "Albania",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AM",
+      "countryName": "Armenia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AN",
+      "countryName": "Netherlands Antilles",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AO",
+      "countryName": "Angola",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AQ",
+      "countryName": "Antarctica",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AR",
+      "countryName": "Argentina",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AS",
+      "countryName": "American Samoa",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AT",
+      "countryName": "Austria",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AU",
+      "countryName": "Australia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AW",
+      "countryName": "Aruba",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AX",
+      "countryName": "Aland Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "AZ",
+      "countryName": "Azerbaijan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BA",
+      "countryName": "Bosnia and Herzegovina",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BB",
+      "countryName": "Barbados",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BD",
+      "countryName": "Bangladesh",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BE",
+      "countryName": "Belgium",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BF",
+      "countryName": "Burkina Faso",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BG",
+      "countryName": "Bulgaria",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BH",
+      "countryName": "Bahrain",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BI",
+      "countryName": "Burundi",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BJ",
+      "countryName": "Benin",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BL",
+      "countryName": "Saint Barthelemy",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BM",
+      "countryName": "Bermuda",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BN",
+      "countryName": "Brunei",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BO",
+      "countryName": "Bolivia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BQ",
+      "countryName": "Bonaire, Saint Eustatius and Saba ",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BR",
+      "countryName": "Brazil",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BS",
+      "countryName": "Bahamas",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BT",
+      "countryName": "Bhutan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BV",
+      "countryName": "Bouvet Island",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BW",
+      "countryName": "Botswana",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BY",
+      "countryName": "Belarus",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "BZ",
+      "countryName": "Belize",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CA",
+      "countryName": "Canada",
+      "method": "FcnaCanada",
+      "autoEnabled": true,
+      "evidenceStatus": "authority_parameters_identified",
+      "sourceIds": [
+        "fcna-fajr-isha"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "13/13 per FCNA recommendation for Canada; explicit ISNA selections remain 15/15."
+    },
+    {
+      "countryCode": "CC",
+      "countryName": "Cocos Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CD",
+      "countryName": "Democratic Republic of the Congo",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CF",
+      "countryName": "Central African Republic",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CG",
+      "countryName": "Republic of the Congo",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CH",
+      "countryName": "Switzerland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CI",
+      "countryName": "Ivory Coast",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CK",
+      "countryName": "Cook Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CL",
+      "countryName": "Chile",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CM",
+      "countryName": "Cameroon",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CN",
+      "countryName": "China",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CO",
+      "countryName": "Colombia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CR",
+      "countryName": "Costa Rica",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CS",
+      "countryName": "Serbia and Montenegro",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CU",
+      "countryName": "Cuba",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CV",
+      "countryName": "Cabo Verde",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CW",
+      "countryName": "Curacao",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CX",
+      "countryName": "Christmas Island",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CY",
+      "countryName": "Cyprus",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "CZ",
+      "countryName": "Czechia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "DE",
+      "countryName": "Germany",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "DJ",
+      "countryName": "Djibouti",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "DK",
+      "countryName": "Denmark",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "DM",
+      "countryName": "Dominica",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "DO",
+      "countryName": "Dominican Republic",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "DZ",
+      "countryName": "Algeria",
+      "method": "Algeria",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EC",
+      "countryName": "Ecuador",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "EE",
+      "countryName": "Estonia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "EG",
+      "countryName": "Egypt",
+      "method": "Egypt",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "EH",
+      "countryName": "Western Sahara",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ER",
+      "countryName": "Eritrea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ES",
+      "countryName": "Spain",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ET",
+      "countryName": "Ethiopia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FI",
+      "countryName": "Finland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FJ",
+      "countryName": "Fiji",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FK",
+      "countryName": "Falkland Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FM",
+      "countryName": "Micronesia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FO",
+      "countryName": "Faroe Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "FR",
+      "countryName": "France",
+      "method": "France",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GA",
+      "countryName": "Gabon",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GB",
+      "countryName": "United Kingdom",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "GD",
+      "countryName": "Grenada",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GE",
+      "countryName": "Georgia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GF",
+      "countryName": "French Guiana",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GG",
+      "countryName": "Guernsey",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GH",
+      "countryName": "Ghana",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GI",
+      "countryName": "Gibraltar",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GL",
+      "countryName": "Greenland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GM",
+      "countryName": "Gambia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GN",
+      "countryName": "Guinea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GP",
+      "countryName": "Guadeloupe",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GQ",
+      "countryName": "Equatorial Guinea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GR",
+      "countryName": "Greece",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GS",
+      "countryName": "South Georgia and the South Sandwich Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GT",
+      "countryName": "Guatemala",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GU",
+      "countryName": "Guam",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GW",
+      "countryName": "Guinea-Bissau",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "GY",
+      "countryName": "Guyana",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HK",
+      "countryName": "Hong Kong",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HM",
+      "countryName": "Heard Island and McDonald Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HN",
+      "countryName": "Honduras",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HR",
+      "countryName": "Croatia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HT",
+      "countryName": "Haiti",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "HU",
+      "countryName": "Hungary",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ID",
+      "countryName": "Indonesia",
+      "method": "Kemenag",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration",
+        "id-kemenag-subuh"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IE",
+      "countryName": "Ireland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "IL",
+      "countryName": "Israel",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "IM",
+      "countryName": "Isle of Man",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "IN",
+      "countryName": "India",
+      "method": "Karachi",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IO",
+      "countryName": "British Indian Ocean Territory",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "IQ",
+      "countryName": "Iraq",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "IR",
+      "countryName": "Iran",
+      "method": "Tehran",
+      "autoEnabled": true,
+      "evidenceStatus": "named_country_convention",
+      "sourceIds": [
+        "ir-calendar-centre",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Tehran convention includes Maghrib solar depression, not sunset; individual religious-method selection is preserved."
+    },
+    {
+      "countryCode": "IS",
+      "countryName": "Iceland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "IT",
+      "countryName": "Italy",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "JE",
+      "countryName": "Jersey",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "JM",
+      "countryName": "Jamaica",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "JO",
+      "countryName": "Jordan",
+      "method": "Jordan",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "JP",
+      "countryName": "Japan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KE",
+      "countryName": "Kenya",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KG",
+      "countryName": "Kyrgyzstan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KH",
+      "countryName": "Cambodia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KI",
+      "countryName": "Kiribati",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KM",
+      "countryName": "Comoros",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KN",
+      "countryName": "Saint Kitts and Nevis",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KP",
+      "countryName": "North Korea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KR",
+      "countryName": "South Korea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KW",
+      "countryName": "Kuwait",
+      "method": "Kuwait",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "KY",
+      "countryName": "Cayman Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "KZ",
+      "countryName": "Kazakhstan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LA",
+      "countryName": "Laos",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LB",
+      "countryName": "Lebanon",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LC",
+      "countryName": "Saint Lucia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LI",
+      "countryName": "Liechtenstein",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LK",
+      "countryName": "Sri Lanka",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LR",
+      "countryName": "Liberia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LS",
+      "countryName": "Lesotho",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LT",
+      "countryName": "Lithuania",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LU",
+      "countryName": "Luxembourg",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LV",
+      "countryName": "Latvia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "LY",
+      "countryName": "Libya",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MA",
+      "countryName": "Morocco",
+      "method": "Morocco",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration",
+        "ma-habous-timetable"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "MC",
+      "countryName": "Monaco",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MD",
+      "countryName": "Moldova",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ME",
+      "countryName": "Montenegro",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MF",
+      "countryName": "Saint Martin",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MG",
+      "countryName": "Madagascar",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MH",
+      "countryName": "Marshall Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MK",
+      "countryName": "North Macedonia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ML",
+      "countryName": "Mali",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MM",
+      "countryName": "Myanmar",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MN",
+      "countryName": "Mongolia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MO",
+      "countryName": "Macao",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MP",
+      "countryName": "Northern Mariana Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MQ",
+      "countryName": "Martinique",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MR",
+      "countryName": "Mauritania",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MS",
+      "countryName": "Montserrat",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MT",
+      "countryName": "Malta",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MU",
+      "countryName": "Mauritius",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MV",
+      "countryName": "Maldives",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MW",
+      "countryName": "Malawi",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MX",
+      "countryName": "Mexico",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "MY",
+      "countryName": "Malaysia",
+      "method": "Jakim",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration",
+        "my-subuh-2019"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "The inherited JAKIM binding is retained. The Fajr parameter has been corrected from 20 to 18 degrees using the Malaysian 2019 official decision. This parameter correction is not a nationwide minute-for-minute timetable certification."
+    },
+    {
+      "countryCode": "MZ",
+      "countryName": "Mozambique",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NA",
+      "countryName": "Namibia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NC",
+      "countryName": "New Caledonia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NE",
+      "countryName": "Niger",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NF",
+      "countryName": "Norfolk Island",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NG",
+      "countryName": "Nigeria",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NI",
+      "countryName": "Nicaragua",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NL",
+      "countryName": "The Netherlands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "NO",
+      "countryName": "Norway",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NP",
+      "countryName": "Nepal",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NR",
+      "countryName": "Nauru",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NU",
+      "countryName": "Niue",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "NZ",
+      "countryName": "New Zealand",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "OM",
+      "countryName": "Oman",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PA",
+      "countryName": "Panama",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PE",
+      "countryName": "Peru",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PF",
+      "countryName": "French Polynesia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PG",
+      "countryName": "Papua New Guinea",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PH",
+      "countryName": "Philippines",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PK",
+      "countryName": "Pakistan",
+      "method": "Karachi",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PL",
+      "countryName": "Poland",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PM",
+      "countryName": "Saint Pierre and Miquelon",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PN",
+      "countryName": "Pitcairn",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PR",
+      "countryName": "Puerto Rico",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PS",
+      "countryName": "Palestinian Territory",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PT",
+      "countryName": "Portugal",
+      "method": "Portugal",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "PW",
+      "countryName": "Palau",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "PY",
+      "countryName": "Paraguay",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "QA",
+      "countryName": "Qatar",
+      "method": "Qatar",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RE",
+      "countryName": "Reunion",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "RO",
+      "countryName": "Romania",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "RS",
+      "countryName": "Serbia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "RU",
+      "countryName": "Russia",
+      "method": "Russia",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "RW",
+      "countryName": "Rwanda",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SA",
+      "countryName": "Saudi Arabia",
+      "method": "UmmAlQura",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "SB",
+      "countryName": "Solomon Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SC",
+      "countryName": "Seychelles",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SD",
+      "countryName": "Sudan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SE",
+      "countryName": "Sweden",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SG",
+      "countryName": "Singapore",
+      "method": "Singapore",
+      "autoEnabled": true,
+      "evidenceStatus": "named_country_convention",
+      "sourceIds": [
+        "sg-muis-timetable",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Calculated Singapore convention; not a certified reproduction of the MUIS timetable."
+    },
+    {
+      "countryCode": "SH",
+      "countryName": "Saint Helena",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SI",
+      "countryName": "Slovenia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SJ",
+      "countryName": "Svalbard and Jan Mayen",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SK",
+      "countryName": "Slovakia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SL",
+      "countryName": "Sierra Leone",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SM",
+      "countryName": "San Marino",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SN",
+      "countryName": "Senegal",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SO",
+      "countryName": "Somalia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SR",
+      "countryName": "Suriname",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SS",
+      "countryName": "South Sudan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ST",
+      "countryName": "Sao Tome and Principe",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SV",
+      "countryName": "El Salvador",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SX",
+      "countryName": "Sint Maarten",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "SY",
+      "countryName": "Syria",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "authority_method_identified",
+      "sourceIds": [
+        "sy-mow-mwl-2025",
+        "sy-aleppo-muharram-1447",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "known_city_timetable_differences",
+      "note": "Ministry adoption identifies MWL. Aleppo samples differ by up to three minutes; do not infer national offsets from these samples."
+    },
+    {
+      "countryCode": "SZ",
+      "countryName": "Eswatini",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TC",
+      "countryName": "Turks and Caicos Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TD",
+      "countryName": "Chad",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TF",
+      "countryName": "French Southern Territories",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TG",
+      "countryName": "Togo",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TH",
+      "countryName": "Thailand",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TJ",
+      "countryName": "Tajikistan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TK",
+      "countryName": "Tokelau",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TL",
+      "countryName": "Timor Leste",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TM",
+      "countryName": "Turkmenistan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TN",
+      "countryName": "Tunisia",
+      "method": "Tunisia",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TO",
+      "countryName": "Tonga",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TR",
+      "countryName": "Turkey",
+      "method": "Turkey",
+      "autoEnabled": true,
+      "evidenceStatus": "inherited_not_revalidated",
+      "sourceIds": [
+        "existing-configuration",
+        "tr-diyanet-imsak"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "TT",
+      "countryName": "Trinidad and Tobago",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TV",
+      "countryName": "Tuvalu",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TW",
+      "countryName": "Taiwan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "TZ",
+      "countryName": "Tanzania",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "UA",
+      "countryName": "Ukraine",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "UG",
+      "countryName": "Uganda",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "UM",
+      "countryName": "United States Minor Outlying Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "US",
+      "countryName": "United States",
+      "method": "Isna",
+      "autoEnabled": true,
+      "evidenceStatus": "authority_parameters_identified",
+      "sourceIds": [
+        "fcna-fajr-isha"
+      ],
+      "timetableValidation": "not_validated"
+    },
+    {
+      "countryCode": "UY",
+      "countryName": "Uruguay",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "UZ",
+      "countryName": "Uzbekistan",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VA",
+      "countryName": "Vatican",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VC",
+      "countryName": "Saint Vincent and the Grenadines",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VE",
+      "countryName": "Venezuela",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VG",
+      "countryName": "British Virgin Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VI",
+      "countryName": "U.S. Virgin Islands",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VN",
+      "countryName": "Vietnam",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "VU",
+      "countryName": "Vanuatu",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "WF",
+      "countryName": "Wallis and Futuna",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "WS",
+      "countryName": "Samoa",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "XK",
+      "countryName": "Kosovo",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "YE",
+      "countryName": "Yemen",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "YT",
+      "countryName": "Mayotte",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ZA",
+      "countryName": "South Africa",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ZM",
+      "countryName": "Zambia",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    },
+    {
+      "countryCode": "ZW",
+      "countryName": "Zimbabwe",
+      "method": "MuslimWorldLeague",
+      "autoEnabled": true,
+      "evidenceStatus": "global_authority_convention",
+      "sourceIds": [
+        "mwl-worldwide",
+        "praytimes-conventions"
+      ],
+      "timetableValidation": "not_validated",
+      "note": "Explicit app choice of a worldwide religious convention; not a claim of national adoption. Local official timetables may differ."
+    }
+  ]
+}

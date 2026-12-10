@@ -36,7 +36,7 @@ def build():
                   countries=countries, timezones=timezones, regions=[''], rows=rows)
     data = json.dumps(result, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     assert len(data) < 300_000, f'Starter exceeds 300 KB: {len(data)}'
-    folder = ROOT / 'PrayAdFree.Core/Resources/Geo'
+    folder = ROOT / 'WithinPrayer.Core/Resources/Geo'
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'starter.json').write_bytes(data)
     metadata = dict(downloadedUtc=datetime.datetime.now(datetime.timezone.utc).isoformat(),

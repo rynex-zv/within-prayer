@@ -10,7 +10,7 @@ const baseUrl = live ? "https://pray.rynex.nl" : "http://127.0.0.1:4382";
 const out = resolve("../artifacts/prayer-country-audit", native ? "windows" : live ? "live" : "browser");
 mkdirSync(out, { recursive: true });
 const processHandle = live ? null : native
-  ? spawn(resolve("../PrayAdFree/bin/Debug/net10.0-windows10.0.19041.0/win-x64/PrayAdFree.exe"), [], {
+  ? spawn(resolve("../WithinPrayer/bin/Debug/net10.0-windows10.0.19041.0/win-x64/WithinPrayer.exe"), [], {
       windowsHide: true, stdio: "ignore", env: { ...process.env, PRAY_AUTOMATION: "true", PRAY_WEBVIEW2_DEBUG_PORT: "9942", PRAY_BRIDGE_TRACE: "false" } })
   : spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4382", "--strictPort"], { windowsHide: true, stdio: "ignore" });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
