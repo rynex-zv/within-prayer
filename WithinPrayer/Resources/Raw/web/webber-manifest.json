@@ -1,7 +1,7 @@
 {
-  "version": "950",
-  "displayVersion": "0.0.3.950",
-  "cacheVersion": "0.0.3.950",
+  "version": "952",
+  "displayVersion": "0.0.3.952",
+  "cacheVersion": "0.0.3.952",
   "minimumSupportedVersion": "0.0.3.0",
   "contractVersion": 7,
   "target": "phone",
@@ -301,7 +301,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "4cede52f99c855ce71acf1a70e0c6575d7322fb00a6d9be8a2b23fe83e7fa128"
+      "sha256": "1de6e647f4db716ac50ca083711761472e9389a7f306b16c3275afca9fe28206"
     }
   ]
 }
