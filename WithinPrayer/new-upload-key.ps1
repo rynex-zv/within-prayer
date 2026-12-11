@@ -1,3 +1,4 @@
+# ONLY when the upload key is lost: .signing\within-prayer-upload.p12 is the key Play knows.
 # Makes a new Google Play upload key for Within Prayer in .signing\ (kept out of git), with a password YOU choose.
 #   .signing\withinprayer-upload.jks     the key              -> back this up outside the project too
 #   .signing\upload-password.txt         its password         -> back this up too (password manager)
@@ -13,7 +14,7 @@ $certificate = Join-Path $dir "upload_certificate.pem"
 New-Item -ItemType Directory -Force $dir | Out-Null
 if (Test-Path $keystore) { throw "A key already exists: $keystore (move it away first; it may be the one Play knows)" }
 
-$keytool = Get-ChildItem "C:\Program Files\Eclipse Foundation\*\bin\keytool.exe", "C:\Program Files\Android\openjdk\*\bin\keytool.exe", "C:\Program Files\Microsoft\jdk*\bin\keytool.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+$keytool = Get-ChildItem "C:\Program Files\Android\openjdk\*\bin\keytool.exe", "C:\Program Files\Microsoft\jdk*\bin\keytool.exe", "C:\Program Files\Eclipse Foundation\*\bin\keytool.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $keytool) { throw "keytool.exe not found (install a JDK)" }
 
 function Read-Secret([string]$prompt) {
