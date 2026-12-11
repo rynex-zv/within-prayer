@@ -8,6 +8,11 @@
 			<meta-data android:name="androidx.profileinstaller.ProfileInstallerInitializer" tools:node="remove" />
 		</provider>
 	</application>
+	<!-- Target Android 17 (API 37). An app that targets an older version gets ACCESS_LOCAL_NETWORK granted by
+	     Android itself (shown as "Nearby devices" in the app's permissions), because it has INTERNET. The app
+	     never talks to the local network: every server it calls (pray.rynex.nl, api-app.rynex.nl, geo services)
+	     is public. Compiled against API 36; Android allows a target above the compile SDK. -->
+	<uses-sdk android:targetSdkVersion="37" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.BATTERY_STATS" />
 	<uses-permission android:name="android.permission.INTERNET" />
