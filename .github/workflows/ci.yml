@@ -58,7 +58,12 @@ jobs:
       - run: dotnet workload install maui
       # The runner image does not always have the newest Android platform (android.jar) the project targets.
       - name: Android SDK platform
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -t:InstallAndroidDependencies -f net10.0-android "-p:AndroidSdkDirectory=$env:ANDROID_SDK_ROOT" -p:AcceptAndroidSDKLicenses=True -p:SkipFrontendBuild=true
+        shell: pwsh
+        run: |
+          $sdkmanager = Join-Path $env:ANDROID_SDK_ROOT 'cmdline-tools\latest\bin\sdkmanager.bat'
+          (1..30 | ForEach-Object { 'y' }) | & $sdkmanager --licenses | Out-Null
+          & $sdkmanager --install 'platforms;android-37'
+          if (-not (Test-Path (Join-Path $env:ANDROID_SDK_ROOT 'platforms\android-37\android.jar'))) { throw 'android-37 platform missing after install' }
       - name: Android
         run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true
       - name: Windows
