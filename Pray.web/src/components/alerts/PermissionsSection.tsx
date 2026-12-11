@@ -19,7 +19,7 @@ export function PermissionsSection() {
   const { data, refresh } = useProjection<PermissionsSnapshot>("settings.getSnapshot", { section: "permissions" }, "settings.permissions");
   useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
   // Same order as the program sends with anything already granted at the end, decided when the list first shows.
-  const permissions = useFirstOrder(Array.isArray(data?.items) ? data.items : [], (item) => item.id,
+  const permissions = useFirstOrder(data && Array.isArray(data.items) ? data.items : [], (item) => item.id,
     (x, y) => Number(Boolean(x.isGranted)) - Number(Boolean(y.isGranted)));
   if (!data) return null;
   const alarmMode = data.alarmMode ?? { title: t("permissions"), status: t("status_error"), description: "" };
