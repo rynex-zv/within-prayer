@@ -958,7 +958,7 @@ public sealed class NativeAppBackend {
             if (OperatingSystem.IsWindows() && status == Microsoft.Maui.ApplicationModel.PermissionStatus.Unknown &&
                 ReadBool(payload, "allowPermissionPrompt", false)) {
                 status = await Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(
-                    Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>)
+                    Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<AppLocationPermission>)
                     .ConfigureAwait(false);
             }
             if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted) {

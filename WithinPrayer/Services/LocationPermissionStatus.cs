@@ -30,8 +30,8 @@ internal static class LocationPermissionStatus {
         }
 #endif
         return MainThread.IsMainThread
-            ? Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>()
-            : MainThread.InvokeOnMainThreadAsync(() => Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>());
+            ? Permissions.CheckStatusAsync<AppLocationPermission>()
+            : MainThread.InvokeOnMainThreadAsync(() => Permissions.CheckStatusAsync<AppLocationPermission>());
 #endif
     }
 }

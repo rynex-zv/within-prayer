@@ -90,21 +90,18 @@ public sealed class LocationProvider : ILocationProvider {
 
     private static Task<Location?> ReadLocationAsync(CancellationToken cancellationToken) {
 #if ANDROID
-        var context = global::Android.App.Application.Context;
-        if (context.CheckSelfPermission(global::Android.Manifest.Permission.AccessFineLocation) !=
-            global::Android.Content.PM.Permission.Granted) {
-            // Approximate access only: MAUI's location API would ask for precise access again.
-            return ReadApproximateLocationAsync(context, cancellationToken);
-        }
-#endif
+        // The app holds approximate location only (AppLocationPermission); MAUI's location API requires precise.
+        return ReadApproximateLocationAsync(global::Android.App.Application.Context, cancellationToken);
+#else
         var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10));
         return MainThread.IsMainThread
             ? Geolocation.GetLocationAsync(request, cancellationToken)
             : MainThread.InvokeOnMainThreadAsync(() => Geolocation.GetLocationAsync(request, cancellationToken));
+#endif
     }
 
 #if ANDROID
-    /// <summary>A fresh approximate fix from Android (11+); the newest fix any app left behind when none arrives.</summary>
+    /// <summary>A fresh approximate fix from Android; the newest fix any app left behind when none arrives.</summary>
     private static async Task<Location?> ReadApproximateLocationAsync(global::Android.Content.Context context, CancellationToken cancellationToken) {
         var fix = await Platforms.Android.AndroidCurrentLocation.GetAsync(context, TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false)
             ?? Platforms.Android.AndroidBackgroundLocation.GetLastKnownLocation(context);

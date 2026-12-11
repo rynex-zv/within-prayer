@@ -1,6 +1,6 @@
 {
   "email": "info@rynex.nl",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "en": {
     "title": "Privacy policy",
     "intro": "This policy describes how Within Prayer – Muslim Companion, published by Rynex, handles information in its native apps and web version.",
@@ -14,6 +14,10 @@
       {
         "heading": "Location, place search and maps",
         "body": "You can choose a city manually. Automatic location can use device or browser location services with permission, or estimate your location from your public IP using ipify, ipapi.co or ipwho.is. Online place search and reverse geocoding can send a place name or coordinates to Rynex’s place catalogue, Photon (komoot) or Nominatim (OpenStreetMap), depending on the operation. The interactive Qibla map loads OpenStreetMap tiles. These services receive your IP address as part of the network request. Map tile requests can indicate the area you are viewing."
+      },
+      {
+        "heading": "Location in the background (Android)",
+        "body": "On Android, if you choose “Allow all the time”, Within Prayer collects your approximate location (accurate to a few kilometres) even when the app is closed or not in use, so that adhan alarms and the prayer-time and Qibla widgets follow you when you travel. The app checks your location before and after each prayer time, after the phone restarts and when the time zone changes. It uses the location only to calculate prayer times and the Qibla direction on your device, and saves it only on your device. To show a place name, Android’s built-in geocoding service may receive the coordinates. Your location is never used for advertising, and it is never sold or shared. You can turn this off at any time in Android’s settings for the app, or by choosing a city manually."
       },
       {
         "heading": "Updates and network connections",
@@ -42,6 +46,10 @@
       {
         "heading": "الموقع والبحث عن الأماكن والخرائط",
         "body": "يمكنك اختيار مدينتك يدويًا. قد يستخدم تحديد الموقع التلقائي خدمة الموقع في الجهاز أو المتصفح بعد السماح بها، أو يقدّر موقعك من عنوان IP العام عبر ipify أو ipapi.co أو ipwho.is. عند البحث عن مكان عبر الإنترنت أو تحديد اسم مكان من إحداثياته، قد يُرسل اسم المكان أو إحداثياته إلى دليل الأماكن لدى Rynex أو Photon من komoot أو Nominatim من OpenStreetMap، حسب العملية. تحمل خريطة القبلة التفاعلية أجزاء الخريطة من OpenStreetMap. تتلقى هذه الخدمات عنوان IP ضمن طلب الشبكة، وقد تبين طلبات الخريطة المنطقة التي تعرضها."
+      },
+      {
+        "heading": "الموقع في الخلفية (أندرويد)",
+        "body": "على أندرويد، إذا اخترت «السماح طوال الوقت»، يجمع التطبيق موقعك التقريبي (بدقة بضعة كيلومترات) حتى عندما يكون التطبيق مغلقًا أو غير مستخدم، لكي تتبعك تنبيهات الأذان وأدوات مواقيت الصلاة والقبلة عند السفر. يتحقق التطبيق من موقعك قبل كل وقت صلاة وبعده، وبعد إعادة تشغيل الهاتف، وعند تغيّر المنطقة الزمنية. يستخدم التطبيق الموقع فقط لحساب مواقيت الصلاة واتجاه القبلة على جهازك، ويحفظه على جهازك فقط. لإظهار اسم المكان، قد تتلقى خدمة تحديد الأماكن المدمجة في أندرويد الإحداثيات. لا يُستخدم موقعك للإعلانات أبدًا، ولا يُباع ولا يُشارك. يمكنك إيقاف ذلك في أي وقت من إعدادات أندرويد للتطبيق، أو باختيار مدينتك يدويًا."
       },
       {
         "heading": "التحديثات والاتصالات عبر الإنترنت",

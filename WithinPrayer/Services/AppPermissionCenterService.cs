@@ -129,7 +129,7 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
         // Android asks for location while in use first; "Allow all the time" is a second step (on Android 11+ the
         // system opens its own location page for it).
         if (!await IsLocationGrantedAsync().ConfigureAwait(false)) {
-            await RequestOrOpenSettingsAsync<Permissions.LocationWhenInUse>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
+            await RequestOrOpenSettingsAsync<AppLocationPermission>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
             return;
         }
         if (IsBackgroundLocationSupported() && !IsBackgroundLocationGranted()) {
@@ -249,10 +249,10 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
 
     private static async Task ResolveLocationAsync() {
 #if ANDROID
-        await RequestOrOpenSettingsAsync<Permissions.LocationWhenInUse>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
+        await RequestOrOpenSettingsAsync<AppLocationPermission>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
 #else
         var status = await MainThread.InvokeOnMainThreadAsync(
-            Permissions.RequestAsync<Permissions.LocationWhenInUse>).ConfigureAwait(false);
+            Permissions.RequestAsync<AppLocationPermission>).ConfigureAwait(false);
         if (status == PermissionStatus.Granted) {
             return;
         }

@@ -163,12 +163,12 @@ public sealed class NotificationBootstrapper : INotificationBootstrapper {
                 return;
             }
 
-            var status = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>().ConfigureAwait(false);
+            var status = await Permissions.CheckStatusAsync<AppLocationPermission>().ConfigureAwait(false);
             _logger.LogEvent("LocationPermission", $"status_before:{status}|{reason}");
             var granted = status == PermissionStatus.Granted;
             if (status != PermissionStatus.Granted) {
                 var requestStatus = await MainThread.InvokeOnMainThreadAsync(
-                    Permissions.RequestAsync<Permissions.LocationWhenInUse>
+                    Permissions.RequestAsync<AppLocationPermission>
                 ).ConfigureAwait(false);
                 _logger.LogEvent("LocationPermission", $"status_after:{requestStatus}|{reason}");
                 granted = requestStatus == PermissionStatus.Granted;

@@ -31,7 +31,7 @@ internal static class WidgetUpdateCoordinator {
         var pending = receiver.GoAsync();
         _ = Task.Run(async () => {
             try {
-                await UpdateAllAsync(appContext, reason).WaitAsync(TimeSpan.FromSeconds(9)).ConfigureAwait(false);
+                await UpdateAllAsync(appContext, reason).WaitAsync(TimeSpan.FromSeconds(25)).ConfigureAwait(false);
             } catch (Exception exception) {
                 global::Android.Util.Log.Error("PrayWidgets", $"Refresh ({reason}) failed: {exception}");
             } finally {
@@ -61,8 +61,11 @@ internal static class WidgetUpdateCoordinator {
     }
 
     private static async Task UpdateAllLockedAsync(Context context, AppWidgetManager manager, string reason) {
+        // After a boot: the last moment the app ran, to tell which prayer began while the phone was off.
+        var offSince = AndroidTravelAlarms.IsBoot(reason) ? AndroidTravelAlarms.LastAliveUtc(context) : null;
         // Follow the user while the app is closed (GPS mode): widgets and adhan times use the new place.
-        await AndroidBackgroundLocation.RefreshAsync(context).ConfigureAwait(false);
+        await AndroidBackgroundLocation.RefreshAsync(context, reason).ConfigureAwait(false);
+        if (offSince != null) AndroidTravelAlarms.NotifyIfMissed(context, AndroidWidgetEnvironment.LoadSettings(), null, offSince);
 
         var tasbihIds = Ids(context, manager, typeof(TasbihWidgetProvider), typeof(TasbihHomeWidgetProvider));
         if (tasbihIds.Length > 0) {
@@ -107,9 +110,16 @@ internal static class WidgetUpdateCoordinator {
         if (nextBoundary.HasValue && HasCompass(prayerWidgets.Any(item => item.Kind == HomeWidgetKind.Qibla), customIds)) {
             nextBoundary = Math.Min(nextBoundary.Value, DateTimeOffset.UtcNow.AddMinutes(15).ToUnixTimeMilliseconds());
         }
-        ScheduleNextRefresh(context, prayerWidgets.Count > 0 || statusEnabled || customIds.Length > 0 ? nextBoundary : null);
+        var widgetTarget = prayerWidgets.Count > 0 || statusEnabled || customIds.Length > 0 ? nextBoundary : null;
+        // Travel: look at the location 45 min before every alerted prayer and just after it, widgets or not.
+        long? travelTarget = AndroidTravelAlarms.NextCheckUtc(prayerData?.Settings ?? AndroidWidgetEnvironment.LoadSettings()) is { } check
+            ? new DateTimeOffset(DateTime.SpecifyKind(check, DateTimeKind.Utc)).ToUnixTimeMilliseconds()
+            : null;
+        nextBoundary = widgetTarget is { } w && travelTarget is { } t ? Math.Min(w, t) : widgetTarget ?? travelTarget;
+        ScheduleNextRefresh(context, nextBoundary);
         var sky = prayerData?.Projection?.Sky;
         global::Android.Util.Log.Info("PrayWidgets", $"Refreshed ({reason}): {prayerWidgets.Sum(item => item.Ids.Length)} built-in, {customIds.Length} custom, {qadaIds.Length} qada, {tasbihIds.Length} tasbih; sun {sky?.SunAzimuth:F1}, next refresh {(nextBoundary is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime().ToString("HH:mm") : "none")}");
+        AndroidTravelAlarms.MarkAlive(context);
     }
 
     private static bool HasCompass(bool builtIn, int[] customIds) {
@@ -149,7 +159,9 @@ internal static class WidgetUpdateCoordinator {
                 alarmManager.SetExact(AlarmType.RtcWakeup, triggerAt, pendingIntent);
             }
         } catch (Java.Lang.SecurityException) {
-            alarmManager.Set(AlarmType.RtcWakeup, triggerAt, pendingIntent);
+            // No exact alarms allowed: a plain alarm may come up to three quarters of the wait late (an hour-long wait
+            // could pass the prayer the check is for); a window keeps it within 10 minutes (Android's smallest).
+            alarmManager.SetWindow(AlarmType.RtcWakeup, triggerAt, (long)TimeSpan.FromMinutes(10).TotalMilliseconds, pendingIntent);
         }
     }
 

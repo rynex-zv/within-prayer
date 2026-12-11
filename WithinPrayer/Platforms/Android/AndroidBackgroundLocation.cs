@@ -22,13 +22,22 @@ internal static class AndroidBackgroundLocation {
         Granted(context, global::Android.Manifest.Permission.AccessCoarseLocation) &&
         (!OperatingSystem.IsAndroidVersionAtLeast(29) || Granted(context, global::Android.Manifest.Permission.AccessBackgroundLocation));
 
-    /// <summary>True when the saved location changed.</summary>
-    public static async Task<bool> RefreshAsync(Context context) {
+    /// <summary>
+    /// True when the saved location changed. Asks Android for a fresh position after a boot or a clock change and
+    /// at most every 20 minutes otherwise (right after a boot Android often knows no position, or still the old one);
+    /// the newest of that and the last known position is used.
+    /// </summary>
+    public static async Task<bool> RefreshAsync(Context context, string reason = "") {
         try {
             var service = AndroidWidgetEnvironment.CreateSettingsService();
             var settings = service.Load();
             if (settings.Location.Mode != LocationMode.Gps || !Granted(context, global::Android.Manifest.Permission.AccessCoarseLocation)) return false;
-            var latest = GetLastKnownLocation(context);
+            global::Android.Locations.Location? latest = null;
+            if (AndroidTravelAlarms.WantsFreshFix(context, reason)) {
+                latest = await AndroidCurrentLocation.GetAsync(context, TimeSpan.FromSeconds(8), CancellationToken.None).ConfigureAwait(false);
+            }
+            var known = GetLastKnownLocation(context);
+            if (latest == null || (known != null && known.Time > latest.Time)) latest = known;
             if (latest == null) return false;
 
             var current = settings.Location;
@@ -41,7 +50,7 @@ internal static class AndroidBackgroundLocation {
             var (city, country, code) = await PlaceAsync(context, latest.Latitude, latest.Longitude).ConfigureAwait(false);
             var updated = service.Load(); // re-read: the app may have saved meanwhile
             if (updated.Location.Mode != LocationMode.Gps) return false;
-            service.Save(updated with {
+            var movedTo = updated with {
                 Location = new LocationSettings {
                     Mode = LocationMode.Gps,
                     Latitude = latest.Latitude,
@@ -53,9 +62,12 @@ internal static class AndroidBackgroundLocation {
                     LastUpdatedUtc = seenUtc,
                     Source = "gps"
                 }
-            });
+            };
+            service.Save(movedTo);
             Log.Info(LogTag, $"Background location applied: moved {moved[0]:F0} m");
             await BootNotificationRescheduler.RescheduleAsync(context).ConfigureAwait(false);
+            // A prayer that had not rung at the old place but has begun here: one silent notice, never a late adhan.
+            AndroidTravelAlarms.NotifyIfMissed(context, service.Load(), updated, null);
             return true;
         } catch (Exception exception) {
             Log.Warn(LogTag, $"Background location skipped: {exception.Message}");
