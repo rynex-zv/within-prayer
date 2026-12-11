@@ -5,6 +5,7 @@ using Android.Locations;
 using Android.Util;
 using WithinPrayer.Core.Models;
 using WithinPrayer.Core.Services;
+using WithinPrayer.Services;
 
 namespace WithinPrayer.Platforms.Android;
 
@@ -50,15 +51,18 @@ internal static class AndroidBackgroundLocation {
             var (city, country, code) = await PlaceAsync(context, latest.Latitude, latest.Longitude).ConfigureAwait(false);
             var updated = service.Load(); // re-read: the app may have saved meanwhile
             if (updated.Location.Mode != LocationMode.Gps) return false;
+            var zone = CoordinateTimeZone.For(latest.Latitude, latest.Longitude, TimeZoneInfo.Local.Id) ?? current.TimeZoneId;
+            var near = moved[0] < 20_000; // still the same place: keep its names when the lookup fails
             var movedTo = updated with {
                 Location = new LocationSettings {
                     Mode = LocationMode.Gps,
                     Latitude = latest.Latitude,
                     Longitude = latest.Longitude,
-                    City = city ?? (moved[0] < 20_000 ? current.City : ""),
-                    Country = country ?? current.Country,
-                    CountryCode = code ?? current.CountryCode,
-                    TimeZoneId = CoordinateTimeZone.For(latest.Latitude, latest.Longitude, TimeZoneInfo.Local.Id) ?? current.TimeZoneId,
+                    City = city ?? (near ? current.City : ""),
+                    Country = country ?? (near ? current.Country : ""),
+                    // Far away the old country is wrong (its calculation method too): the zone tells the new one.
+                    CountryCode = code ?? (near ? current.CountryCode : TimeZoneCountry.Of(zone) ?? ""),
+                    TimeZoneId = zone,
                     LastUpdatedUtc = seenUtc,
                     Source = "gps"
                 }
@@ -88,8 +92,33 @@ internal static class AndroidBackgroundLocation {
             .FirstOrDefault();
     }
 
-    private static Task<(string? City, string? Country, string? Code)> PlaceAsync(Context context, double latitude, double longitude) =>
-        Task.Run<(string?, string?, string?)>(() => {
+    // The same lookups as the open app, in the same order: Rynex's catalogue, then Photon and Nominatim.
+    private static readonly Lazy<GeoService> Lookups = new(() => {
+        static HttpClient Client(Uri baseAddress) {
+            var client = new HttpClient { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(10) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: info@rynex.nl)");
+            return client;
+        }
+        return new GeoService(
+            [
+                new RynexGeoProvider(Client(RynexGeoProvider.BaseAddress)),
+                new PhotonGeoProvider(Client(new Uri("https://photon.komoot.io/"))),
+                new NominatimGeoProvider(Client(new Uri("https://nominatim.openstreetmap.org/")))
+            ],
+            Path.Combine(AutomationRuntime.DataRoot, "geo_cache_background.json"));
+    });
+
+    /// <summary>The place name and country: the online lookups first, Android's own geocoder when they all fail.</summary>
+    private static async Task<(string? City, string? Country, string? Code)> PlaceAsync(Context context, double latitude, double longitude) {
+        try {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            if (await Lookups.Value.ReverseAsync(latitude, longitude, timeout.Token).ConfigureAwait(false) is { } found) {
+                return (NullIfBlank(found.City), NullIfBlank(found.Country), NullIfBlank(found.CountryCode));
+            }
+        } catch (Exception) {
+            // offline or every service failed: Android's geocoder below
+        }
+        return await Task.Run<(string?, string?, string?)>(() => {
             try {
                 if (!Geocoder.IsPresent) return (null, null, null);
 #pragma warning disable CA1422 // the blocking lookup is fine here: this runs on a background thread
@@ -101,6 +130,9 @@ internal static class AndroidBackgroundLocation {
             } catch (Exception) {
                 return (null, null, null);
             }
-        });
+        }).ConfigureAwait(false);
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }
 #endif

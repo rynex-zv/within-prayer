@@ -17,7 +17,11 @@ public sealed class GeoService : IGeoLookupService {
     private readonly List<GeoCacheEntry> _cacheEntries = new();
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly SemaphoreSlim _cacheLock = new(1, 1);
-    private int _index;
+    /// <summary>Each provider gets this long; a dead server must not use up the caller's whole wait.</summary>
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(5);
+    /// <summary>A provider that failed is skipped this long, so a server that is gone costs one timeout, not one per lookup.</summary>
+    private static readonly TimeSpan FailedProviderPause = TimeSpan.FromMinutes(10);
+    private readonly Dictionary<IGeoProvider, DateTime> _pausedUntilUtc = new();
     private DateTime _lastRequestUtc = DateTime.MinValue;
 
     public GeoService(IEnumerable<IGeoProvider> providers, string cachePath) {
@@ -32,7 +36,7 @@ public sealed class GeoService : IGeoLookupService {
             return cached;
         }
 
-        var result = await TryProvidersAsync(p => p.ReverseAsync(latitude, longitude, cancellationToken)).ConfigureAwait(false);
+        var result = await TryProvidersAsync((p, token) => p.ReverseAsync(latitude, longitude, token), cancellationToken).ConfigureAwait(false);
         if (result != null) {
             await AddCacheAsync(result, DefaultRadiusKm).ConfigureAwait(false);
         }
@@ -72,7 +76,7 @@ public sealed class GeoService : IGeoLookupService {
     }
 
     public async Task<GeoLocationResult?> ForwardAsync(string query, CancellationToken cancellationToken) {
-        var result = await TryProvidersAsync(p => p.ForwardAsync(query, cancellationToken)).ConfigureAwait(false);
+        var result = await TryProvidersAsync((p, token) => p.ForwardAsync(query, token), cancellationToken).ConfigureAwait(false);
         if (result != null) {
             await AddCacheAsync(result, DefaultRadiusKm).ConfigureAwait(false);
         }
@@ -80,28 +84,42 @@ public sealed class GeoService : IGeoLookupService {
         return result;
     }
 
-    private async Task<GeoLocationResult?> TryProvidersAsync(Func<IGeoProvider, Task<GeoLocationResult?>> action) {
+    /// <summary>
+    /// The providers in order of preference (Rynex's own catalogue first, then the public services): the first
+    /// answer wins. A provider that throws or times out is paused; one that answers "nothing here" is not. When every
+    /// provider is paused they are all tried anyway, so a lookup never gives up without asking.
+    /// </summary>
+    private async Task<GeoLocationResult?> TryProvidersAsync(
+        Func<IGeoProvider, CancellationToken, Task<GeoLocationResult?>> action, CancellationToken cancellationToken) {
         if (_providers.Count == 0) {
             return null;
         }
 
-        await _requestLock.WaitAsync().ConfigureAwait(false);
+        await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try {
-            var wait = _lastRequestUtc + MinRequestInterval - DateTime.UtcNow;
-            if (wait > TimeSpan.Zero) {
-                await Task.Delay(wait).ConfigureAwait(false);
-            }
+            var now = DateTime.UtcNow;
+            var available = _providers.Where(p => !_pausedUntilUtc.TryGetValue(p, out var until) || until <= now).ToList();
+            foreach (var provider in available.Count > 0 ? available : _providers) {
+                cancellationToken.ThrowIfCancellationRequested();
+                var wait = _lastRequestUtc + MinRequestInterval - DateTime.UtcNow;
+                if (wait > TimeSpan.Zero) {
+                    await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                }
 
-            var start = Interlocked.Increment(ref _index);
-            for (var i = 0; i < _providers.Count; i++) {
-                var provider = _providers[(start + i) % _providers.Count];
+                using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                attempt.CancelAfter(AttemptTimeout);
                 try {
-                    var result = await action(provider).ConfigureAwait(false);
-                    _lastRequestUtc = DateTime.UtcNow;
-                    if (result != null) {
+                    var result = await action(provider, attempt.Token).ConfigureAwait(false);
+                    _pausedUntilUtc.Remove(provider);
+                    if (result != null && !string.IsNullOrWhiteSpace(result.CountryCode)) {
+                        Console.WriteLine($"GeoLookup: answered by {provider.GetType().Name} ({result.CountryCode})");
                         return result;
                     }
-                } catch {
+                    Console.WriteLine($"GeoLookup: no answer from {provider.GetType().Name}");
+                } catch (Exception exception) when (!cancellationToken.IsCancellationRequested) {
+                    Console.WriteLine($"GeoLookup: {provider.GetType().Name} failed, paused 10 min: {exception.GetType().Name} {exception.Message}");
+                    _pausedUntilUtc[provider] = DateTime.UtcNow + FailedProviderPause;
+                } finally {
                     _lastRequestUtc = DateTime.UtcNow;
                 }
             }
@@ -115,7 +133,8 @@ public sealed class GeoService : IGeoLookupService {
     private GeoLocationResult? TryGetCached(double latitude, double longitude) {
         var now = DateTime.UtcNow;
         foreach (var entry in _cacheEntries) {
-            if ((now - entry.TimestampUtc) > CacheTtl) {
+            // An old answer without a country (saved before lookups had to give one) is asked again.
+            if ((now - entry.TimestampUtc) > CacheTtl || string.IsNullOrWhiteSpace(entry.CountryCode)) {
                 continue;
             }
 

@@ -30,6 +30,11 @@
     <Compile Include="..\MauiWebber\MauiWebberManifest.cs" Link="Updates\MauiWebberManifest.cs" />
     <Compile Include="..\MauiWebber\MauiWebberOptions.cs" Link="Updates\MauiWebberOptions.cs" />
     <Compile Include="..\MauiWebber\IMauiWebberLogger.cs" Link="Updates\IMauiWebberLogger.cs" />
+    <!-- The place lookups: provider order and fallback, with stand-in providers. -->
+    <Compile Include="..\WithinPrayer\Services\GeoService.cs" Link="Location\GeoService.cs" />
+    <Compile Include="..\WithinPrayer\Services\GeoModels.cs" Link="Location\GeoModels.cs" />
+    <Compile Include="..\WithinPrayer\Services\IGeoProvider.cs" Link="Location\IGeoProvider.cs" />
+    <Compile Include="..\WithinPrayer\Services\IGeoLookupService.cs" Link="Location\IGeoLookupService.cs" />
   </ItemGroup>
 
   <ItemGroup>

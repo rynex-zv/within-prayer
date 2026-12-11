@@ -39,15 +39,17 @@ public sealed class LocationProvider : ILocationProvider {
                 .ConfigureAwait(false);
             var city = reverse?.City ?? LocalizationManager.Translate("UnknownCity");
             var country = reverse?.Country ?? LocalizationManager.Translate("UnknownCountry");
+            // The place's own zone (Core rule); at a border the phone's, since the phone is there.
+            var zone = CoordinateTimeZone.For(location.Latitude, location.Longitude, TimeZoneInfo.Local.Id) ?? TimeZoneInfo.Local.Id;
             return new LocationSettings {
                 Mode = LocationMode.Gps,
                 Latitude = location.Latitude,
                 Longitude = location.Longitude,
                 City = city,
                 Country = country,
-                CountryCode = reverse?.CountryCode ?? "",
-                // The place's own zone (Core rule); at a border the phone's, since the phone is there.
-                TimeZoneId = CoordinateTimeZone.For(location.Latitude, location.Longitude, TimeZoneInfo.Local.Id) ?? TimeZoneInfo.Local.Id,
+                // Without a place name the zone still tells the country (Auto calculation needs one).
+                CountryCode = reverse?.CountryCode ?? TimeZoneCountry.Of(zone) ?? "",
+                TimeZoneId = zone,
                 LastUpdatedUtc = fixUtc,
                 Source = "gps"
             };

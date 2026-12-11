@@ -137,7 +137,7 @@ public sealed class TodayWebRpcHandler : IMauiWebberRpcHandler {
         var effectiveMethod = settings.Method;
         if (settings.Method == CalculationMethod.Auto) {
             try {
-                effectiveMethod = MethodResolver.ResolveRequired(settings.Location.CountryCode);
+                effectiveMethod = MethodResolver.ResolveRequired(settings.Location.CountryCode, settings.Location.TimeZoneId);
             } catch when (!string.IsNullOrWhiteSpace(error)) {
                 // Preserve the invalid selection in the visible error projection.
             }

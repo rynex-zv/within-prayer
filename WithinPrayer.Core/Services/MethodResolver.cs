@@ -14,9 +14,14 @@ public static class MethodResolver {
             if (!string.IsNullOrWhiteSpace(timeZoneId) && TimeZoneMethods.TryGetValue(timeZoneId.Trim(), out var timeZoneMethod)) {
                 return timeZoneMethod;
             }
-            throw new ArgumentException(
-                "Automatic calculation requires a country code or a recognized location time zone. Select a location or choose a calculation method explicitly.",
-                nameof(countryCode));
+            // No place name came back (offline, lookup failed): the time zone still tells the country.
+            if (TimeZoneCountry.Of(timeZoneId) is { } zoneCountry) {
+                countryCode = zoneCountry;
+            } else {
+                throw new ArgumentException(
+                    "Automatic calculation requires a country code or a recognized location time zone. Select a location or choose a calculation method explicitly.",
+                    nameof(countryCode));
+            }
         }
 
         var profile = PrayerCountryCatalog.Find(countryCode);

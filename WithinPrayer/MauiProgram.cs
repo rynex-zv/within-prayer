@@ -165,6 +165,10 @@ namespace WithinPrayer {
 #else
             builder.Services.AddSingleton<IWindowsWidgetCompanionService, NullWindowsWidgetCompanionService>();
 #endif
+            builder.Services.AddHttpClient<RynexGeoProvider>(client => {
+                client.BaseAddress = RynexGeoProvider.BaseAddress;
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: info@rynex.nl)");
+            });
             builder.Services.AddHttpClient<PhotonGeoProvider>(client => {
                 client.BaseAddress = new Uri("https://photon.komoot.io/");
             });
@@ -173,7 +177,9 @@ namespace WithinPrayer {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("WithinPrayer/1.0 (contact: info@rynex.nl)");
             });
             builder.Services.AddSingleton<GeoService>(sp => new GeoService(
+                // In order of preference: our own catalogue, then the public services if it is down or gone.
                 new IGeoProvider[] {
+                    sp.GetRequiredService<RynexGeoProvider>(),
                     sp.GetRequiredService<PhotonGeoProvider>(),
                     sp.GetRequiredService<NominatimGeoProvider>()
                 },
