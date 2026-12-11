@@ -124,22 +124,51 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
 #endif
     }
 
-    // Android asks for "while in use" first; "all the time" is then chosen on the system's own location page.
     private static async Task ResolveBackgroundLocationAsync() {
 #if ANDROID
-        var foreground = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.LocationWhenInUse>).ConfigureAwait(false);
-        if (foreground != PermissionStatus.Granted) {
-            await OpenAppSettingsAsync().ConfigureAwait(false);
+        // Android asks for location while in use first; "Allow all the time" is a second step (on Android 11+ the
+        // system opens its own location page for it).
+        if (!await IsLocationGrantedAsync().ConfigureAwait(false)) {
+            await RequestOrOpenSettingsAsync<Permissions.LocationWhenInUse>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
             return;
         }
-        var always = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.LocationAlways>).ConfigureAwait(false);
-        if (always != PermissionStatus.Granted && !IsBackgroundLocationGranted()) {
-            await OpenAppSettingsAsync().ConfigureAwait(false);
+        if (IsBackgroundLocationSupported() && !IsBackgroundLocationGranted()) {
+            await RequestOrOpenSettingsAsync<BackgroundLocationPermission>(global::Android.Manifest.Permission.AccessBackgroundLocation).ConfigureAwait(false);
         }
 #else
         await Task.CompletedTask.ConfigureAwait(false);
 #endif
     }
+
+#if ANDROID
+    /// <summary>
+    /// Shows Android's own prompt. After the person refused for good, Android shows nothing and answers at once, so
+    /// the tap would do nothing; only then this tap (the person asked) opens the app's settings page. A refusal in
+    /// the prompt itself is respected: nothing more opens.
+    /// </summary>
+    private static async Task RequestOrOpenSettingsAsync<TPermission>(string androidPermission)
+        where TPermission : Permissions.BasePermission, new() {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var status = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<TPermission>).ConfigureAwait(false);
+        if (status == PermissionStatus.Granted) return;
+        var answeredWithoutPrompt = clock.ElapsedMilliseconds < NoPromptThresholdMs;
+        var canStillAsk = await MainThread.InvokeOnMainThreadAsync(() =>
+            Platform.CurrentActivity?.ShouldShowRequestPermissionRationale(androidPermission) ?? false).ConfigureAwait(false);
+        if (answeredWithoutPrompt && !canStillAsk) {
+            await OpenAppSettingsAsync().ConfigureAwait(false);
+        }
+    }
+
+    // No person answers a system prompt this fast; Android's immediate refusal takes a few dozen milliseconds.
+    private const int NoPromptThresholdMs = 700;
+
+    private sealed class BackgroundLocationPermission : Permissions.BasePlatformPermission {
+        public BackgroundLocationPermission() { }
+
+        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
+            [(global::Android.Manifest.Permission.AccessBackgroundLocation, true)];
+    }
+#endif
 
     private static Task<bool> IsExactAlarmsGrantedAsync() {
 #if ANDROID
@@ -204,13 +233,7 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
     private static async Task ResolveNotificationsAsync() {
 #if ANDROID
         if (OperatingSystem.IsAndroidVersionAtLeast(33)) {
-            var status = await MainThread.InvokeOnMainThreadAsync(
-                Permissions.RequestAsync<Permissions.PostNotifications>).ConfigureAwait(false);
-            if (status == PermissionStatus.Granted) {
-                return;
-            }
-
-            await OpenAppSettingsAsync().ConfigureAwait(false);
+            await RequestOrOpenSettingsAsync<Permissions.PostNotifications>(global::Android.Manifest.Permission.PostNotifications).ConfigureAwait(false);
             return;
         }
 #endif
@@ -225,6 +248,9 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
     }
 
     private static async Task ResolveLocationAsync() {
+#if ANDROID
+        await RequestOrOpenSettingsAsync<Permissions.LocationWhenInUse>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
+#else
         var status = await MainThread.InvokeOnMainThreadAsync(
             Permissions.RequestAsync<Permissions.LocationWhenInUse>).ConfigureAwait(false);
         if (status == PermissionStatus.Granted) {
@@ -236,6 +262,7 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
         await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location"));
 #else
         await OpenAppSettingsAsync().ConfigureAwait(false);
+#endif
 #endif
     }
 

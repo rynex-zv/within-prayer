@@ -22,6 +22,13 @@ internal static class LocationPermissionStatus {
             return Task.FromResult(PermissionStatus.Unknown);
         }
 #else
+#if ANDROID
+        var context = global::Android.App.Application.Context;
+        if (context?.CheckSelfPermission(global::Android.Manifest.Permission.AccessCoarseLocation) ==
+            global::Android.Content.PM.Permission.Granted) {
+            return Task.FromResult(PermissionStatus.Granted);
+        }
+#endif
         return MainThread.IsMainThread
             ? Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>()
             : MainThread.InvokeOnMainThreadAsync(() => Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>());

@@ -922,7 +922,7 @@ public sealed class NativeAppBackend {
 
     private async Task ResolveAllPermissionsAsync() {
         var snapshots = await _permissionCenter.GetSnapshotsAsync().ConfigureAwait(false);
-        foreach (var snapshot in snapshots.Where(item => item.IsSupported && !item.IsGranted)) {
+        foreach (var snapshot in snapshots.Where(item => item.IsSupported && !item.IsGranted && item.Kind != AppPermissionKind.BackgroundLocation)) {
             await _permissionCenter.ResolveAsync(snapshot.Kind).ConfigureAwait(false);
         }
     }

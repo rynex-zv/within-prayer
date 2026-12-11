@@ -27,15 +27,13 @@ public sealed class LocationProvider : ILocationProvider {
                 return current;
             }
 
-            var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10));
-            var location = MainThread.IsMainThread
-                ? await Geolocation.GetLocationAsync(request, cancellationToken).ConfigureAwait(false)
-                : await MainThread.InvokeOnMainThreadAsync(
-                    () => Geolocation.GetLocationAsync(request, cancellationToken)
-                ).ConfigureAwait(false);
+            var location = await ReadLocationAsync(cancellationToken).ConfigureAwait(false);
             if (location == null) {
                 return current;
             }
+            // When the fix was taken, not when it was read: a cached fix can be hours old, and the widgets' background
+            // update only takes a fix newer than this time.
+            var fixUtc = location.Timestamp == default ? DateTime.UtcNow : location.Timestamp.UtcDateTime;
 
             var reverse = await _geoService.ReverseAsync(location.Latitude, location.Longitude, cancellationToken)
                 .ConfigureAwait(false);
@@ -50,7 +48,7 @@ public sealed class LocationProvider : ILocationProvider {
                 CountryCode = reverse?.CountryCode ?? "",
                 // The place's own zone (Core rule); at a border the phone's, since the phone is there.
                 TimeZoneId = CoordinateTimeZone.For(location.Latitude, location.Longitude, TimeZoneInfo.Local.Id) ?? TimeZoneInfo.Local.Id,
-                LastUpdatedUtc = DateTime.UtcNow,
+                LastUpdatedUtc = fixUtc,
                 Source = "gps"
             };
         } catch (Exception ex) {
@@ -89,6 +87,30 @@ public sealed class LocationProvider : ILocationProvider {
             return current;
         }
     }
+
+    private static Task<Location?> ReadLocationAsync(CancellationToken cancellationToken) {
+#if ANDROID
+        var context = global::Android.App.Application.Context;
+        if (context.CheckSelfPermission(global::Android.Manifest.Permission.AccessFineLocation) !=
+            global::Android.Content.PM.Permission.Granted) {
+            // Approximate access only: MAUI's location API would ask for precise access again.
+            return ReadApproximateLocationAsync(context, cancellationToken);
+        }
+#endif
+        var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10));
+        return MainThread.IsMainThread
+            ? Geolocation.GetLocationAsync(request, cancellationToken)
+            : MainThread.InvokeOnMainThreadAsync(() => Geolocation.GetLocationAsync(request, cancellationToken));
+    }
+
+#if ANDROID
+    /// <summary>A fresh approximate fix from Android (11+); the newest fix any app left behind when none arrives.</summary>
+    private static async Task<Location?> ReadApproximateLocationAsync(global::Android.Content.Context context, CancellationToken cancellationToken) {
+        var fix = await Platforms.Android.AndroidCurrentLocation.GetAsync(context, TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false)
+            ?? Platforms.Android.AndroidBackgroundLocation.GetLastKnownLocation(context);
+        return fix is null ? null : new Location(fix.Latitude, fix.Longitude, DateTimeOffset.FromUnixTimeMilliseconds(fix.Time));
+    }
+#endif
 
     private static Task<PermissionStatus> CheckLocationPermissionAsync() => LocationPermissionStatus.CheckAsync();
 }

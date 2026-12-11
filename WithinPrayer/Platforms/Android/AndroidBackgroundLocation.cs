@@ -28,13 +28,7 @@ internal static class AndroidBackgroundLocation {
             var service = AndroidWidgetEnvironment.CreateSettingsService();
             var settings = service.Load();
             if (settings.Location.Mode != LocationMode.Gps || !Granted(context, global::Android.Manifest.Permission.AccessCoarseLocation)) return false;
-            if (context.GetSystemService(Context.LocationService) is not LocationManager manager) return false;
-
-            var latest = (manager.GetProviders(true) ?? [])
-                .Select(provider => { try { return manager.GetLastKnownLocation(provider); } catch (Java.Lang.SecurityException) { return null; } })
-                .Where(location => location != null)
-                .OrderByDescending(location => location!.Time)
-                .FirstOrDefault();
+            var latest = GetLastKnownLocation(context);
             if (latest == null) return false;
 
             var current = settings.Location;
@@ -71,6 +65,16 @@ internal static class AndroidBackgroundLocation {
 
     private static bool Granted(Context context, string permission) =>
         context.CheckSelfPermission(permission) == Permission.Granted;
+
+    internal static global::Android.Locations.Location? GetLastKnownLocation(Context context) {
+        if (context.GetSystemService(Context.LocationService) is not LocationManager manager) return null;
+
+        return (manager.GetProviders(true) ?? [])
+            .Select(provider => { try { return manager.GetLastKnownLocation(provider); } catch (Java.Lang.SecurityException) { return null; } })
+            .Where(location => location != null)
+            .OrderByDescending(location => location!.Time)
+            .FirstOrDefault();
+    }
 
     private static Task<(string? City, string? Country, string? Code)> PlaceAsync(Context context, double latitude, double longitude) =>
         Task.Run<(string?, string?, string?)>(() => {
