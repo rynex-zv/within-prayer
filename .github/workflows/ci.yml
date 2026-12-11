@@ -62,8 +62,11 @@ jobs:
         run: |
           $sdkmanager = Join-Path $env:ANDROID_SDK_ROOT 'cmdline-tools\latest\bin\sdkmanager.bat'
           (1..30 | ForEach-Object { 'y' }) | & $sdkmanager --licenses | Out-Null
-          & $sdkmanager --install 'platforms;android-37'
-          if (-not (Test-Path (Join-Path $env:ANDROID_SDK_ROOT 'platforms\android-37\android.jar'))) { throw 'android-37 platform missing after install' }
+          # The package id carries the minor version on newer SDKs (platforms;android-37.0).
+          $pkg = & $sdkmanager --list 2>$null | ForEach-Object { if ($_ -match '^\s*(platforms;android-37(\.\d+)?)\s') { $Matches[1] } } | Select-Object -First 1
+          if (-not $pkg) { throw 'No Android 37 platform offered by sdkmanager' }
+          & $sdkmanager --install $pkg
+          if (-not (Get-ChildItem (Join-Path $env:ANDROID_SDK_ROOT 'platforms') -Filter 'android-37*' | Where-Object { Test-Path (Join-Path $_.FullName 'android.jar') })) { throw "$pkg installed without android.jar" }
       - name: Android
         run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true
       - name: Windows
