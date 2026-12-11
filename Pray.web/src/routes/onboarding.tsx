@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { setPageBack } from "@/lib/pageBack";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { useEffect, useRef, useState } from "react";
+import { useFirstOrder } from "@/hooks/useFirstOrder";
 import { useProjection } from "@/hooks/useProjection";
 import { executeCommand, platformIntents, updateSettingsSection } from "@/client/applicationClient";
 import { watchPermissionChanges } from "@/native/webPlatformAdapter";
@@ -105,6 +106,11 @@ function OnboardingPage() {
       if (manualLocationRevision.current === revisionAtStart) return refresh(true);
     });
   }, [data, refresh, step]);
+  // Same order as the program sends with anything already granted at the end, decided when the list first shows.
+  const permissionItems = useFirstOrder(
+    Array.isArray(data?.permissions) ? data.permissions : (data?.permissions?.items ?? []),
+    (permission) => permission.id ?? permission.title ?? permission.name ?? "",
+    (x, y) => Number(x.isGranted === true) - Number(y.isGranted === true));
   if (!data) return null;
 
   const steps = data.steps?.length ? data.steps : [t("language"), t("permissions"), t("locationAndGps")];
@@ -113,9 +119,6 @@ function OnboardingPage() {
   const languageOptions = languages.length ? languages : (data.languages ?? []);
   const selectedLanguage = language || data.language || "en";
   const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true;
-  // Same order as the program sends; anything already granted moves to the end (a stable sort keeps the rest in place).
-  const permissionItems = (Array.isArray(data.permissions) ? data.permissions : (data.permissions?.items ?? []))
-    .slice().sort((x, y) => Number(isPermissionGranted(x)) - Number(isPermissionGranted(y)));
   // Only the OS state counts: a request that merely opened system settings has not granted anything.
   // Items the platform cannot grant (e.g. background alarms in a browser) are shown but not counted.
   const grantableItems = permissionItems.filter((permission) => permission.permissionState !== "unsupported");
