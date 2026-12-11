@@ -19,7 +19,6 @@ import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { DayTimeline } from "@/components/home/HomeWidgets";
-import { PermissionWarning } from "@/components/PermissionWarning";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 
 // setTimeout overflows above 2^31-1 ms (~24.8 days).
@@ -161,7 +160,6 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
           </Link>
         ) : null}
       </header>
-      <PermissionWarning />
       {layout.items.length ? (
         <HomeGrid device={layout} />
       ) : (
@@ -290,7 +288,6 @@ function TodayPage() {
           <PageLog page="today" />
         </div>
 
-        <PermissionWarning />
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-6 py-4">
           <div className="min-w-0">
             <h1><LocationButton title={data.locationTitle} iconClassName="h-5 w-5" textClassName="text-2xl font-bold" /></h1>
@@ -377,7 +374,6 @@ function TodayPage() {
         <PageLog page="today" />
       </div>
 
-      <PermissionWarning />
       {/* The name has the whole first row. Under it: the dates, and beside them the clock above its buttons, so the
           dates keep enough width on a phone. */}
       <Card className="flex flex-col gap-2">

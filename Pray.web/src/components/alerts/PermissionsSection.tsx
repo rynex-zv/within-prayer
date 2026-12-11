@@ -19,7 +19,8 @@ export function PermissionsSection() {
   useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
   if (!data) return null;
   const alarmMode = data.alarmMode ?? { title: t("permissions"), status: t("status_error"), description: "" };
-  const permissions = Array.isArray(data.items) ? data.items : [];
+  // Same order as the program sends; anything already granted moves to the end (a stable sort keeps the rest in place).
+  const permissions = (Array.isArray(data.items) ? data.items : []).slice().sort((x, y) => Number(Boolean(x.isGranted)) - Number(Boolean(y.isGranted)));
 
   const request = (id: string) => {
     void platformIntents.requestPermission(id).then(() => refresh(true));

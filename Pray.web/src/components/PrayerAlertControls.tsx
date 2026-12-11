@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, BellOff, ChevronRight, Play, Square, Vibrate } from "lucide-react";
 import { Sheet, type SheetSteps } from "@/components/Sheet";
 import { Picker } from "@/components/Picker";
@@ -15,22 +15,26 @@ const MODE_ICON = { adhan: Bell, vibrate: Vibrate, off: BellOff } as const;
 export function PrayerBell({ prayer, name, alerts, className }: { prayer: string; name: string; alerts: PrayerAlerts; className?: string }) {
   const t = useAppLabels();
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
   if (!alerts.ready || !alerts.hasBell(prayer)) return null;
   const mode = alerts.modeOf(prayer);
   const Icon = MODE_ICON[mode];
+  const label = alerts.blocked ? t("prayerAlert_blocked") : t(`prayerAlert_${mode}`);
   return (
     <button
       type="button"
       disabled={busy}
       onClick={(event) => {
         event.stopPropagation();
+        // Silent because nothing is allowed: the bell opens the permissions page instead of cycling modes.
+        if (alerts.blocked) { void navigate({ to: "/settings/permissions" }); return; }
         setBusy(true);
         void alerts.cycleMode(prayer).finally(() => setBusy(false));
       }}
-      aria-label={`${name}: ${t(`prayerAlert_${mode}`)}. ${t("prayerAlertTapToChange")}`}
-      title={t(`prayerAlert_${mode}`)}
+      aria-label={`${name}: ${label}. ${t("prayerAlertTapToChange")}`}
+      title={label}
       data-selector-name={`today:bell:${prayer}`}
-      data-mode={mode}
+      data-mode={alerts.blocked ? "blocked" : mode}
       className={cn(
         "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-60",
         mode === "off" ? "text-muted-foreground hover:bg-muted" : "bg-primary/10 text-primary hover:bg-primary/20",
@@ -108,28 +112,41 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose, steps }: {
 
           <section className="flex flex-col gap-2" aria-label={t("prayerAlertWhenItsTime")}>
             <h3 className="text-sm font-semibold">{t("prayerAlertWhenItsTime")}</h3>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("prayerAlertWhenItsTime")}>
-              {PRAYER_ALERT_MODES.map((option: PrayerAlertMode) => {
-                const Icon = MODE_ICON[option];
-                const active = mode === option;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => { void alerts.setMode(prayer, option); }}
-                    data-selector-name={`prayer:mode:${option}`}
-                    className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-sm",
-                      active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border hover:border-primary/50")}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                    {t(`prayerAlert_${option}`)}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground" data-selector-name="prayer:mode-hint">{t(`prayerAlertHint_${mode}`)}</p>
+            {alerts.blocked ? (
+              <Link to="/settings/permissions" className="flex items-start gap-3 rounded-xl border border-border p-3 hover:border-primary/50" data-selector-name="prayer:mode-blocked">
+                <BellOff className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold">{t("prayerAlert_blocked")}</div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("prayerAlertHint_blocked")}</p>
+                </div>
+                <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("prayerAlertWhenItsTime")}>
+                  {PRAYER_ALERT_MODES.map((option: PrayerAlertMode) => {
+                    const Icon = MODE_ICON[option];
+                    const active = mode === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => { void alerts.setMode(prayer, option); }}
+                        data-selector-name={`prayer:mode:${option}`}
+                        className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-sm",
+                          active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border hover:border-primary/50")}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                        {t(`prayerAlert_${option}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground" data-selector-name="prayer:mode-hint">{t(`prayerAlertHint_${mode}`)}</p>
+              </>
+            )}
           </section>
 
           {mode === "adhan" ? (

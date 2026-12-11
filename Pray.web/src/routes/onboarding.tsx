@@ -112,9 +112,11 @@ function OnboardingPage() {
   const locationVpnWarning = data.vpnWarning ?? data.location?.vpnWarning ?? false;
   const languageOptions = languages.length ? languages : (data.languages ?? []);
   const selectedLanguage = language || data.language || "en";
-  const permissionItems = Array.isArray(data.permissions) ? data.permissions : (data.permissions?.items ?? []);
-  // Only the OS state counts: a request that merely opened system settings has not granted anything.
   const isPermissionGranted = (permission: PermissionItem) => permission.isGranted === true;
+  // Same order as the program sends; anything already granted moves to the end (a stable sort keeps the rest in place).
+  const permissionItems = (Array.isArray(data.permissions) ? data.permissions : (data.permissions?.items ?? []))
+    .slice().sort((x, y) => Number(isPermissionGranted(x)) - Number(isPermissionGranted(y)));
+  // Only the OS state counts: a request that merely opened system settings has not granted anything.
   // Items the platform cannot grant (e.g. background alarms in a browser) are shown but not counted.
   const grantableItems = permissionItems.filter((permission) => permission.permissionState !== "unsupported");
   const permissionSummary = grantableItems.length
