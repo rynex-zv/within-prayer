@@ -390,3 +390,6 @@ FodyWeavers.xsd
 *.keystore
 *.p12
 *.pfx
+
+# Play upload key and its password: never in git (WithinPrayer/new-upload-key.ps1, publish-play.ps1)
+/.signing/

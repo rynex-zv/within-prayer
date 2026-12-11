@@ -3,7 +3,8 @@
 #   ...\mapping.txt                 -> Play Console: App bundle explorer > the version > Downloads > ReTrace mapping file
 #   ...\native-debug-symbols.zip    -> same page > Native debug symbols (only when the build has libraries with symbols)
 #
-# Run from the repository root:   .\WithinPrayer\publish-play.ps1 -Keystore D:\keys\withinprayer-upload.jks -Alias upload
+# Run from the repository root:   .\WithinPrayer\publish-play.ps1   (uses .signing\ from new-upload-key.ps1)
+#                           or:   .\WithinPrayer\publish-play.ps1 -Keystore D:\keys\withinprayer-upload.jks -Alias upload
 # Passwords are asked here and passed to the build as environment variables of this process only (env: syntax),
 # so they never appear on a command line or in a file. Raise <ApplicationVersion> in WithinPrayer.csproj for each upload.
 param(
@@ -13,6 +14,18 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+
+# The key made by new-upload-key.ps1 in .signing\ (kept out of git) is used when nothing else is given.
+$signing = Join-Path $root ".signing"
+if (-not $Keystore -and (Test-Path (Join-Path $signing "withinprayer-upload.jks"))) {
+    $Keystore = Join-Path $signing "withinprayer-upload.jks"
+    if (-not $Alias) { $Alias = "upload" }
+    $passwordFile = Join-Path $signing "upload-password.txt"
+    if ((Test-Path $passwordFile) -and -not $env:WITHINPRAYER_STORE_PASS) {
+        $env:WITHINPRAYER_STORE_PASS = (Get-Content $passwordFile -Raw).Trim()
+        $env:WITHINPRAYER_KEY_PASS = $env:WITHINPRAYER_STORE_PASS
+    }
+}
 
 if (-not $Keystore) { $Keystore = Read-Host "Upload keystore file (.jks or .keystore)" }
 if (-not (Test-Path $Keystore)) { throw "Keystore not found: $Keystore" }
@@ -51,7 +64,7 @@ try {
 & node (Join-Path $root "tools\package-play-release.mjs")
 if ($LASTEXITCODE -ne 0) { throw "Packaging failed ($LASTEXITCODE)" }
 
-$keytool = Get-ChildItem "C:\Program Files\Android\openjdk\*\bin\keytool.exe", "C:\Program Files\Microsoft\jdk*\bin\keytool.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+$keytool = Get-ChildItem "C:\Program Files\Eclipse Foundation\*\bin\keytool.exe", "C:\Program Files\Android\openjdk\*\bin\keytool.exe", "C:\Program Files\Microsoft\jdk*\bin\keytool.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 $bundle = Get-ChildItem (Join-Path $root "artifacts\store\WithinPrayer\GooglePlay") -Recurse -Filter "WithinPrayer-*-Play.aab" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if ($keytool -and $bundle) {
     Write-Host "`nSigned by (must be your Play upload key, not 'Android Debug'):"
