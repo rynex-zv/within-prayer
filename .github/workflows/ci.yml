@@ -66,9 +66,14 @@ jobs:
           $pkg = & $sdkmanager --list 2>$null | ForEach-Object { if ($_ -match '^\s*(platforms;android-37(\.\d+)?)\s') { $Matches[1] } } | Select-Object -First 1
           if (-not $pkg) { throw 'No Android 37 platform offered by sdkmanager' }
           & $sdkmanager --install $pkg
-          if (-not (Get-ChildItem (Join-Path $env:ANDROID_SDK_ROOT 'platforms') -Filter 'android-37*' | Where-Object { Test-Path (Join-Path $_.FullName 'android.jar') })) { throw "$pkg installed without android.jar" }
+          $platforms = Join-Path $env:ANDROID_SDK_ROOT 'platforms'
+          Get-ChildItem $platforms | ForEach-Object { $_.Name }
+          # The build looks for platforms\android-37; a newer SDK may install it as android-37.0.
+          $found = Get-ChildItem $platforms -Filter 'android-37*' | Where-Object { Test-Path (Join-Path $_.FullName 'android.jar') } | Select-Object -First 1
+          if (-not $found) { throw "$pkg installed without android.jar" }
+          if ($found.Name -ne 'android-37') { Copy-Item $found.FullName (Join-Path $platforms 'android-37') -Recurse }
       - name: Android
-        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true
+        run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-android -c Debug -p:SkipFrontendBuild=true "-p:AndroidSdkDirectory=$env:ANDROID_SDK_ROOT"
       - name: Windows
         run: dotnet build WithinPrayer/WithinPrayer.csproj -f net10.0-windows10.0.19041.0 -c Debug -p:SkipFrontendBuild=true
 
