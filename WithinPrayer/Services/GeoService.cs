@@ -23,10 +23,14 @@ public sealed class GeoService : IGeoLookupService {
     private static readonly TimeSpan FailedProviderPause = TimeSpan.FromMinutes(10);
     private readonly Dictionary<IGeoProvider, DateTime> _pausedUntilUtc = new();
     private DateTime _lastRequestUtc = DateTime.MinValue;
+    /// <summary>Whether this app may use the network now. A lookup that fails while it may not says nothing about the
+    /// server, so the server is not paused for it (Android blocks background apps under battery saver).</summary>
+    private readonly Func<bool> _networkUsable;
 
-    public GeoService(IEnumerable<IGeoProvider> providers, string cachePath) {
+    public GeoService(IEnumerable<IGeoProvider> providers, string cachePath, Func<bool>? networkUsable = null) {
         _providers = providers.ToList();
         _cachePath = cachePath;
+        _networkUsable = networkUsable ?? (() => true);
         LoadCache();
     }
 
@@ -91,7 +95,7 @@ public sealed class GeoService : IGeoLookupService {
     /// </summary>
     private async Task<GeoLocationResult?> TryProvidersAsync(
         Func<IGeoProvider, CancellationToken, Task<GeoLocationResult?>> action, CancellationToken cancellationToken) {
-        if (_providers.Count == 0) {
+        if (_providers.Count == 0 || !_networkUsable()) {
             return null;
         }
 
@@ -117,6 +121,10 @@ public sealed class GeoService : IGeoLookupService {
                     }
                     Console.WriteLine($"GeoLookup: no answer from {provider.GetType().Name}");
                 } catch (Exception exception) when (!cancellationToken.IsCancellationRequested) {
+                    if (!_networkUsable()) {
+                        Console.WriteLine($"GeoLookup: no network for this app; {provider.GetType().Name} not blamed");
+                        return null;
+                    }
                     Console.WriteLine($"GeoLookup: {provider.GetType().Name} failed, paused 10 min: {exception.GetType().Name} {exception.Message}");
                     _pausedUntilUtc[provider] = DateTime.UtcNow + FailedProviderPause;
                 } finally {

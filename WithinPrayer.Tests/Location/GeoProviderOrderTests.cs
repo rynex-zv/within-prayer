@@ -41,6 +41,27 @@ public sealed class GeoProviderOrderTests {
     }
 
     [Fact]
+    public async Task Without_network_no_server_is_asked_or_blamed() {
+        var own = new Stub("own", () => Place("Own"));
+        var service = new GeoService([own], Path.Combine(Path.GetTempPath(), "geo-order-" + Guid.NewGuid().ToString("N") + ".json"), () => false);
+        Assert.Null(await service.ReverseAsync(5, 5, CancellationToken.None));
+        Assert.Equal(0, own.Calls);
+    }
+
+    [Fact]
+    public async Task A_failure_while_the_network_is_blocked_does_not_pause_the_server() {
+        var online = true;
+        var calls = 0;
+        var own = new Stub("own", () => { calls++; if (calls == 1) { online = false; throw new HttpRequestException("blocked"); } return Place("Own"); });
+        var photon = new Stub("photon", () => Place("Photon"));
+        var service = new GeoService([own, photon], Path.Combine(Path.GetTempPath(), "geo-order-" + Guid.NewGuid().ToString("N") + ".json"), () => online);
+        Assert.Null(await service.ReverseAsync(6, 6, CancellationToken.None));
+        Assert.Equal(0, photon.Calls);
+        online = true;
+        Assert.Equal("Own", (await service.ReverseAsync(7, 7, CancellationToken.None))?.City); // asked again, not paused
+    }
+
+    [Fact]
     public async Task An_answer_without_a_country_goes_on_to_the_next_provider() {
         var own = new Stub("own", () => null); // nothing here
         var photon = new Stub("photon", () => Place("No country", ""));

@@ -105,12 +105,47 @@ internal static class AndroidBackgroundLocation {
                 new PhotonGeoProvider(Client(new Uri("https://photon.komoot.io/"))),
                 new NominatimGeoProvider(Client(new Uri("https://nominatim.openstreetmap.org/")))
             ],
-            Path.Combine(AutomationRuntime.DataRoot, "geo_cache_background.json"));
+            Path.Combine(AutomationRuntime.DataRoot, "geo_cache_background.json"),
+            NetworkUsable);
     });
+
+    /// <summary>Whether Android lets this app use the network right now. It has no default network while it is blocked
+    /// (battery saver, or an app in the background on Android 15 and later).</summary>
+    private static bool NetworkUsable() {
+        try {
+            var connectivity = global::Android.App.Application.Context.GetSystemService(Context.ConnectivityService) as global::Android.Net.ConnectivityManager;
+            return connectivity?.ActiveNetwork != null;
+        } catch (Exception) {
+            return true;
+        }
+    }
+
+    /// <summary>A job woken in the background gets network access a moment after it starts: wait for it, up to a limit.
+    /// With battery saver on, Android gives a closed app no network at all, so there is nothing to wait for.</summary>
+    private static async Task<bool> WaitForNetworkAsync(TimeSpan limit) {
+        if (NetworkUsable()) return true;
+        try {
+            var power = global::Android.App.Application.Context.GetSystemService(Context.PowerService) as global::Android.OS.PowerManager;
+            if (power?.IsPowerSaveMode == true) return false;
+        } catch (Exception) {
+            // unknown: wait as usual
+        }
+        var until = DateTime.UtcNow + limit;
+        while (!NetworkUsable()) {
+            if (DateTime.UtcNow >= until) return false;
+            await Task.Delay(250).ConfigureAwait(false);
+        }
+        return true;
+    }
 
     /// <summary>The place name and country: the online lookups first, Android's own geocoder when they all fail.</summary>
     private static async Task<(string? City, string? Country, string? Code)> PlaceAsync(Context context, double latitude, double longitude) {
         try {
+            var waited = DateTime.UtcNow;
+            var online = await WaitForNetworkAsync(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
+            Log.Info(LogTag, online
+                ? $"Network for the app after {(DateTime.UtcNow - waited).TotalMilliseconds:0} ms"
+                : "No network for the app (battery saver or background limits); saved lookups or the geocoder");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             if (await Lookups.Value.ReverseAsync(latitude, longitude, timeout.Token).ConfigureAwait(false) is { } found) {
                 return (NullIfBlank(found.City), NullIfBlank(found.Country), NullIfBlank(found.CountryCode));
