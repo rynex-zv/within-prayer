@@ -38,17 +38,17 @@ export function PermissionsSection() {
         {permissions.map((permission) => (
           <div key={permission.id} className="rounded-md border border-border bg-background p-3 text-sm text-card-foreground">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="font-semibold">{permission.title}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{permission.description}</div>
                 {permission.fallback ? <div className="mt-1 text-xs text-muted-foreground">{permission.fallback}</div> : null}
-                {permission.isGranted ? null : <div data-selector-name={`permissions:status:${permission.id}`} className="mt-2 text-xs font-medium text-primary">
+                {permission.isGranted ? null : <div data-selector-name={`permissions:status:${permission.id}`} className={`mt-2 text-xs font-medium ${permission.permissionState === "unsupported" ? "text-primary" : "text-red-600 dark:text-red-300"}`}>
                   {permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}
                 </div>}
               </div>
               {/* Granted: nothing left to do here, so no button (it used to open the system page of a permission already given). */}
               {permission.isGranted ? (
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary" data-selector-name={`permissions:granted:${permission.id}`}>
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-primary" data-selector-name={`permissions:granted:${permission.id}`}>
                   <Check className="h-4 w-4" aria-hidden />{t("permissionGranted")}
                 </span>
               ) : permission.permissionState === "unsupported" ? null : (

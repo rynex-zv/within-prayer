@@ -234,11 +234,11 @@ function OnboardingPage() {
                 {permissionItems.map((permission, index) => (
                   <div key={permission.id ?? index} className="rounded-md border border-border bg-background p-3" data-selector-name={`onboarding:permission:${permission.id ?? index}`}>
                     <div className="flex items-center justify-between gap-3">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold" data-selector-name={`onboarding:permission-title:${permission.id ?? index}`}>{permission.title ?? permission.name ?? t("permissions")}</div>
                         {permission.description ? <div className="mt-1 text-xs text-muted-foreground" data-selector-name={`onboarding:permission-description:${permission.id ?? index}`}>{permission.description}</div> : null}
                       </div>
-                      {permission.status ? <span className="text-xs font-medium text-primary" data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}</span> : null}
+                      {permission.status ? <span className={`shrink-0 whitespace-nowrap text-xs font-medium ${permission.isGranted || permission.permissionState === "unsupported" ? "text-primary" : "text-red-600 dark:text-red-300"}`} data-selector-name={`onboarding:permission-status:${permission.id ?? index}`}>{permission.isGranted ? t("permissionGranted") : permission.permissionState === "denied" ? t("permissionDenied") : permission.permissionState === "unsupported" ? t("permissionUnavailable") : t("permissionNotGranted")}</span> : null}
                     </div>
                     {isPermissionGranted(permission) || permission.permissionState === "unsupported" ? null : (
                     <button
@@ -262,9 +262,9 @@ function OnboardingPage() {
                         setRequestingPermission(null);
                       }}
                       data-selector-name={`onboarding:permission-request:${permission.id ?? index}`}
-                      className="mt-3 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium disabled:opacity-50"
+                      className="mt-3 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50"
                     >
-                      {t("grantPermissions")}
+                      {t("permissionAllow")}
                     </button>
                     )}
                   </div>
@@ -344,7 +344,7 @@ function OnboardingPage() {
                   data-selector-name="onboarding:location:refresh-gps"
                   className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
                 >
-                  {locationAccessReady ? t("refreshGps") : t("grantPermissions")}
+                  {locationAccessReady ? t("refreshGps") : t("permissionAllow")}
                 </button>
                 <PlacePicker countries={data.location.countries ?? []} places={data.location.places ?? []}
                   countryCode={data.location.country ?? ""} city={data.location.city ?? ""} placeId={data.location.placeId}
