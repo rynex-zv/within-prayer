@@ -92,8 +92,11 @@ public sealed class LocationProvider : ILocationProvider {
 
     private static Task<Location?> ReadLocationAsync(CancellationToken cancellationToken) {
 #if ANDROID
-        // The app holds approximate location only (AppLocationPermission); MAUI's location API requires precise.
-        return ReadApproximateLocationAsync(global::Android.App.Application.Context, cancellationToken);
+        // Precise access: an accurate fix (the Qibla shows a few kilometres). Approximate only: MAUI's location API would
+        // ask for precise again, so Android's own location service is read.
+        return AppLocationPermission.IsPreciseGranted()
+            ? ReadPreciseLocationAsync(global::Android.App.Application.Context, cancellationToken)
+            : ReadApproximateLocationAsync(global::Android.App.Application.Context, cancellationToken);
 #else
         var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10));
         return MainThread.IsMainThread
@@ -103,10 +106,38 @@ public sealed class LocationProvider : ILocationProvider {
     }
 
 #if ANDROID
-    /// <summary>A fresh approximate fix from Android; the newest fix any app left behind when none arrives.</summary>
+    /// <summary>Precise access: the phone's own fix when it is fresh and accurate, otherwise an accurate fix of our own;
+    /// the approximate path when none arrives.</summary>
+    private static async Task<Location?> ReadPreciseLocationAsync(global::Android.Content.Context context, CancellationToken cancellationToken) {
+        var known = Platforms.Android.AndroidBackgroundLocation.GetLastKnownLocation(context);
+        if (known != null
+            && DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(known.Time) < TimeSpan.FromMinutes(2)
+            && known.HasAccuracy && known.Accuracy <= 100) {
+            return new Location(known.Latitude, known.Longitude, DateTimeOffset.FromUnixTimeMilliseconds(known.Time));
+        }
+        try {
+            var request = new GeolocationRequest(GeolocationAccuracy.High, TimeSpan.FromSeconds(10));
+            var fix = await (MainThread.IsMainThread
+                ? Geolocation.GetLocationAsync(request, cancellationToken)
+                : MainThread.InvokeOnMainThreadAsync(() => Geolocation.GetLocationAsync(request, cancellationToken))).ConfigureAwait(false);
+            if (fix != null) return fix;
+        } catch (Exception exception) when (exception is not OperationCanceledException) {
+            // no fix: the approximate path below
+        }
+        return await ReadApproximateLocationAsync(context, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The fix Android already has when it is recent (no wait for the user); otherwise a fresh approximate fix,
+    /// and the newest fix any app left behind when none arrives.</summary>
     private static async Task<Location?> ReadApproximateLocationAsync(global::Android.Content.Context context, CancellationToken cancellationToken) {
+        var known = Platforms.Android.AndroidBackgroundLocation.GetLastKnownLocation(context);
+        if (known != null
+            && DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(known.Time) < TimeSpan.FromMinutes(5)
+            && (!known.HasAccuracy || known.Accuracy <= 3000)) {
+            return new Location(known.Latitude, known.Longitude, DateTimeOffset.FromUnixTimeMilliseconds(known.Time));
+        }
         var fix = await Platforms.Android.AndroidCurrentLocation.GetAsync(context, TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false)
-            ?? Platforms.Android.AndroidBackgroundLocation.GetLastKnownLocation(context);
+            ?? known;
         return fix is null ? null : new Location(fix.Latitude, fix.Longitude, DateTimeOffset.FromUnixTimeMilliseconds(fix.Time));
     }
 #endif

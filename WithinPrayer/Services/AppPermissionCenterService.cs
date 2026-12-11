@@ -37,7 +37,7 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
             new(AppPermissionKind.FullScreenIntents, await IsFullScreenIntentsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsFullScreenIntentsSupported()),
             new(AppPermissionKind.DisplayOverApps, await IsDisplayOverAppsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsDisplayOverAppsSupported()),
             new(AppPermissionKind.ExactAlarms, await IsExactAlarmsGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: true, IsCritical: true, IsSupported: IsExactAlarmsSupported()),
-            new(AppPermissionKind.Location, await IsLocationGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported()),
+            new(AppPermissionKind.Location, await IsLocationFullyGrantedAsync().ConfigureAwait(false), UsesSettingsFlow: false, IsCritical: false, IsSupported: IsLocationSupported()),
             new(AppPermissionKind.BackgroundLocation, IsBackgroundLocationGranted(), UsesSettingsFlow: true, IsCritical: false, IsSupported: IsBackgroundLocationSupported())
         };
         return items.Where(item => item.IsSupported).ToArray();
@@ -106,6 +106,16 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
         await LocationPermissionStatus.CheckAsync().ConfigureAwait(false) == PermissionStatus.Granted;
 
     private static bool IsLocationSupported() => true;
+
+    // The list shows location as done only with precise access on Android; approximate alone keeps the button, which
+    // asks Android for the upgrade to precise.
+    private static async Task<bool> IsLocationFullyGrantedAsync() {
+#if ANDROID
+        return AppLocationPermission.IsPreciseGranted();
+#else
+        return await IsLocationGrantedAsync().ConfigureAwait(false);
+#endif
+    }
 
     private static bool IsBackgroundLocationSupported() {
 #if ANDROID
@@ -249,7 +259,7 @@ public sealed class AppPermissionCenterService : IAppPermissionCenterService {
 
     private static async Task ResolveLocationAsync() {
 #if ANDROID
-        await RequestOrOpenSettingsAsync<AppLocationPermission>(global::Android.Manifest.Permission.AccessCoarseLocation).ConfigureAwait(false);
+        await RequestOrOpenSettingsAsync<AppLocationPermission>(global::Android.Manifest.Permission.AccessFineLocation).ConfigureAwait(false);
 #else
         var status = await MainThread.InvokeOnMainThreadAsync(
             Permissions.RequestAsync<AppLocationPermission>).ConfigureAwait(false);

@@ -3,7 +3,7 @@ import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { platformIntents } from "@/client/applicationClient";
 import { watchPermissionChanges } from "@/native/webPlatformAdapter";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { DiagnosticReportsSetting } from "@/components/DiagnosticReportsSetting";
 
@@ -17,10 +17,19 @@ export function PermissionsSection() {
   const t = useAppLabels();
   const { data, refresh } = useProjection<PermissionsSnapshot>("settings.getSnapshot", { section: "permissions" }, "settings.permissions");
   useEffect(() => watchPermissionChanges(() => { void refresh(true); }), [refresh]);
+  // The order is decided once, when the list first shows: granting a permission must not make the list jump.
+  const order = useRef<string[] | null>(null);
   if (!data) return null;
   const alarmMode = data.alarmMode ?? { title: t("permissions"), status: t("status_error"), description: "" };
-  // Same order as the program sends; anything already granted moves to the end (a stable sort keeps the rest in place).
-  const permissions = (Array.isArray(data.items) ? data.items : []).slice().sort((x, y) => Number(Boolean(x.isGranted)) - Number(Boolean(y.isGranted)));
+  // First showing: the program's order with anything already granted at the end (a stable sort keeps the rest in
+  // place). After that the same order is kept; a permission that appears later goes last.
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (!order.current) {
+    order.current = items.slice().sort((x, y) => Number(Boolean(x.isGranted)) - Number(Boolean(y.isGranted))).map((item) => item.id);
+  }
+  const known = order.current;
+  const rank = (id: string) => { const index = known.indexOf(id); return index < 0 ? known.length : index; };
+  const permissions = items.slice().sort((x, y) => rank(x.id) - rank(y.id));
 
   const request = (id: string) => {
     void platformIntents.requestPermission(id).then(() => refresh(true));
