@@ -143,11 +143,11 @@ public class MainActivity : MauiAppCompatActivity {
             if (window.DecorView != null) {
                 window.DecorView.Alpha = 1f;
                 window.DecorView.SetBackgroundColor(background);
-                // The page paints the status bar in the theme's primary colour (AppShell). That colour is a mid tone on
-                // a light page, where white icons read best, and a light tone on a dark page, where dark icons do.
+                // The page shows through the see-through status bar (AppShell keeps the page colour there): dark icons
+                // on a light page, light icons on a dark one. Android allows only those two icon colours.
                 var dark = (Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
                 var insets = AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView);
-                if (insets != null && insets.AppearanceLightStatusBars != dark) insets.AppearanceLightStatusBars = dark;
+                if (insets != null && insets.AppearanceLightStatusBars == dark) insets.AppearanceLightStatusBars = !dark;
             }
 
             Log.Debug(WindowLogTag, $"EnsureOpaqueWindow reason={reason};alpha={window.Attributes?.Alpha}");
