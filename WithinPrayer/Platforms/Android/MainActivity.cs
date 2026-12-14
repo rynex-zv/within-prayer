@@ -29,6 +29,9 @@ public class MainActivity : MauiAppCompatActivity {
 
     protected override void OnCreate(Bundle? savedInstanceState) {
         StartupTiming.Mark("Activity create");
+        // Edge-to-edge on every Android version, as Android 15+ already does for this target: the bars are see-through
+        // and the page pads itself (env(safe-area-inset-*)). EnsureOpaqueWindow then picks the icon colour.
+        EdgeToEdge.Enable(this);
         base.OnCreate(savedInstanceState);
         StartupTiming.Mark("Activity created");
         ScheduleOpaqueWindowCheck("OnCreate");
@@ -130,7 +133,6 @@ public class MainActivity : MauiAppCompatActivity {
                 return;
             }
 
-            window.ClearFlags(WindowManagerFlags.TranslucentStatus | WindowManagerFlags.TranslucentNavigation);
             var background = StartBackground();
             window.SetBackgroundDrawable(new ColorDrawable(background));
 
@@ -327,26 +329,12 @@ public class MainActivity : MauiAppCompatActivity {
                 WindowManagerFlags.KeepScreenOn |
                 WindowManagerFlags.DismissKeyguard);
 
-            if (OperatingSystem.IsAndroidVersionAtLeast(30)) {
-#pragma warning disable CA1422
-                Window?.SetDecorFitsSystemWindows(false);
-#pragma warning restore CA1422
-                var insetsController = Window?.InsetsController;
-                if (insetsController != null) {
-                    insetsController.Hide(WindowInsets.Type.StatusBars() | WindowInsets.Type.NavigationBars());
-                    insetsController.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
-                }
-                return;
+            // Full screen for the alarm: hide both bars (a swipe brings them back for a moment), on every Android version.
+            if (Window is { } window && window.DecorView is { } decor &&
+                AndroidX.Core.View.WindowCompat.GetInsetsController(window, decor) is { } bars) {
+                bars.Hide(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+                bars.SystemBarsBehavior = AndroidX.Core.View.WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
             }
-
-#pragma warning disable CS0618
-            if (Window?.DecorView != null) {
-                Window.DecorView.SystemUiVisibility = (StatusBarVisibility)(
-                    SystemUiFlags.Fullscreen |
-                    SystemUiFlags.HideNavigation |
-                    SystemUiFlags.ImmersiveSticky);
-            }
-#pragma warning restore CS0618
         } catch {
         }
     }

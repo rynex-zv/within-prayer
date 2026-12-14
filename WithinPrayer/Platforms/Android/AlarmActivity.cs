@@ -14,7 +14,6 @@ namespace WithinPrayer.Platforms.Android;
     Exported = false,
     ExcludeFromRecents = true,
     NoHistory = true,
-    ScreenOrientation = ScreenOrientation.Portrait,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public sealed class AlarmActivity : Activity {
     private const string LogTag = "WithinPrayer.Alarm";
