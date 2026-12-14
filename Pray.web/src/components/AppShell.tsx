@@ -344,10 +344,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-background md:flex md:h-screen md:overflow-hidden">
-      {/* The phone's status bar is see-through and the page runs under it: this strip, as tall as the bar (zero in a
-          browser or on a desktop), keeps the page colour under it, so scrolled content never runs under the icons. The program draws the icons
-          dark on a light page and light on a dark one (Android allows only those two). */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 bg-background" style={{ height: "env(safe-area-inset-top)" }} data-selector-name="app:status-bar" />
+      {/* A phone that draws the app under its see-through status bar: the page colour sits under the icons and fades
+          out below them, so scrolled content never runs under the icons and there is no hard edge. Its height comes from
+          the bar itself, so on a phone that keeps the app below its status bar (and in a browser or on a desktop) it is
+          zero and nothing is drawn: never a second bar. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-50"
+        style={{ height: "calc(env(safe-area-inset-top) * 1.6)", background: "linear-gradient(to bottom, var(--color-background) 62%, transparent)" }}
+        data-selector-name="app:status-bar"
+      />
       {showSideNav ? <SideNav labels={languageProxy} /> : null}
       <div
         className="relative flex min-h-screen w-full min-w-0 flex-1 flex-col bg-background md:min-h-0"
