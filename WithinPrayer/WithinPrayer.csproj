@@ -29,15 +29,16 @@
 		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>0.0.509</ApplicationDisplayVersion>
-		<ApplicationVersion>17</ApplicationVersion>
+		<ApplicationDisplayVersion>0.0.510</ApplicationDisplayVersion>
+		<ApplicationVersion>18</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">22.0</SupportedOSPlatformVersion>
+		<!-- Android 7.0 (API 24) or newer: Play's automatic protection refuses bundles with a lower minimum (a minSdk 22 bundle was rejected on upload, 2026-12-14). -->
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 		<Platforms>AnyCPU;ARM32;ARM64;x64;x86</Platforms>
@@ -61,7 +62,7 @@
 	     Widgets Board provider. The plain build stays unpackaged (the ZIP download). The package writes to the same
 	     %LOCALAPPDATA%\PrayAdFree data as the unpackaged app (write virtualization is off), so switching keeps data. -->
 	<PropertyGroup Condition="'$(WindowsPackaged)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
-		<ApplicationDisplayVersion>0.0.509</ApplicationDisplayVersion>
+		<ApplicationDisplayVersion>0.0.510</ApplicationDisplayVersion>
 		<ApplicationVersion>0</ApplicationVersion>
 		<WindowsPackageType>MSIX</WindowsPackageType>
 		<SelfContained>true</SelfContained>
