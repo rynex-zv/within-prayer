@@ -47,3 +47,16 @@ assert.equal(canReuseConfirmedGpsLocation({
 }), false, "An incomplete GPS location must never be accepted as confirmed");
 
 console.info("location resume decision tests passed");
+
+const { permissionsToRequest } = await import("../src/routes/onboardingPermissions.ts");
+assert.deepEqual(permissionsToRequest([
+  { id: "Notifications", isGranted: true },
+  { id: "FullScreen", isGranted: false },
+  { id: "Overlay", permissionState: "denied" },
+  { id: "ExactAlarms", permissionState: "unsupported" },
+  { id: "Widgets", action: "Unavailable" },
+  { isGranted: false },
+  { id: "Location" },
+]), ["fullscreen", "overlay", "location"], "Grant permissions asks only for what is missing and grantable, one id per step, in order");
+assert.deepEqual(permissionsToRequest([{ id: "location", isGranted: true }]), [], "Nothing left to ask once everything is granted");
+console.info("onboarding permission order tests passed");

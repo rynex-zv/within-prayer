@@ -114,6 +114,7 @@ public static class ThemeManager {
         };
 #if ANDROID
         ApplyAndroidNightMode(settings.ThemeMode);
+        (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity as WithinPrayer.MainActivity)?.OnAppThemeApplied();
 #endif
 
         var accentOptions = GetAccentOptions();

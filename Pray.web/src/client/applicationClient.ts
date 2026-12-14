@@ -22,14 +22,17 @@ export async function executeProjectionCommand<T>(name: string, projectionKey: s
 type PlatformAck = { accepted?: boolean; operationId?: string };
 type PlatformEventPayload<T> = { operationId?: string; data?: T; error?: string };
 
-async function executeInteractiveCommand<T = unknown>(name: string, payload?: Record<string, unknown>): Promise<ClientResponse<T>> {
+// A permission request can send the person through Android settings screens and back; that is not a timeout.
+const PERMISSION_WAIT_MS = 5 * 60 * 1000;
+
+async function executeInteractiveCommand<T = unknown>(name: string, payload?: Record<string, unknown>, waitMs = 30000): Promise<ClientResponse<T>> {
   const operationId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   let dispose = () => {};
   const completion = new Promise<ClientResponse<T>>((resolve) => {
     const timer = globalThis.setTimeout(() => {
       dispose();
       resolve({ ok: false, error: `${name} did not complete.`, errorInfo: { code: "platform_timeout", message: `${name} did not complete.`, retryable: true } });
-    }, 30000);
+    }, waitMs);
     dispose = appClient.subscribe((event) => {
       const eventPayload = event.payload as PlatformEventPayload<T> | undefined;
       if (eventPayload?.operationId !== operationId || !event.type.startsWith("platform.operation.")) return;
@@ -91,8 +94,8 @@ async function executeSettingsCommand<TResult, TValue = TResult>(section: string
 }
 
 export const platformIntents = {
-  requestPermission: (id: string) => executeInteractiveCommand("permissions.request", { id }),
-  requestAllPermissions: () => executeInteractiveCommand("permissions.requestAll"),
+  requestPermission: (id: string) => executeInteractiveCommand("permissions.request", { id }, PERMISSION_WAIT_MS),
+  requestAllPermissions: () => executeInteractiveCommand("permissions.requestAll", undefined, PERMISSION_WAIT_MS),
   refreshLocation: <T>(payload?: { source?: "auto" | "gps" | "ip"; allowPermissionPrompt?: boolean }) => executeInteractiveCommand<T>("location.refresh", payload),
   reverseGeocode: <T>(latitude: number, longitude: number) => executeInteractiveCommand<T>("location.reverseGeocode", { latitude, longitude }),
   addCustomAdhanSound: () => executeInteractiveCommand("adhan.sound.addCustom"),

@@ -1,3 +1,4 @@
+import { permissionsToRequest } from "./onboardingPermissions";
 import { cn } from "@/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { setPageBack } from "@/lib/pageBack";
@@ -77,6 +78,8 @@ function OnboardingPage() {
     return () => setPageBack(null);
   }, [step]);
   const [finishError, setFinishError] = useState("");
+  // A message belongs to the step it came from: moving on (or back) starts clean.
+  useEffect(() => { setFinishError(""); }, [step]);
   const [finishing, setFinishing] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -174,7 +177,8 @@ function OnboardingPage() {
     if (refreshed) {
       await refresh(true);
     } else if (!permission.ok) {
-      setFinishError(permission.error);
+      await refresh(true);
+      if (permission.errorInfo.code !== "platform_timeout") setFinishError(permission.error);
     }
     setRequestingPermission(null);
     return refreshed;
@@ -263,7 +267,10 @@ function OnboardingPage() {
                           if (confirmed?.items) setData({ ...data, permissions: confirmed });
                           await refresh(true);
                         }
-                        else setFinishError(result.error);
+                        else {
+                          await refresh(true);
+                          if (result.errorInfo.code !== "platform_timeout") setFinishError(result.error);
+                        }
                         setRequestingPermission(null);
                       }}
                       data-selector-name={`onboarding:permission-request:${permission.id ?? index}`}
@@ -286,14 +293,20 @@ function OnboardingPage() {
             </div>
             <button type="button" disabled={requestingPermission !== null} data-selector-name="onboarding:permissions-request-all" onClick={async () => {
               if (requestingPermission) return;
-              setRequestingPermission("all");
-              const result = await platformIntents.requestAllPermissions();
-              if (!result.ok) setFinishError(result.error);
-              else {
-                const confirmed = result.data as { items?: PermissionItem[] };
-                if (confirmed?.items) setData({ ...data, permissions: confirmed });
+              // One at a time: Android shows one prompt or settings screen per permission, and each must
+              // come back before the next can open. Asking for all at once lost the later ones.
+              const missing = permissionsToRequest(permissionItems);
+              setFinishError("");
+              let failure = "";
+              for (const id of missing) {
+                setRequestingPermission(id);
+                const result = await platformIntents.requestPermission(id);
+                if (result.ok && id === "location") await refreshAutomaticLocation({ force: true });
                 await refresh(true);
+                // Coming back late from a settings screen is not a failure; the list above shows what was granted.
+                if (!result.ok && result.errorInfo.code !== "platform_timeout") failure = result.error;
               }
+              if (failure) setFinishError(failure);
               setRequestingPermission(null);
             }} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{t("grantPermissions")}</button>
           </div>

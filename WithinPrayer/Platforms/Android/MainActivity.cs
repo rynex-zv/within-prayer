@@ -120,9 +120,19 @@ public class MainActivity : MauiAppCompatActivity {
         });
     }
 
+    /// <summary>The app theme changed: the status bar icons follow it (see EnsureOpaqueWindow).</summary>
+    public void OnAppThemeApplied() => RunOnUiThread(() => EnsureOpaqueWindow("theme"));
+
+    /// <summary>Light or dark as the user chose in the app; "follow the phone" falls back to the phone setting.</summary>
+    private bool AppIsDark() => Microsoft.Maui.Controls.Application.Current?.UserAppTheme switch {
+        AppTheme.Dark => true,
+        AppTheme.Light => false,
+        _ => (Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes
+    };
+
     /// <summary>The app background (light or dark, as the user chose: see ThemeManager.ApplyAndroidNightMode).</summary>
     private AndroidColor StartBackground() {
-        var dark = (Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
+        var dark = AppIsDark();
         return dark ? AndroidColor.Rgb(0x01, 0x15, 0x1B) : AndroidColor.Rgb(0xFD, 0xFA, 0xF1);
     }
 
@@ -147,7 +157,8 @@ public class MainActivity : MauiAppCompatActivity {
                 window.DecorView.SetBackgroundColor(background);
                 // The page shows through the see-through status bar: dark icons
                 // on a light page, light icons on a dark one. Android allows only those two icon colours.
-                var dark = (Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
+                // The app theme decides, not the phone: a light app on a phone in dark mode needs dark icons.
+                var dark = AppIsDark();
                 var insets = AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView);
                 if (insets != null && insets.AppearanceLightStatusBars == dark) insets.AppearanceLightStatusBars = !dark;
             }
