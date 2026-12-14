@@ -383,7 +383,10 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
 
   const primary = "var(--color-primary)";
   const mix = (percent: number, other: string) => `color-mix(in oklab, ${primary} ${percent}%, ${other})`;
-  const tasselColors = [primary, mix(70, "black"), mix(65, "white"), mix(55, "black")];
+  // The shading goes toward --bead-shade: black on a dark page, a dark tint of the bead's own colour on a light page,
+  // where black rims and shadows made the strand look heavy (styles.css).
+  const shade = "var(--bead-shade, black)";
+  const tasselColors = [primary, mix(70, shade), mix(65, "white"), mix(55, shade)];
   const tassel = Array.from({ length: 28 }, (_, i) => {
     const f = i / 27 - 0.5;
     const x0 = f * 8;
@@ -444,39 +447,39 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
               <stop offset="0%" style={{ stopColor: mix(20, "white") }} />
               <stop offset="18%" style={{ stopColor: mix(55, "white") }} />
               <stop offset="52%" style={{ stopColor: primary }} />
-              <stop offset="86%" style={{ stopColor: mix(55, "black") }} />
-              <stop offset="100%" style={{ stopColor: mix(35, "black") }} />
+              <stop offset="86%" style={{ stopColor: mix(55, shade) }} />
+              <stop offset="100%" style={{ stopColor: mix(35, shade) }} />
             </radialGradient>
             <linearGradient id={ref("imamV")} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" style={{ stopColor: mix(35, "black") }} />
+              <stop offset="0%" style={{ stopColor: mix(35, shade) }} />
               <stop offset="22%" style={{ stopColor: mix(30, "white") }} />
               <stop offset="45%" style={{ stopColor: primary }} />
-              <stop offset="100%" style={{ stopColor: mix(30, "black") }} />
+              <stop offset="100%" style={{ stopColor: mix(30, shade) }} />
             </linearGradient>
             <linearGradient id={ref("imamH")} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" style={{ stopColor: mix(35, "black") }} />
-              <stop offset="28%" style={{ stopColor: mix(85, "black") }} />
+              <stop offset="0%" style={{ stopColor: mix(35, shade) }} />
+              <stop offset="28%" style={{ stopColor: mix(85, shade) }} />
               <stop offset="42%" style={{ stopColor: mix(30, "white") }} />
               <stop offset="58%" style={{ stopColor: primary }} />
-              <stop offset="100%" style={{ stopColor: mix(35, "black") }} />
+              <stop offset="100%" style={{ stopColor: mix(35, shade) }} />
             </linearGradient>
             <linearGradient id={ref("sepG")} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" style={{ stopColor: mix(30, "black") }} />
+              <stop offset="0%" style={{ stopColor: mix(30, shade) }} />
               <stop offset="45%" style={{ stopColor: mix(45, "white") }} />
-              <stop offset="100%" style={{ stopColor: mix(30, "black") }} />
+              <stop offset="100%" style={{ stopColor: mix(30, shade) }} />
             </linearGradient>
             <filter id={ref("soft")} x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="0.9" />
             </filter>
             <filter id={ref("drop")} x="-20%" y="-20%" width="140%" height="160%">
-              <feDropShadow dx="0" dy={geo.d * 0.16} stdDeviation={geo.d * 0.12} floodColor="#000" floodOpacity="0.45" />
+              <feDropShadow dx="0" dy={geo.d * 0.16} stdDeviation={geo.d * 0.12} floodColor="#000" style={{ floodOpacity: "var(--bead-shadow-opacity, 0.45)" }} />
             </filter>
             <g id={ref("bead")}>
               <circle r="11" fill={`url(#${ref("body")})`} />
               <path d="M -7.5 5.5 A 9 9 0 0 0 7.5 5.5" fill="none" style={{ stroke: mix(40, "white") }} strokeOpacity="0.35" strokeWidth="1.3" strokeLinecap="round" />
               <ellipse cx="-3.6" cy="-4.4" rx="3.8" ry="2.5" fill="#fff" opacity="0.85" filter={`url(#${ref("soft")})`} transform="rotate(-30 -3.6 -4.4)" />
               <circle cx="-1.2" cy="-6.6" r="0.9" fill="#fff" />
-              <circle r="11" fill="none" stroke="#000" strokeOpacity="0.35" strokeWidth="0.6" />
+              <circle r="11" fill="none" style={{ stroke: shade }} strokeOpacity="0.35" strokeWidth="0.6" />
             </g>
             <g id={ref("sep")}>
               <ellipse rx="4" ry="10" fill={`url(#${ref("sepG")})`} />
@@ -488,7 +491,7 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
             </g>
           </defs>
 
-          <path d={stringPath} fill="none" style={{ stroke: mix(35, "black") }} strokeWidth={Math.max(2, geo.d * 0.07)} />
+          <path d={stringPath} fill="none" style={{ stroke: mix(35, shade) }} strokeWidth={Math.max(2, geo.d * 0.07)} />
           <path d={stringPath} fill="none" style={{ stroke: mix(70, "white") }} strokeOpacity="0.45" strokeWidth={Math.max(0.6, geo.d * 0.025)} />
           <g filter={`url(#${ref("drop")})`}>
             {tassels.map((item) => (
@@ -499,7 +502,7 @@ export function TasbihStrand({ count, currentPhrase, progressText, onIncrement, 
                   ))}
                 </g>
                 <rect x="-7" y="8" width="14" height="16" rx="4" fill={`url(#${ref("imamH")})`} />
-                <rect x="-9" y="15" width="18" height="4" rx="2" style={{ fill: mix(30, "black") }} />
+                <rect x="-9" y="15" width="18" height="4" rx="2" style={{ fill: mix(30, shade) }} />
               </g>
             ))}
             {beads.map((item) => (

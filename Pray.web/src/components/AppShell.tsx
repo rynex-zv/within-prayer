@@ -344,6 +344,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-background md:flex md:h-screen md:overflow-hidden">
+      {/* The phone's status bar is see-through and the page runs under it: this strip, as tall as the bar (zero in a
+          browser or on a desktop), gives it the theme's primary colour. The program picks the icon colour to match. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 bg-primary" style={{ height: "env(safe-area-inset-top)" }} data-selector-name="app:status-bar" />
       {showSideNav ? <SideNav labels={languageProxy} /> : null}
       <div
         className="relative flex min-h-screen w-full min-w-0 flex-1 flex-col bg-background md:min-h-0"

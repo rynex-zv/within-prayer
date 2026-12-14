@@ -86,6 +86,10 @@
   --sky: oklch(0.94 0.03 220);
   --success: oklch(0.62 0.15 160);
   --warning: oklch(0.78 0.15 75);
+
+  /* Masbaha shading on a light page: a dark tint of the bead colour, not black, and a lighter shadow. */
+  --bead-shade: oklch(from var(--primary) 0.4 calc(c * 0.75) h);
+  --bead-shadow-opacity: 0.2;
 }
 
 :root[data-accent="green"] {
@@ -163,6 +167,9 @@
   --sky: oklch(0.27 0.04 220);
   --success: oklch(0.7 0.14 160);
   --warning: oklch(0.78 0.15 75);
+
+  --bead-shade: black;
+  --bead-shadow-opacity: 0.45;
 }
 
 .dark[data-accent="green"] {

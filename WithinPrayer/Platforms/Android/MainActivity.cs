@@ -62,6 +62,12 @@ public class MainActivity : MauiAppCompatActivity {
         }
     }
 
+    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig) {
+        base.OnConfigurationChanged(newConfig);
+        // Light/dark switches without recreating the activity (ConfigChanges.UiMode): match the status bar icons.
+        ScheduleOpaqueWindowCheck("OnConfigurationChanged");
+    }
+
     protected override void OnResume() {
         base.OnResume();
         ScheduleOpaqueWindowCheck("OnResume");
@@ -137,6 +143,11 @@ public class MainActivity : MauiAppCompatActivity {
             if (window.DecorView != null) {
                 window.DecorView.Alpha = 1f;
                 window.DecorView.SetBackgroundColor(background);
+                // The page paints the status bar in the theme's primary colour (AppShell). That colour is a mid tone on
+                // a light page, where white icons read best, and a light tone on a dark page, where dark icons do.
+                var dark = (Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
+                var insets = AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView);
+                if (insets != null && insets.AppearanceLightStatusBars != dark) insets.AppearanceLightStatusBars = dark;
             }
 
             Log.Debug(WindowLogTag, $"EnsureOpaqueWindow reason={reason};alpha={window.Attributes?.Alpha}");
