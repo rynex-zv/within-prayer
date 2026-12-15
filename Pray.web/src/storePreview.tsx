@@ -8,6 +8,8 @@ import { storePreviewBase, storePreviewFixedScene } from "@/storePreviewPath";
 import "./storePreview.css";
 
 const languageKey = "pray.storePreview.language";
+// The demo tasbih sits mid-round (31 of 33 on the first dhikr, 31 / 100 overall).
+const DEMO_TASBIH_COUNT = 31;
 /** Showcase names for app routes; every other app route is served under the showcase prefix as is. */
 const aliases = {
   "/today": "/",
@@ -119,10 +121,10 @@ export async function prepareStorePreview() {
     name: "tasbih.getSnapshot", domain: "tasbih", projectionKey: "tasbih.snapshot",
   });
   if (!tasbih.ok) throw new Error(tasbih.error.message);
-  if (tasbih.data.count !== 40 || tasbih.data.selectedPresetId !== "after-prayer") {
+  if (tasbih.data.count !== DEMO_TASBIH_COUNT || tasbih.data.selectedPresetId !== "after-prayer") {
     await previewCommand("tasbih.reset");
     await previewCommand("tasbih.selectPreset", { id: "after-prayer" });
-    for (let count = 0; count < 40; count++) await previewCommand("tasbih.increment");
+    for (let count = 0; count < DEMO_TASBIH_COUNT; count++) await previewCommand("tasbih.increment");
   }
 }
 

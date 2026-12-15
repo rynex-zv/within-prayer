@@ -67,7 +67,7 @@ async function captureProfile({ name, width, height, scale, screens }) {
             throw new Error(`${language}/${name}: today's complete prayer times must be visible.`);
           }
         }
-        if (screen === "tasbih") await page.getByText("40 / 100", { exact: true }).waitFor();
+        if (screen === "tasbih") await page.getByText("31 / 100", { exact: true }).waitFor();
         if (await page.locator('[data-selector-name="today:version"], [data-selector-name="today:permission-warning"], [data-selector-name="alerts:sound-blocked"]').count()) {
           throw new Error(`${language}/${name}/${screen}: unexpected banner.`);
         }

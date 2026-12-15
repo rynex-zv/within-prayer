@@ -44,7 +44,7 @@ async function verifyPreset(page, screen) {
     }
   }
   if (screen === "tasbih") {
-    await page.getByText("40 / 100", { exact: true }).waitFor();
+    await page.getByText("31 / 100", { exact: true }).waitFor();
     await assertAboveTabs(page, page.getByText("7 / 33", { exact: true }));
     await assertAboveTabs(page, page.getByText("0 / 34", { exact: true }));
   }
