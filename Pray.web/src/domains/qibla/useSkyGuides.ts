@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { storePreviewFixedScene } from "@/storePreviewPath";
 import {
   kaabaTransitOn,
   moonGuide,
@@ -28,7 +29,7 @@ export type SkyGuide = {
 /** Sun and moon move about a quarter of a degree a minute; refreshing twice a minute is plenty. */
 const REFRESH_MS = 30_000;
 // In Amsterdam these three markers are simultaneously visible and spaced around the dial.
-const STORE_PREVIEW_SKY_TIME = import.meta.env.DEV && import.meta.env.MODE === "store-preview"
+const STORE_PREVIEW_SKY_TIME = storePreviewFixedScene
   ? new Date("2026-09-04T13:00:00Z")
   : null;
 

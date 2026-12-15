@@ -1,3 +1,4 @@
+import { isStorePreviewLoad } from "@/storePreviewPath";
 import { mauiCall, type TransportError } from "@/native/mauiWebberClient";
 import { invalidateBrowserStateCache } from "@/native/browserAppBackend";
 import { applyAppEvent, getClientState, installBootstrap, installConfirmed, setRequest } from "./clientStore";
@@ -43,7 +44,7 @@ function revisionFor(query: { name: string; domain: string; projectionKey: strin
 const eventListeners = new Set<(event: AppEvent) => void>();
 
 class DefaultAppClient implements AppClient {
-  private readonly broadcast = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("prayer-companion:app-events:v2") : undefined;
+  private readonly broadcast = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(isStorePreviewLoad ? "prayer-companion:showcase-events:v2" : "prayer-companion:app-events:v2") : undefined;
 
   constructor() {
     if (typeof window !== "undefined") {

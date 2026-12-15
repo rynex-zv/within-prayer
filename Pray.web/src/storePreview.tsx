@@ -4,39 +4,46 @@ import { executeCommand, executeProjectionCommand, patchSettingsSection } from "
 import { appClient } from "@/client/appClient";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { interfaceLanguages } from "@/state/appStore";
+import { storePreviewBase, storePreviewFixedScene } from "@/storePreviewPath";
 import "./storePreview.css";
 
 const languageKey = "pray.storePreview.language";
-const pages = {
-  "/preview/today": "/",
-  "/preview/qibla": "/qibla",
-  "/preview/calendar": "/calendar",
-  "/preview/tasbih": "/tasbih",
-  "/preview/qada": "/qada",
-  "/preview/widgets": "/settings/widgets",
+/** Showcase names for app routes; every other app route is served under the showcase prefix as is. */
+const aliases = {
+  "/today": "/",
+  "/widgets": "/settings/widgets",
 } as const;
+const base = storePreviewBase() ?? "/secret/preview";
+const pagesInside = (pathname: string) => {
+  const rest = pathname.slice(base.length).replace(/\/+$/, "");
+  return rest === "" ? "/today" : rest;
+};
+const screens = ["today", "qibla", "calendar", "tasbih", "qada", "widgets"] as const;
 
 function previewLanguage() {
+  // ?lang=ar picks the language for an embed; the picker page keeps it for the tab.
+  const requested = new URLSearchParams(window.location.search).get("lang");
+  if (requested && interfaceLanguages.some(({ code }) => code === requested)) sessionStorage.setItem(languageKey, requested);
   const saved = sessionStorage.getItem(languageKey);
   return interfaceLanguages.find(({ code }) => code === saved)?.code ?? interfaceLanguages[0].code;
 }
 
-export const isPreviewSettings = () => window.location.pathname === "/preview/settings";
-export const isLockWidgetsPreview = () => window.location.pathname === "/preview/lock-widgets";
-export const isPreviewPage = () => Object.hasOwn(pages, window.location.pathname);
+export const isPreviewSettings = () => pagesInside(window.location.pathname) === "/pick";
+export const isLockWidgetsPreview = () => pagesInside(window.location.pathname) === "/lock-widgets";
+export const isPreviewPage = () => storePreviewBase() !== undefined && !isPreviewSettings() && !isLockWidgetsPreview();
 
 export const previewRewrite: LocationRewrite = {
   input: ({ url }) => {
-    const path = pages[url.pathname as keyof typeof pages];
-    if (url.pathname === "/preview/widgets" && !url.searchParams.has("step")) {
-      url.searchParams.set("step", "choose");
-    }
-    if (path) url.pathname = path;
+    if (storePreviewBase(url.pathname) !== base) return url;
+    const inside = pagesInside(url.pathname);
+    if (inside === "/widgets" && !url.searchParams.has("step")) url.searchParams.set("step", "choose");
+    url.pathname = aliases[inside as keyof typeof aliases] ?? inside;
     return url;
   },
   output: ({ url }) => {
-    const page = Object.entries(pages).find(([, path]) => path === url.pathname);
-    if (page) url.pathname = page[0];
+    // Links stay inside the showcase, so a reload never drops the visitor into the real app.
+    const alias = Object.entries(aliases).find(([, path]) => path === url.pathname)?.[0];
+    url.pathname = `${base}${alias ?? url.pathname}`;
     return url;
   },
 };
@@ -120,6 +127,8 @@ export async function prepareStorePreview() {
 }
 
 export async function prepareStorePreviewCalendar() {
+  // Only the store screenshots pin a month; the live showcase opens on today like the app.
+  if (!storePreviewFixedScene) return;
   // Bootstrap resets the calendar cursor. Set it afterward for direct visits and preview navigation.
   const result = await executeProjectionCommand<{ hijriPeriod: { month: number } }>(
     "calendar.setMonth", "calendar.snapshot", { month: "2026-12-20" },
@@ -144,12 +153,12 @@ export function StorePreviewSettings() {
         </select>
       </label>
       <nav aria-label="Preview screens" className="grid gap-3">
-        {Object.keys(pages).map((page) => (
-          <a className="rounded-lg border border-border bg-card p-3 capitalize" key={page} href={page}>
-            {page.split("/").at(-1)}
+        {screens.map((screen) => (
+          <a className="rounded-lg border border-border bg-card p-3 capitalize" key={screen} href={`${base}/${screen}`}>
+            {screen}
           </a>
         ))}
-        <a className="rounded-lg border border-border bg-card p-3" href="/preview/lock-widgets">
+        <a className="rounded-lg border border-border bg-card p-3" href={`${base}/lock-widgets`}>
           Lock screen widgets
         </a>
       </nav>
@@ -177,7 +186,7 @@ export function StoreLockWidgetsPreview() {
     <main className="store-lock-widgets" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
       <h1>{copy.title}</h1>
       <figure>
-        <img src={`/__store-preview/lock-widgets/${language}.png`} alt={copy.types.slice(0, 3).join(" · ")} width={594} height={487} />
+        <img src={`/store-preview/lock-widgets-${language}.png`} alt={copy.types.slice(0, 3).join(" · ")} width={594} height={487} />
       </figure>
       <ul>
         {copy.types.map((type) => <li key={type}>{type}</li>)}

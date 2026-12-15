@@ -16,6 +16,7 @@ import { automationEnabled, latchAutomationRuntime } from "./automation/config";
 import { preloadBrowserBackend } from "./native/browserAppBackend";
 import { completeWebBoot, reportWebBoot } from "./native/webBoot";
 import { startDiagnostics } from "./diagnostics";
+import { isStorePreviewLoad } from "./storePreviewPath";
 
 const root = document.getElementById("app");
 
@@ -24,9 +25,8 @@ if (!root) {
 }
 
 async function startApplication() {
-  const preview = import.meta.env.DEV && import.meta.env.MODE === "store-preview" && window.location.hostname === "127.0.0.1"
-    ? await import("./storePreview")
-    : undefined;
+  // The showcase at /secret/preview: the real app on demo data, kept apart from the visitor's own storage.
+  const preview = isStorePreviewLoad ? await import("./storePreview") : undefined;
   if (preview?.isPreviewSettings()) {
     createRoot(root!).render(<preview.StorePreviewSettings />);
     completeWebBoot();

@@ -3,10 +3,13 @@ import { prepareWebPlatformPayload, tryHandleWebPlatformCall, type BrowserCoreCa
 import { executeWasmCore, getLastWasmCoreLoadError, preloadWasmCore } from "./wasmCoreClient";
 import { coreContract } from "../generated/core-contract";
 import { automationEnabled } from "../automation/config";
+import { isStorePreviewLoad } from "../storePreviewPath";
 
-const DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === "true" && automationEnabled()
+const APP_DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === "true" && automationEnabled()
   ? "prayer-companion-automation"
   : "prayer-companion";
+// The showcase (/secret/preview) seeds demo data; it must never land in the visitor's own app storage.
+const DATABASE = isStorePreviewLoad ? "prayer-companion-showcase" : APP_DATABASE;
 const STORE = "repositories";
 const STATE_KEY = "core-state";
 const SCHEMA_VERSION = 4;

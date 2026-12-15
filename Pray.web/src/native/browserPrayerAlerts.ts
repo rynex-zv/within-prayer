@@ -1,3 +1,4 @@
+import { isStorePreviewLoad } from "@/storePreviewPath";
 import { appClient } from "@/client/appClient";
 import { nativeBackendReady } from "@/client/applicationClient";
 import { automationRuntimeActive } from "@/automation/config";
@@ -104,7 +105,8 @@ function updateGate(): void {
 }
 
 export function startBrowserPrayerAlerts(): () => void {
-  if (started || nativeBackendReady() || automationRuntimeActive() || typeof window === "undefined") return () => undefined;
+  // The showcase (/secret/preview) is a demo embedded on other sites: it never sounds an adhan.
+  if (started || isStorePreviewLoad || nativeBackendReady() || automationRuntimeActive() || typeof window === "undefined") return () => undefined;
   started = true;
   channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(CHANNEL_NAME) : undefined;
   if (channel) channel.onmessage = (event) => onTabMessage(event.data as TabMessage);

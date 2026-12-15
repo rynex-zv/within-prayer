@@ -35,12 +35,12 @@ async function captureProfile({ name, width, height, scale, screens }) {
   });
   try {
     await page.clock.setFixedTime(captureTime);
-    await page.goto(`${origin}/preview/settings`);
+    await page.goto(`${origin}/preview/pick`);
     const languageSelect = page.getByLabel("Screenshot language");
     await languageSelect.waitFor();
     const languages = await languageSelect.locator("option").evaluateAll((options) => options.map((option) => option.value));
     for (const language of languages) {
-      await page.goto(`${origin}/preview/settings`);
+      await page.goto(`${origin}/preview/pick`);
       await languageSelect.selectOption(language);
       const directory = resolve(output, language);
       await mkdir(directory, { recursive: true });

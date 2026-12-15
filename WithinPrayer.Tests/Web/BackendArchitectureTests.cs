@@ -159,7 +159,9 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("import.meta.env.VITE_PRAY_AUTOMATION === \"true\" && automationEnabled()", webMain, StringComparison.Ordinal);
         Assert.Contains("await import(\"./automation/runner\")", webMain, StringComparison.Ordinal);
         Assert.Contains("`${baseUrl}/test", webRunner, StringComparison.Ordinal);
-        Assert.Contains("const DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === \"true\" && automationEnabled()", browserBackend, StringComparison.Ordinal);
+        Assert.Contains("const APP_DATABASE = import.meta.env.VITE_PRAY_AUTOMATION === \"true\" && automationEnabled()", browserBackend, StringComparison.Ordinal);
+        // The /secret/preview showcase keeps its demo data apart from both.
+        Assert.Contains("const DATABASE = isStorePreviewLoad ? \"prayer-companion-showcase\" : APP_DATABASE;", browserBackend, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -94,14 +94,14 @@ try {
   const captureTime = new Date();
   captureTime.setUTCHours(14, 0, 0, 0);
   await page.clock.setFixedTime(captureTime);
-  await page.goto(`${origin}/preview/settings`);
+  await page.goto(`${origin}/preview/pick`);
   const languageSelect = page.getByLabel("Screenshot language");
   await languageSelect.waitFor();
   const build = await page.locator('meta[name="pray-web-version"]').getAttribute("content");
   console.log(`Capturing store previews on ${build}.`);
   const languages = await languageSelect.locator("option").evaluateAll((options) => options.map((option) => option.value));
   for (const language of languages) {
-    await page.goto(`${origin}/preview/settings`);
+    await page.goto(`${origin}/preview/pick`);
     await languageSelect.selectOption(language);
     const output = resolve(target, language);
     await mkdir(output, { recursive: true });
