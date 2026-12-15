@@ -54,15 +54,37 @@ public sealed class IshaMinutesAfterMaghribTests {
     }
 
     [Fact]
-    public void Adhan_settings_save_and_report_the_minutes_and_reject_impossible_values() {
+    public void Adhan_settings_save_the_minutes_and_bring_every_value_inside_its_limits() {
         var dispatcher = new WebCoreRpcDispatcher();
-        dispatcher.Dispatch("settings.update", JsonSerializer.SerializeToElement(new { section = "adhan", field = "calculationMethod", value = "Custom" }));
-        dispatcher.Dispatch("settings.update", JsonSerializer.SerializeToElement(new { section = "adhan", field = "ishaMinutes", value = 80 }));
-        var snapshot = JsonSerializer.SerializeToElement(dispatcher.Dispatch("settings.getSnapshot", JsonSerializer.SerializeToElement(new { section = "adhan" })));
-        Assert.Equal(80, snapshot.GetProperty("ishaMinutes").GetInt32());
+        object? Set(string field, object value) => dispatcher.Dispatch("settings.update", JsonSerializer.SerializeToElement(new { section = "adhan", field, value }));
+        JsonElement Snapshot() => JsonSerializer.SerializeToElement(dispatcher.Dispatch("settings.getSnapshot", JsonSerializer.SerializeToElement(new { section = "adhan" })));
+        Set("calculationMethod", "Custom");
 
-        Assert.Throws<ArgumentException>(() => dispatcher.Dispatch("settings.update", JsonSerializer.SerializeToElement(new { section = "adhan", field = "ishaMinutes", value = -5 })));
-        var after = JsonSerializer.SerializeToElement(dispatcher.Dispatch("settings.getSnapshot", JsonSerializer.SerializeToElement(new { section = "adhan" })));
-        Assert.Equal(80, after.GetProperty("ishaMinutes").GetInt32());
+        Set("ishaMinutes", 80);
+        Assert.Equal(80, Snapshot().GetProperty("ishaMinutes").GetInt32());
+        Set("ishaMinutes", 10);
+        Assert.Equal(SunAngleSettings.MinIshaMinutesAfterMaghrib, Snapshot().GetProperty("ishaMinutes").GetInt32());
+        Set("ishaMinutes", 500);
+        Assert.Equal(SunAngleSettings.MaxIshaMinutesAfterMaghrib, Snapshot().GetProperty("ishaMinutes").GetInt32());
+        Set("ishaMinutes", 0);
+        Assert.Equal(0, Snapshot().GetProperty("ishaMinutes").GetInt32());
+
+        Set("fajrAngle", 30.0);
+        Set("ishaAngle", 2.0);
+        var snapshot = Snapshot();
+        Assert.Equal(SunAngleSettings.MaxFajrAngle, snapshot.GetProperty("fajrAngle").GetDouble());
+        Assert.Equal(SunAngleSettings.MinIshaAngle, snapshot.GetProperty("ishaAngle").GetDouble());
+        var limits = snapshot.GetProperty("angleLimits");
+        Assert.Equal(45, limits.GetProperty("ishaMinutesMin").GetInt32());
+        Assert.Equal(150, limits.GetProperty("ishaMinutesMax").GetInt32());
+    }
+
+    [Fact]
+    public void Values_stored_before_the_limits_existed_are_calculated_inside_them() {
+        var factory = new WebPrayerMonthFactory();
+        var date = new DateOnly(2026, 12, 15);
+        var old = new AppSettings { Method = CalculationMethod.Custom, Location = Amsterdam, SunAngles = new SunAngleSettings { Fajr = 18, Isha = 17, IshaMinutesAfterMaghrib = 300 } };
+        var day = factory.BuildDay(old, date).Timings;
+        Assert.Equal(TimeSpan.FromMinutes(150), day.Isha - day.Maghrib);
     }
 }

@@ -70,11 +70,12 @@ public static class CalculationMethodPresetCatalog {
             : settings.Method;
 
         if (method == CalculationMethod.Custom) {
+            var custom = settings.SunAngles.Clamped();
             return new SunAnglePreset(
-                FormatAngle(settings.SunAngles.Fajr),
-                settings.SunAngles.IshaMinutesAfterMaghrib > 0
-                    ? $"{settings.SunAngles.IshaMinutesAfterMaghrib.ToString(CultureInfo.InvariantCulture)} min"
-                    : FormatAngle(settings.SunAngles.Isha));
+                FormatAngle(custom.Fajr),
+                custom.IshaMinutesAfterMaghrib > 0
+                    ? $"{custom.IshaMinutesAfterMaghrib.ToString(CultureInfo.InvariantCulture)} min"
+                    : FormatAngle(custom.Isha));
         }
 
         return Presets.TryGetValue(method, out var preset)
@@ -88,7 +89,7 @@ public static class CalculationMethodPresetCatalog {
     /// then starts from the times the user already had instead of defaults.
     /// </summary>
     public static SunAngleSettings EffectiveSunAngles(AppSettings settings) {
-        if (settings.Method == CalculationMethod.Custom) return settings.SunAngles;
+        if (settings.Method == CalculationMethod.Custom) return settings.SunAngles.Clamped();
         SunAnglePreset preset;
         try {
             preset = ResolvePreset(settings);

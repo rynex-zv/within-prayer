@@ -35,7 +35,7 @@ public sealed class AladhanPrayerTimesClient : IPrayerTimesClient {
                   $"&month={month}&year={year}" +
                   $"&tune={BuildTune(settings.Offsets)}";
         if (remoteMethod == CalculationMethod.Custom) {
-            var angles = method == CalculationMethod.FcnaCanada ? new SunAngleSettings { Fajr = 13, Isha = 13 } : settings.SunAngles;
+            var angles = method == CalculationMethod.FcnaCanada ? new SunAngleSettings { Fajr = 13, Isha = 13 } : settings.SunAngles.Clamped();
             url += $"&methodSettings={BuildMethodSettings(angles)}";
         }
 

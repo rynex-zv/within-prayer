@@ -48,7 +48,7 @@ public sealed class WebPrayerMonthFactory {
     private static string DayKey(AppSettings settings, DateOnly date, Models.CalculationMethod method) {
         var l = settings.Location;
         var o = settings.Offsets;
-        var a = settings.SunAngles;
+        var a = settings.SunAngles.Clamped();
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{date:yyyy-MM-dd}|{l.Latitude:R}|{l.Longitude:R}|{l.TimeZoneId}|{method}|{settings.Madhhab}|{settings.HighLatitudeRule}|{a.Fajr:R},{a.Isha:R},{a.IshaMinutesAfterMaghrib}|{o.Imsak},{o.Fajr},{o.Sunrise},{o.Dhuhr},{o.Asr},{o.Maghrib},{o.Isha}");
     }
@@ -142,9 +142,7 @@ public sealed class WebPrayerMonthFactory {
             Models.CalculationMethod.Dubai => AdhanCalculationMethod.DUBAI.GetParameters(),
             Models.CalculationMethod.Jafari => Angles(16, 14),
             Models.CalculationMethod.Tehran => Angles(17.7, 14),
-            Models.CalculationMethod.Custom => settings.SunAngles.IshaMinutesAfterMaghrib > 0
-                ? Interval(settings.SunAngles.Fajr, settings.SunAngles.IshaMinutesAfterMaghrib)
-                : new CalculationParameters(settings.SunAngles.Fajr, settings.SunAngles.Isha, AdhanCalculationMethod.OTHER),
+            Models.CalculationMethod.Custom => CustomUserParameters(settings.SunAngles.Clamped()),
             _ => CustomParameters(method)
         };
         parameters.Madhab = settings.Madhhab == Madhhab.Hanafi ? AdhanMadhab.HANAFI : AdhanMadhab.SHAFI;
@@ -179,6 +177,11 @@ public sealed class WebPrayerMonthFactory {
 
     private static CalculationParameters Angles(double fajr, double isha) =>
         new(fajr, isha, AdhanCalculationMethod.OTHER);
+
+    private static CalculationParameters CustomUserParameters(SunAngleSettings angles) =>
+        angles.IshaMinutesAfterMaghrib > 0
+            ? Interval(angles.Fajr, angles.IshaMinutesAfterMaghrib)
+            : new CalculationParameters(angles.Fajr, angles.Isha, AdhanCalculationMethod.OTHER);
 
     private static CalculationParameters Interval(double fajr, int ishaMinutes) =>
         new(fajr, ishaMinutes, AdhanCalculationMethod.OTHER);

@@ -25,6 +25,8 @@ export type AdhanSettings = {
   ishaAngle: number;
   /** Isha as minutes after Maghrib; 0 = by the Isha angle. Missing from older programs. */
   ishaMinutes?: number;
+  /** Allowed ranges for the angles and the Isha minutes. Missing from older programs. */
+  angleLimits?: { fajrMin: number; fajrMax: number; ishaMin: number; ishaMax: number; ishaMinutesMin: number; ishaMinutesMax: number };
   isCustomMethod: boolean;
   offsets: Record<string, number>;
   fasting: { iftarDelay: number; imsakAdvance: number };

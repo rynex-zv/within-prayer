@@ -182,6 +182,11 @@ public sealed class PrayerAlertSettingsService {
             ishaAngle = effectiveAngles.Isha,
             // Isha as minutes after Maghrib; 0 = by the Isha angle.
             ishaMinutes = effectiveAngles.IshaMinutesAfterMaghrib,
+            angleLimits = new {
+                fajrMin = SunAngleSettings.MinFajrAngle, fajrMax = SunAngleSettings.MaxFajrAngle,
+                ishaMin = SunAngleSettings.MinIshaAngle, ishaMax = SunAngleSettings.MaxIshaAngle,
+                ishaMinutesMin = SunAngleSettings.MinIshaMinutesAfterMaghrib, ishaMinutesMax = SunAngleSettings.MaxIshaMinutesAfterMaghrib
+            },
             isCustomMethod = settings.Method == CalculationMethod.Custom,
             offsets = new {
                 fajr = settings.Offsets.Fajr,
@@ -329,8 +334,8 @@ public sealed class PrayerAlertSettingsService {
             SunAngles = new SunAngleSettings {
                 Fajr = Double(payload, "fajrAngle", settings.SunAngles.Fajr),
                 Isha = Double(payload, "ishaAngle", settings.SunAngles.Isha),
-                IshaMinutesAfterMaghrib = IshaMinutes(payload, settings.SunAngles.IshaMinutesAfterMaghrib)
-            },
+                IshaMinutesAfterMaghrib = Int(payload, "ishaMinutes", settings.SunAngles.IshaMinutesAfterMaghrib)
+            }.Clamped(), // out-of-range values are brought to the nearest limit, never stored as typed
             Offsets = TryObject(payload, "offsets", out var offsets) ? new PrayerOffsets {
                 Fajr = Int(offsets, "fajr", settings.Offsets.Fajr),
                 Sunrise = Int(offsets, "sunrise", settings.Offsets.Sunrise),
@@ -553,13 +558,6 @@ public sealed class PrayerAlertSettingsService {
         if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number;
         if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) return number;
         throw new ArgumentException($"Invalid '{name}': expected an integer.", name);
-    }
-
-    private static int IshaMinutes(JsonElement payload, int fallback) {
-        var minutes = Int(payload, "ishaMinutes", fallback);
-        return minutes is >= 0 and <= SunAngleSettings.MaxIshaMinutesAfterMaghrib
-            ? minutes
-            : throw new ArgumentException($"Invalid 'ishaMinutes': expected 0 to {SunAngleSettings.MaxIshaMinutesAfterMaghrib}.", "ishaMinutes");
     }
 
     private static double Double(JsonElement payload, string name, double fallback) {
