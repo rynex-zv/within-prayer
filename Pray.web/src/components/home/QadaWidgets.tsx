@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { Check, Plus, Undo2 } from "lucide-react";
 import { useQada, type QadaCounts, type QadaLastAction, type QadaPrayerId, type QadaSnapshot } from "@/domains/qada/qadaClient";
 import { Num, fill } from "@/domains/qada/qadaText";
@@ -47,10 +47,10 @@ function QadaSkeleton({ label }: { label: string }) {
 function QadaEmpty({ t, label }: { t: L; label: string }) {
   return (
     <WidgetFrame label={label} className="p-0">
-      <Link to="/qada" className="flex h-full w-full flex-col justify-between gap-1 rounded-3xl p-4">
+      <AppLink to="/qada" className="flex h-full w-full flex-col justify-between gap-1 rounded-3xl p-4">
         <span className="truncate text-xs text-muted-foreground">{label}</span>
         <span className="text-sm text-muted-foreground">{t("qadaWidgetEmpty")}</span>
-      </Link>
+      </AppLink>
     </WidgetFrame>
   );
 }
@@ -58,7 +58,7 @@ function QadaEmpty({ t, label }: { t: L; label: string }) {
 function Header({ label, children }: { label: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-      <Link to="/qada" className="min-w-0 truncate hover:text-foreground">{label}</Link>
+      <AppLink to="/qada" className="min-w-0 truncate hover:text-foreground">{label}</AppLink>
       {children ? <span className="shrink-0 whitespace-nowrap">{children}</span> : null}
     </div>
   );
@@ -171,7 +171,7 @@ export function QadaRemainingWidget({ width }: WidgetProps) {
   const showPrayed = quiet || (totals.owed ?? 0) === 0;
   return (
     <WidgetFrame label={label} className="p-0">
-      <Link to="/qada" data-selector-name="home:qada-remaining" className="flex h-full w-full flex-col justify-between gap-1 rounded-3xl p-4">
+      <AppLink to="/qada" data-selector-name="home:qada-remaining" className="flex h-full w-full flex-col justify-between gap-1 rounded-3xl p-4">
         {show("label") ? <span className="truncate text-xs text-muted-foreground">{label}</span> : <span />}
         {finished ? (
           <span className="text-base font-semibold text-primary">{t("qadaWidgetFinished")}</span>
@@ -188,7 +188,7 @@ export function QadaRemainingWidget({ width }: WidgetProps) {
           {width > 1 && !showPrayed ? <>{fill(t("qadaPrayedTotal"), { n: totals.prayed })} · </> : null}
           {fill(t("qadaPrayedThisWeek"), { n: totals.prayedThisWeek })}
         </span> : <span />}
-      </Link>
+      </AppLink>
     </WidgetFrame>
   );
 }
@@ -249,7 +249,7 @@ export function QadaPlanWidget(_: WidgetProps) {
         {plan && plan.total > 0 && !plan.rest && show("total") ? <Num value={plan.complete ? `${plan.total} ✓` : `${plan.done} / ${plan.total}`} className={cn("font-semibold", plan.complete && "text-primary")} /> : null}
       </Header>
       {!plan || plan.mode === "none" ? (
-        <Link to="/qada" className="text-sm text-muted-foreground hover:text-foreground">{t("qadaWidgetNoPlan")}</Link>
+        <AppLink to="/qada" className="text-sm text-muted-foreground hover:text-foreground">{t("qadaWidgetNoPlan")}</AppLink>
       ) : plan.finished ? (
         <span className="text-sm font-semibold text-primary">{t("qadaWidgetFinished")}</span>
       ) : plan.rest || plan.expired ? (

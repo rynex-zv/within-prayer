@@ -154,13 +154,13 @@ export function StorePreviewSettings() {
       </label>
       <nav aria-label="Preview screens" className="grid gap-3">
         {screens.map((screen) => (
-          <a className="rounded-lg border border-border bg-card p-3 capitalize" key={screen} href={`${base}/${screen}`}>
+          <button type="button" className="rounded-lg border border-border bg-card p-3 text-start capitalize" key={screen} onClick={() => window.location.assign(`${base}/${screen}`)}>
             {screen}
-          </a>
+          </button>
         ))}
-        <a className="rounded-lg border border-border bg-card p-3" href={`${base}/lock-widgets`}>
+        <button type="button" className="rounded-lg border border-border bg-card p-3 text-start" onClick={() => window.location.assign(`${base}/lock-widgets`)}>
           Lock screen widgets
-        </a>
+        </button>
       </nav>
     </main>
   );

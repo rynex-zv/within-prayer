@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { Bell, BellOff, ChevronRight, Play, Square, Vibrate } from "lucide-react";
 import { Sheet, type SheetSteps } from "@/components/Sheet";
 import { Picker } from "@/components/Picker";
@@ -113,14 +114,14 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose, steps }: {
           <section className="flex flex-col gap-2" aria-label={t("prayerAlertWhenItsTime")}>
             <h3 className="text-sm font-semibold">{t("prayerAlertWhenItsTime")}</h3>
             {alerts.blocked ? (
-              <Link to="/settings/permissions" className="flex items-start gap-3 rounded-xl border border-border p-3 hover:border-primary/50" data-selector-name="prayer:mode-blocked">
+              <AppLink to="/settings/permissions" className="flex items-start gap-3 rounded-xl border border-border p-3 hover:border-primary/50" data-selector-name="prayer:mode-blocked">
                 <BellOff className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold">{t("prayerAlert_blocked")}</div>
                   <p className="mt-1 text-xs text-muted-foreground">{t("prayerAlertHint_blocked")}</p>
                 </div>
                 <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
-              </Link>
+              </AppLink>
             ) : (
               <>
                 <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("prayerAlertWhenItsTime")}>
@@ -172,14 +173,14 @@ export function PrayerSheet({ prayer, name, time, alerts, onClose, steps }: {
                   {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                 </button>
               </div>
-              <Link to="/settings/adhan" data-selector-name="prayer:manage-sounds" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+              <AppLink to="/settings/adhan" data-selector-name="prayer:manage-sounds" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
                 {t("manageAdhanSounds")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
-              </Link>
-              <Link to="/settings/adhkar" data-selector-name="prayer:adhkar" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
+              </AppLink>
+              <AppLink to="/settings/adhkar" data-selector-name="prayer:adhkar" className="inline-flex items-center gap-1 self-start text-xs text-primary underline-offset-2 hover:underline">
                 {t("alarmAdhkarEdit")}
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" />
-              </Link>
+              </AppLink>
               <label className="text-sm">
                 <span className="mb-1 block text-xs text-muted-foreground">{t("vibration")}</span>
                 <Picker value={item.vibration || "default"} onChange={(vibration) => { void alerts.updateOverride(prayer, { vibration }); }} selectorName="prayer:vibration" ariaLabel={t("vibration")}>

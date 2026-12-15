@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { traceClient } from "@/client/telemetry";
 import { useToday } from "@/domains/today/todayClient";
 import { Card, CardTitle } from "@/components/Card";
@@ -14,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { refreshAppLocation, useAppStore } from "@/state/appStore";
 import { useDeviceClass, useHome } from "@/domains/home/homeClient";
 import { HomeGrid } from "@/components/home/HomeGrid";
@@ -108,7 +109,7 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
 }) {
   const L = useAppLabels();
   return (
-    <Link
+    <AppLink
       to="/"
       search={{ location: true }} resetScroll={false}
       aria-label={`${L("changeLocation")}: ${title}`}
@@ -119,7 +120,7 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
       {/* The pencil has its own column next to the name, so it never drops under it, even when the name wraps. */}
       <span className={cn("min-w-0 break-words", textClassName)}><bdi>{title}</bdi></span>
       <Pencil aria-hidden="true" className="mt-[0.3em] h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
-    </Link>
+    </AppLink>
   );
 }
 
@@ -127,9 +128,9 @@ function LocationButton({ title, className, iconClassName, textClassName }: {
 function EditHomeButton({ className }: { className?: string }) {
   const L = useAppLabels();
   return (
-    <Link to="/" search={{ edit: true }} resetScroll={false} aria-label={L("homeEditTitle")} title={L("homeEditTitle")} data-selector-name="home:edit" className={cn("rounded-full p-2 text-muted-foreground hover:bg-muted", className)}>
+    <AppLink to="/" search={{ edit: true }} resetScroll={false} aria-label={L("homeEditTitle")} title={L("homeEditTitle")} data-selector-name="home:edit" className={cn("rounded-full p-2 text-muted-foreground hover:bg-muted", className)}>
       <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-    </Link>
+    </AppLink>
   );
 }
 
@@ -154,16 +155,16 @@ function CustomHome({ device }: { device: ReturnType<typeof useDeviceClass> }) {
         ) : null}
         {/* How the times are calculated, opened the same way as on Today: a customized Home keeps every setting in reach. */}
         {today?.calculation ? (
-          <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="home:calculation" className="group -mx-1.5 flex min-w-0 max-w-full items-center gap-1 self-start rounded-xl px-1.5 py-0.5 text-start text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+          <AppLink to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="home:calculation" className="group -mx-1.5 flex min-w-0 max-w-full items-center gap-1 self-start rounded-xl px-1.5 py-0.5 text-start text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground">
             <span className="min-w-0 truncate">{L("method")}: <bdi>{today.calculation.effectiveMethodLabel}</bdi> · <bdi>{today.calculation.madhhabLabel}</bdi></span>
             <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
-          </Link>
+          </AppLink>
         ) : null}
       </header>
       {layout.items.length ? (
         <HomeGrid device={layout} />
       ) : (
-        <Link to="/" search={{ edit: true }} resetScroll={false} data-selector-name="home:empty-edit" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</Link>
+        <AppLink to="/" search={{ edit: true }} resetScroll={false} data-selector-name="home:empty-edit" className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">{L("homeEmptyGrid")}</AppLink>
       )}
     </div>
   );
@@ -271,9 +272,9 @@ function TodayPage() {
             {data.statusMessage}
           </p>
         ) : null}
-        <Link to="/" search={{ calculation: true }} resetScroll={false} data-selector-name="today:error-calculation" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <AppLink to="/" search={{ calculation: true }} resetScroll={false} data-selector-name="today:error-calculation" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
           {L("calculationMethodTitle")}
-        </Link>
+        </AppLink>
       </div>
     );
   }
@@ -331,15 +332,15 @@ function TodayPage() {
               </div>
             </div>
             <div className="grid gap-1 rounded-2xl bg-muted/40 p-2 text-base">
-              <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+              <AppLink to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("method")}</span><span className="flex items-center gap-1 text-end">{calc.selectedMethod === "Auto" ? `${calc.selectedMethodLabel} → ${calc.effectiveMethodLabel}` : calc.effectiveMethodLabel}<ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("madhhab")}</span><span>{calc.madhhabLabel}</span></span>
                 <span className="flex justify-between gap-6"><span className="text-muted-foreground">{L("highLatitudeRule")}</span><span>{calc.highLatitudeRuleLabel}</span></span>
-              </Link>
-              <Link to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
+              </AppLink>
+              <AppLink to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="group grid gap-2 rounded-xl p-2 hover:bg-muted">
                 <span className={cn("flex justify-between gap-6", data.isImsakNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("imsak")}</span><span className="flex items-center gap-1"><Time>{data.imsakTime}</Time><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></span></span>
                 <span className={cn("flex justify-between gap-6", data.isIftarNext && "font-semibold text-primary")}><span className="text-muted-foreground">{L("iftar")}</span><span className="pe-5"><Time>{data.iftarTime}</Time></span></span>
-              </Link>
+              </AppLink>
             </div>
           </div>
 
@@ -420,7 +421,7 @@ function TodayPage() {
         <p className="text-center text-xs text-primary" data-selector-name="today:share-status">{shareStatus}</p>
       ) : null}
 
-      <Link to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group block rounded-2xl hover:opacity-90">
+      <AppLink to="/" search={{ calculation: true }} resetScroll={false} aria-label={L("calculationMethodTitle")} data-selector-name="today:calculation-summary" className="group block rounded-2xl hover:opacity-90">
       <Card className="grid gap-1 text-xs text-muted-foreground group-hover:bg-muted/40">
         <div className="flex justify-between gap-3">
           <span>{L("method")}</span>
@@ -440,7 +441,7 @@ function TodayPage() {
         </div>
         <span className="mt-1 flex items-center gap-1 text-primary">{L("changeCalculation")}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 -rotate-90 rtl:rotate-90" /></span>
       </Card>
-      </Link>
+      </AppLink>
 
       {/* Next prayer hero */}
       <Card className="overflow-hidden border-0 p-0">
@@ -495,7 +496,7 @@ function TodayPage() {
       </Card>
 
       {/* Imsak / Iftar */}
-      <Link to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="grid grid-cols-2 gap-3 rounded-2xl">
+      <AppLink to="/" search={{ fasting: true }} resetScroll={false} aria-label={L("fastingTitle")} data-selector-name="today:fasting" className="grid grid-cols-2 gap-3 rounded-2xl">
         <Card className={cn("bg-secondary/70 hover:brightness-95", data.isImsakNext && "ring-2 ring-primary")}>
           <CardTitle>{L("imsak")}</CardTitle>
           <div className="mt-1 text-xl font-semibold"><Time>{data.imsakTime}</Time></div>
@@ -504,7 +505,7 @@ function TodayPage() {
           <CardTitle>{L("iftar")}</CardTitle>
           <div className="mt-1 text-xl font-semibold"><Time>{data.iftarTime}</Time></div>
         </Card>
-      </Link>
+      </AppLink>
 
       {data.statusMessage ? (
         <p className="text-center text-xs text-muted-foreground">{data.statusMessage}</p>
@@ -566,9 +567,9 @@ function LocationRecovery({ error, compact = false }: { error?: string; compact?
           {L("useIpLocation")}
         </button>
       </div>
-      <Link to="/" search={{ location: true }} resetScroll={false} className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
+      <AppLink to="/" search={{ location: true }} resetScroll={false} className="mt-3 inline-block text-sm text-primary underline" data-selector-name="today:manual-location">
         {L("enterLocationManually")}
-      </Link>
+      </AppLink>
     </div>
   );
 }

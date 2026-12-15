@@ -3,9 +3,9 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
-  Link,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { AppLink } from "@/components/AppLink";
 
 import appCss from "../styles.css?url";
 import "@fontsource/inter/400.css";
@@ -35,7 +35,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold">404</h1>
         <p className="mt-2 text-sm text-muted-foreground">{getLabel("errorPageNotFound")}</p>
-        <Link to="/" className="mt-6 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{getLabel("errorGoHome")}</Link>
+        <AppLink to="/" className="mt-6 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{getLabel("errorGoHome")}</AppLink>
       </div>
     </div>
   );

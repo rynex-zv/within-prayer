@@ -219,6 +219,13 @@
 @layer base {
   * { border-color: var(--color-border); }
   html, body, #app { height: 100%; }
+  /* An app, not a document: nothing selects, and a long press never opens a link or image menu. Typing fields
+     keep normal selection (copy, paste, move the caret). */
+  html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  img, svg { -webkit-user-drag: none; }
+  input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+  }
   /* Large screens scale the whole rem-based UI (text, spacing, radii) with the window, on top of the user's text
      scale, so a wide or ultrawide monitor does not show phone-sized text in a huge layout. */
   html { --screen-scale: 1; font-size: calc(var(--app-family-font-size) * var(--screen-scale)); }

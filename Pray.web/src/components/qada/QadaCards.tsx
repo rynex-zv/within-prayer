@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Pencil, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Card, CardTitle } from "@/components/Card";
@@ -98,7 +98,7 @@ export function EmptyCard({ t }: { t: T }) {
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {ADD_MODES.filter((mode) => mode !== "margin").map((mode) => (
-          <Link
+          <AppLink
             key={mode}
             to="/qada/add"
             search={{ mode }}
@@ -107,7 +107,7 @@ export function EmptyCard({ t }: { t: T }) {
           >
             <span className="text-sm font-semibold">{t(`qadaMode_${mode}`)}</span>
             <span className="text-xs text-muted-foreground">{t(`qadaModeSub_${mode}`)}</span>
-          </Link>
+          </AppLink>
         ))}
       </div>
     </Card>
@@ -533,13 +533,13 @@ export function PrayersCard({ t, data, qada, onUndoable }: { t: T; data: QadaSna
           <Check className="h-4 w-4 shrink-0" />
           <span className="truncate">{t("qadaFullDay")}</span>
         </button>
-        <Link
+        <AppLink
           to="/qada/session"
           data-selector-name="qada:session"
           className="inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
         >
           <span className="truncate">{t("qadaSessionStart")}</span>
-        </Link>
+        </AppLink>
       </div>
       <p className="text-xs text-muted-foreground">{t(quiet ? "qadaRowsHintQuiet" : "qadaRowsHint")}</p>
       <ul className="flex flex-col divide-y divide-border" data-selector-name="qada:buckets">

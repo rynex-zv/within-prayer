@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { CalendarClock, ChevronRight, History, Plus, SlidersHorizontal } from "lucide-react";
 import { Card } from "@/components/Card";
 import { PageLog } from "@/components/PageLog";
@@ -78,7 +79,7 @@ function QadaMenu({ t, direction, onlySettings = false }: { t: T; direction: str
   return (
     <Card className="divide-y divide-border p-0" data-selector-name="qada:menu">
       {rows.map(({ to, icon: Icon, title, sub }) => (
-        <Link
+        <AppLink
           key={to}
           to={to}
           data-selector-name={`qada:menu:${to.slice(6)}`}
@@ -92,7 +93,7 @@ function QadaMenu({ t, direction, onlySettings = false }: { t: T; direction: str
             <span className="block text-xs text-muted-foreground">{t(sub)}</span>
           </span>
           <ChevronRight className={direction === "rtl" ? "h-4 w-4 rotate-180 text-muted-foreground" : "h-4 w-4 text-muted-foreground"} />
-        </Link>
+        </AppLink>
       ))}
     </Card>
   );

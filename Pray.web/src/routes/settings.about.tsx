@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
@@ -165,15 +166,15 @@ function AboutPage() {
           {webUpdate.error ? <p role="status" data-selector-name="about:web-update-error" className="mt-2 text-sm text-destructive">{t('webUpdateFailed')}</p> : null}
         </Card>
         <Card className="space-y-2 text-sm">
-          <Link to="/settings/privacy" data-selector-name="about:privacy" className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
+          <AppLink to="/settings/privacy" data-selector-name="about:privacy" className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
             <ShieldCheck aria-hidden="true" className="h-4 w-4" />
             {t("privacyPolicy")}
-          </Link>
+          </AppLink>
           <button type="button" onClick={() => platformIntents.openUrl("https://github.com/rynex-zv/within-prayer")} data-selector-name="about:source" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 font-semibold text-foreground">
             <Globe aria-hidden="true" className="h-4 w-4" />
             {info.source}
           </button>
-          <Link to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</Link>
+          <AppLink to="/settings/credits" data-selector-name="about:third-party-credits" className="mt-2 block rounded-md border border-border px-3 py-3 text-center font-medium text-foreground">{t("thirdPartyCredits")}</AppLink>
           <p className="text-muted-foreground">{t("maintainedBy")} <span className="font-medium text-foreground">{info.maintainer}</span></p>
         </Card>
         <Card className="space-y-2">
@@ -290,9 +291,17 @@ type DownloadState =
   | { status: "up-to-date"; platform: DevicePlatform; download: AppDownload }
   | { status: "unavailable" | "error"; platform: DevicePlatform };
 
+/** A download without a hoverable link: a detached anchor clicked once, never shown. */
+function startDownload(url: string) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "";
+  anchor.click();
+}
+
 function DownloadControl({ state, label }: { state: DownloadState; label: (key: string) => string }) {
   if (state.status === "ready") {
-    return <a href={state.download.url} download data-selector-name="about:download-native-app" className="col-span-2 flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><DownloadCloud className="h-4 w-4" /> {downloadLabel(state.download, label)}</a>;
+    return <button type="button" onClick={() => startDownload(state.download.url)} data-selector-name="about:download-native-app" className="col-span-2 flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><DownloadCloud className="h-4 w-4" /> {downloadLabel(state.download, label)}</button>;
   }
 
   if (state.status === "up-to-date") {

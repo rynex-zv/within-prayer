@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Plus, Minus, Navigation2 } from "lucide-react";
 import type { SkyGuide } from "@/domains/qibla/useSkyGuides";
 import { MoonMark, ShadowMark, SunMark } from "@/components/SkyGuideIcons";
+import { openOutside } from "@/components/AppLink";
 
 type Props = {
   size?: number;
@@ -396,16 +397,15 @@ export function QiblaMap({ latitude, longitude, bearing, locationTitle, labels, 
         {Math.round(bearing)}°
       </div>
 
-      <a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
+      <button
+        type="button"
+        onClick={() => openOutside("https://www.openstreetmap.org/copyright")}
         onPointerDown={(event) => event.stopPropagation()}
         className="absolute left-2 top-2 z-20 rounded-md bg-card/85 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur"
         dir="ltr"
       >
         {labels.attribution}
-      </a>
+      </button>
     </div>
 
     {/* Turn the map so a street or building in front of you lines up with it. */}

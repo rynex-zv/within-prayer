@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from
 import { useToday, type TodaySnapshot } from "@/domains/today/todayClient";
 import { calculatePrayerProgress, formatCountdown, formatTimingRemaining, readNextPrayerTimestampFromSnapshot } from "@/domains/today/todayTime";
 import { useTasbih } from "@/domains/tasbih/tasbihClient";
-import { Link } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { useProjection } from "@/hooks/useProjection";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,7 @@ function WidgetSkeleton({ label }: { label: string }) {
  * edited, each widget is covered by its own handle; the frame is `isolate`, so this link stays under that handle.
  */
 function SheetLink({ to = "/", search, label, selectorName }: { to?: "/" | "/qibla" | "/calendar"; search?: { prayer?: string; fasting?: boolean; location?: boolean }; label: string; selectorName: string }) {
-  return <Link to={to} search={to === "/" ? search ?? {} : undefined} resetScroll={to !== "/" ? undefined : false} aria-label={label} data-selector-name={selectorName} className="absolute inset-0 z-10 rounded-3xl transition hover:bg-foreground/[0.03] active:bg-foreground/[0.06]" />;
+  return <AppLink to={to} search={to === "/" ? search ?? {} : undefined} resetScroll={to !== "/" ? undefined : false} aria-label={label} data-selector-name={selectorName} className="absolute inset-0 z-10 rounded-3xl transition hover:bg-foreground/[0.03] active:bg-foreground/[0.06]" />;
 }
 
 function Clock({ children, className }: { children: ReactNode; className?: string }) {
@@ -168,7 +168,7 @@ export function PrayerListWidget({ width, height }: WidgetProps) {
         {timings.map((timing) => (
           <li key={timing.id} className="min-h-0 min-w-0">
             {/* Each prayer opens its sheet (alert, sound, offset), as on Today. */}
-            <Link
+            <AppLink
               to="/"
               search={{ prayer: timing.id }}
               resetScroll={false}
@@ -185,7 +185,7 @@ export function PrayerListWidget({ width, height }: WidgetProps) {
                 {height >= 2 || horizontal ? <span className={cn("whitespace-nowrap text-[0.6875rem] font-normal text-muted-foreground", !horizontal && "hidden @[15rem]:inline")}>{formatTimingRemaining(now, timing.timestamp, L)}</span> : null}
                 <Clock className="shrink-0 text-base">{timing.time}</Clock>
               </span>
-            </Link>
+            </AppLink>
           </li>
         ))}
       </ul>
@@ -502,7 +502,7 @@ export function QadaWidget(_: WidgetProps) {
   return (
     <WidgetFrame label={L("homeWidget_qada")} className="p-0">
       <div className="flex h-full w-full items-stretch">
-        <Link to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl p-3 transition active:scale-[0.98] @[260px]:p-4">
+        <AppLink to="/qada" data-selector-name="home:qada-open" className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl p-3 transition active:scale-[0.98] @[260px]:p-4">
           {show("label") ? <span className="break-words text-xs leading-tight text-muted-foreground">{L("qadaTitle")}</span> : null}
           {data.hasData ? (
             <>
@@ -512,15 +512,15 @@ export function QadaWidget(_: WidgetProps) {
           ) : (
             <span className="text-sm text-muted-foreground">{L("qadaWidgetEmpty")}</span>
           )}
-        </Link>
+        </AppLink>
         {data.hasData && !plan?.complete && show("button") ? (
-          <Link
+          <AppLink
             to="/qada/session"
             data-selector-name="home:qada-session"
             className="m-3 hidden items-center self-center rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground @[260px]:flex"
           >
             {L("qadaSessionStart")}
-          </Link>
+          </AppLink>
         ) : null}
       </div>
     </WidgetFrame>

@@ -20,7 +20,7 @@
     "capture:store": "node scripts/capture-store-preview.mjs",
     "promo:store": "node scripts/render-store-promos.mjs",
     "typecheck": "tsc --noEmit",
-    "check:architecture": "node scripts/check-client-boundaries.mjs",
+    "check:architecture": "node scripts/check-client-boundaries.mjs && node scripts/check-no-href-links.mjs",
     "test:update-bundle": "node scripts/verify-local-update.mjs .web-staging",
     "test:windows-update": "node scripts/test-windows-update.mjs",
     "test:android-update": "node scripts/test-android-update.mjs",

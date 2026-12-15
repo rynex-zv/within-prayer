@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { AppLink } from "@/components/AppLink";
 import { Card } from "@/components/Card";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { platformIntents } from "@/client/applicationClient";
@@ -20,7 +21,7 @@ function CreditsPage() {
   ];
   return <div data-selector-name="credits:page">
     <SettingsHeader title={t("thirdPartyCredits")} logPage="settings.credits" />
-    <Link to="/settings/about" className="mb-4 inline-block min-h-10 rounded-md border border-border px-3 py-2">{t("about")}</Link>
+    <AppLink to="/settings/about" className="mb-4 inline-block min-h-10 rounded-md border border-border px-3 py-2">{t("about")}</AppLink>
     <p className="mb-4 text-sm text-muted-foreground">{t("thirdPartyDescription")}</p>
     <div className="space-y-3">{resources.map(resource => <Card key={resource.name} className="space-y-3">
       <h2 className="text-lg font-semibold">{resource.name}</h2>
