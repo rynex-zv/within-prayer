@@ -268,7 +268,10 @@ if (!phone) {
   // remain module-relative, which that HTML-only native rewrite cannot fix.
   const entryPath = resolve(process.cwd(), distDir, 'index.html');
   const entryHtml = await readFile(entryPath, 'utf8');
-  await writeFile(entryPath, entryHtml.replace(/(src|href)=(["'])\.\/assets\//g, '$1=$2/assets/'));
+  // PRAY_SITE_BASE: the folder the site is hosted in (GitHub Pages: /within-prayer/); the app finds it at run time
+  // from this entry URL. Default: the domain root.
+  const siteBase = `/${String(process.env.PRAY_SITE_BASE ?? '/').replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/$/, '/');
+  await writeFile(entryPath, entryHtml.replace(/(src|href)=(["'])\.\/assets\//g, `$1=$2${siteBase}assets/`));
   const wasmPublishRoot = resolve(process.cwd(), '..', 'WithinPrayer.WebBridge', 'bin', 'Release', 'net10.0', 'publish', 'wwwroot', '_framework');
   const wasmDistRoot = resolve(process.cwd(), distDir, 'wasm', '_framework');
   await rm(resolve(process.cwd(), distDir, 'wasm'), { recursive: true, force: true });
@@ -288,6 +291,10 @@ if (!phone) {
     <staticContent>
       <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="01:00:00" cacheControlCustom="public, must-revalidate" />
     </staticContent>
+    <!-- A missing engine file is a real 404, never the app page with 200 (which the engine would try to run). -->
+    <httpErrors>
+      <remove statusCode="404" subStatusCode="-1" />
+    </httpErrors>
   </system.webServer>
 </configuration>
 `;

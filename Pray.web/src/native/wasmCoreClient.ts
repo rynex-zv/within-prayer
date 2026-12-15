@@ -202,5 +202,11 @@ function resolveWasmFrameworkUrl(fileName: string): string {
       .find((src) => /\/assets\/index-[^/]+\.js(?:$|\?)/.test(src)) ||
     document.baseURI;
 
-  return new URL(`../wasm/_framework/${fileName}`, bundleScript).href;
+  const url = new URL(`../wasm/_framework/${fileName}`, bundleScript);
+  // dotnet.js has no hash in its name, so a browser (or an older service worker) could hand a new page the engine
+  // of an earlier release, which lacks the entry point the page calls. Asking for it by this release's number
+  // never reuses another release's copy; the large engine files it loads carry hashes and stay cached.
+  const release = document.querySelector<HTMLMetaElement>('meta[name="pray-web-version"]')?.content;
+  if (release) url.searchParams.set("v", release);
+  return url.href;
 }
