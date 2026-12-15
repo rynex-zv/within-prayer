@@ -10,7 +10,7 @@ import { executeCommand, nativeBackendReady, platformIntents } from "@/client/ap
 import { cn } from "@/lib/utils";
 
 export type WallpaperOptions = {
-  clock: "dial" | "ring" | "digital" | "none";
+  clock: "dial" | "dial12" | "ring" | "digital" | "none";
   nextPrayer: boolean;
   times: boolean;
   hijri: boolean;
@@ -140,7 +140,9 @@ function WallpaperEditor() {
     );
   }
 
-  const ratio = state.screen ? `${state.screen.width} / ${state.screen.height}` : "9 / 19";
+  const screenW = state.screen?.width ?? 9;
+  const screenH = state.screen?.height ?? 19;
+  const ratio = `${screenW} / ${screenH}`;
   const button = "rounded-md border border-border bg-card px-3 py-2 text-sm disabled:opacity-60";
   return (
     <div className="flex flex-col gap-4" data-selector-name="wallpaper:page">
@@ -154,10 +156,11 @@ function WallpaperEditor() {
             onPointerUp={onUp}
             onPointerCancel={onUp}
             data-selector-name="wallpaper:preview"
-            className="relative w-full max-w-[22rem] touch-none select-none overflow-hidden rounded-[2rem] border border-border bg-black"
-            style={{ aspectRatio: ratio, maxHeight: "62vh" }}
+            className="relative touch-none select-none overflow-hidden rounded-[2rem] border border-border bg-black"
+            // Width follows the height limit, so the whole screen shows (no cropping at the top or bottom).
+            style={{ aspectRatio: ratio, width: `min(100%, 22rem, calc(62vh * ${screenW} / ${screenH}))` }}
           >
-            {image ? <img src={image} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover" /> : null}
+            {image ? <img src={image} alt="" draggable={false} className="pointer-events-none h-full w-full object-contain" /> : null}
             {dragY != null ? <div className="pointer-events-none absolute inset-x-6 h-0.5 rounded-full bg-white/70" style={{ top: `${dragY * 100}%` }} /> : null}
           </div>
           <p className="text-center text-xs text-muted-foreground">{t("wallpaperDragHint")}</p>
@@ -188,7 +191,7 @@ function WallpaperEditor() {
                 value={options.clock}
                 onChange={(clock) => change({ clock: clock as WallpaperOptions["clock"] })}
                 selectorPrefix="wallpaper:clock"
-                options={(["dial", "ring", "digital", "none"] as const).map((id) => ({ id, label: t(`wallpaperClock_${id}`) }))}
+                options={(["dial", "dial12", "ring", "digital", "none"] as const).map((id) => ({ id, label: t(`wallpaperClock_${id}`) }))}
               />
             </Field>
             <Field label={t("wallpaperShow")}>

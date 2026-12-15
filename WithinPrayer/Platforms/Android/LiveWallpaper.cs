@@ -30,7 +30,7 @@ internal sealed record WallpaperOptions {
     public double Size { get; init; } = 1.0;
     public string Color { get; init; } = "#FFFFFF";
 
-    public static readonly string[] Clocks = ["dial", "ring", "digital", "none"];
+    public static readonly string[] Clocks = ["dial", "dial12", "ring", "digital", "none"];
 
     /// <summary>As the editor page reads it (camelCase, whatever the RPC serializer's naming).</summary>
     public static readonly string[] Backdrops = ["shade", "card", "none"];
@@ -299,7 +299,7 @@ internal static class LiveWallpaper {
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         // Heights of the pieces, to centre the whole block on the chosen position.
-        var clockHeight = options.Clock switch { "dial" or "ring" => Dp(230), "digital" => Dp(84), _ => 0f };
+        var clockHeight = options.Clock switch { "ring" => Dp(230), "dial" or "dial12" => Dp(280), "digital" => Dp(84), _ => 0f };
         var nextHeight = ready && options.NextPrayer ? Dp(56) : 0;
         var timesHeight = ready && options.Times && projection.PrayerRows.Count > 0 ? Dp(52) : 0;
         var hijriHeight = options.Hijri && !string.IsNullOrEmpty(projection.HijriDate) ? Dp(30) : 0;
@@ -353,7 +353,8 @@ internal static class LiveWallpaper {
         if (clockHeight > 0) {
             var cy = y + (clockHeight / 2f);
             switch (options.Clock) {
-                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, rtl); break;
+                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false); break;
+                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true); break;
                 case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, Text); break;
                 default: Text(ClockText(context, nowLocal), y + Dp(70), 72, color, bold: true, clock: true); break;
             }
@@ -392,6 +393,8 @@ internal static class LiveWallpaper {
 
     private static bool IsPrayer(WidgetPrayerRow row) => !string.Equals(row.Id, "sunrise", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsNear(AColor a, AColor b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 90;
+
     private static DateTime Local(long unixMs) => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).LocalDateTime;
 
     /// <summary>
@@ -399,7 +402,7 @@ internal static class LiveWallpaper {
     /// its name just inside; the next one bright, with an arc from now to it while it is less than 12 hours away.
     /// </summary>
     private static void DrawDial(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool rtl) {
+        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve) {
         static float Angle12(DateTime time) => (float)(((time.Hour % 12) + (time.Minute / 60.0)) / 12.0 * 360.0);
         PointF On(float angle, float r) {
             var radians = (angle - 90) * Math.PI / 180;
@@ -419,50 +422,88 @@ internal static class LiveWallpaper {
             canvas.DrawLine(inner.X, inner.Y, outer.X, outer.Y, paint);
         }
 
-        var next = projection.PrayerRows.FirstOrDefault(row => row.IsNext);
-        if (next != null && next.TargetUnixMilliseconds > nowMs && next.TargetUnixMilliseconds - nowMs < 12 * 3_600_000L) {
-            var start = Angle12(now);
-            var sweep = (float)((next.TargetUnixMilliseconds - nowMs) / 3_600_000.0 * 30.0);
-            paint.Color = Fade(color, 150);
-            paint.StrokeWidth = dp(4);
-            canvas.DrawArc(new RectF(cx - radius, cy - radius, cx + radius, cy + radius), start - 90, sweep, false, paint);
-        }
+        // Two dials, both a normal 12-hour clock:
+        //  - dial: the prayers sit on the rim on a 24-hour scale (noon at the top, midnight at the bottom), and a thin
+        //    prayer hand, like a seconds hand, points at now on that scale;
+        //  - dial12: only the prayers of the next 12 hours, at the spot the hour hand will reach them.
+        // Names and times sit outside the rim, so the face stays clear.
+        // The thin accent arc runs from now to the next prayer: the time left.
+        static float Angle24(DateTime time) => (float)(((time.Hour + (time.Minute / 60.0) + 12) % 24) / 24.0 * 360.0);
+        const long Day = 86_400_000L, Half = 12 * 3_600_000L;
+        var marks = projection.PrayerRows
+            .Where(row => row.TargetUnixMilliseconds > 0)
+            .Select(row => (Row: row, At: twelve && row.TargetUnixMilliseconds <= nowMs ? row.TargetUnixMilliseconds + Day : row.TargetUnixMilliseconds))
+            .Where(item => !twelve || item.At - nowMs < Half)
+            .ToList();
+        var nextAt = twelve
+            ? marks.Where(item => IsPrayer(item.Row) && item.At > nowMs).Select(item => item.At).DefaultIfEmpty(0).Min()
+            : projection.PrayerRows.FirstOrDefault(row => row.IsNext)?.TargetUnixMilliseconds ?? 0;
+        float MarkAngle(long at) => twelve ? Angle12(Local(at)) : Angle24(Local(at));
+        var nowAngle = twelve ? Angle12(now) : Angle24(now);
+        var accent = IsNear(color, AColor.Argb(255, 242, 193, 78)) ? AColor.White : AColor.Argb(255, 242, 193, 78);
 
-        foreach (var row in projection.PrayerRows) {
-            if (row.TargetUnixMilliseconds <= 0) continue;
-            var angle = Angle12(Local(row.TargetUnixMilliseconds));
-            var dot = On(angle, radius);
-            paint.Color = row.IsNext ? color : Fade(color, 170);
-            if (IsPrayer(row)) {
-                paint.SetStyle(Paint.Style.Fill);
-                canvas.DrawCircle(dot.X, dot.Y, dp(row.IsNext ? 7 : 4.5f), paint);
-            } else {
-                paint.SetStyle(Paint.Style.Stroke);
-                paint.StrokeWidth = dp(1.8f);
-                canvas.DrawCircle(dot.X, dot.Y, dp(4), paint);
-            }
-            var label = On(angle, radius - dp(32));
-            paint.SetStyle(Paint.Style.Fill);
-            paint.Color = row.IsNext ? color : Fade(color, 160);
-            paint.SetTypeface(Font(context, row.Name, row.IsNext, clock: false));
-            paint.TextSize = dp(row.IsNext ? 13 : 11);
-            var metrics = paint.GetFontMetrics()!;
-            canvas.DrawText(row.Name, label.X, label.Y - ((metrics.Ascent + metrics.Descent) / 2f), paint);
+        if (nextAt > nowMs) {
+            var sweep = (float)((nextAt - nowMs) / 3_600_000.0 * (twelve ? 30.0 : 15.0));
+            paint.SetStyle(Paint.Style.Stroke);
+            paint.Color = accent;
+            paint.StrokeWidth = dp(3.5f);
+            canvas.DrawArc(new RectF(cx - radius, cy - radius, cx + radius, cy + radius), nowAngle - 90, Math.Min(sweep, 359f), false, paint);
         }
 
         // Hands.
-        var hourAngle = Angle12(now);
-        var minuteAngle = now.Minute * 6f;
         paint.SetStyle(Paint.Style.Stroke);
         paint.Color = color;
-        paint.StrokeWidth = dp(6);
-        var hourTip = On(hourAngle, radius * 0.5f);
+        paint.StrokeWidth = dp(5);
+        var hourTip = On(Angle12(now), radius * 0.5f);
         canvas.DrawLine(cx, cy, hourTip.X, hourTip.Y, paint);
-        paint.StrokeWidth = dp(3.5f);
-        var minuteTip = On(minuteAngle, radius * 0.78f);
+        paint.StrokeWidth = dp(2.8f);
+        var minuteTip = On(now.Minute * 6f, radius * 0.74f);
         canvas.DrawLine(cx, cy, minuteTip.X, minuteTip.Y, paint);
+        if (!twelve) {
+            // Prayer hand: thin like a seconds hand, a short tail, a small tip on the rim.
+            var tip = On(nowAngle, radius);
+            var tail = On(nowAngle + 180, radius * 0.15f);
+            paint.Color = accent;
+            paint.StrokeWidth = dp(1.6f);
+            canvas.DrawLine(tail.X, tail.Y, tip.X, tip.Y, paint);
+            paint.SetStyle(Paint.Style.Fill);
+            canvas.DrawCircle(tip.X, tip.Y, dp(3.5f), paint);
+        }
         paint.SetStyle(Paint.Style.Fill);
-        canvas.DrawCircle(cx, cy, dp(5), paint);
+        paint.Color = twelve ? color : accent;
+        canvas.DrawCircle(cx, cy, dp(4.5f), paint);
+
+        // Marks on the rim and the names, drawn last so no hand covers them; a soft shadow keeps them readable on a picture.
+        foreach (var (row, at) in marks) {
+            var isNext = at == nextAt && IsPrayer(row);
+            var angle = MarkAngle(at);
+            var dot = On(angle, radius);
+            paint.ClearShadowLayer();
+            paint.Color = isNext ? accent : color;
+            if (IsPrayer(row)) {
+                paint.SetStyle(Paint.Style.Fill);
+                canvas.DrawCircle(dot.X, dot.Y, dp(isNext ? 5.5f : 3.5f), paint);
+            } else {
+                paint.SetStyle(Paint.Style.Stroke);
+                paint.StrokeWidth = dp(1.6f);
+                canvas.DrawCircle(dot.X, dot.Y, dp(3.5f), paint);
+            }
+
+            paint.SetStyle(Paint.Style.Fill);
+            paint.SetShadowLayer(dp(3), 0, dp(1), AColor.Argb(220, 0, 0, 0));
+            paint.Color = isNext ? accent : Fade(color, 215);
+            paint.SetTypeface(Font(context, row.Name, isNext, clock: false));
+            paint.TextSize = dp(isNext ? 14 : 12.5f);
+            {
+                // Outside the rim, clear of the clock face: the name, its time under it.
+                var place = On(angle, radius + dp(30));
+                canvas.DrawText(row.Name, place.X, place.Y - dp(2), paint);
+                paint.SetTypeface(Typeface.Create(Typeface.Default, isNext ? TypefaceStyle.Bold : TypefaceStyle.Normal));
+                paint.TextSize = dp(isNext ? 12.5f : 11);
+                canvas.DrawText(row.Time, place.X, place.Y + dp(12), paint); // same text as the times row
+            }
+        }
+        paint.ClearShadowLayer();
         paint.SetStyle(Paint.Style.Fill);
     }
 

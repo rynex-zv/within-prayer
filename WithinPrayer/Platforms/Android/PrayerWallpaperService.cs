@@ -77,6 +77,12 @@ public sealed class PrayerWallpaperService : WallpaperService {
             Draw();
         }
 
+        // The system asks for a frame (preview screens, after a relayout): draw what we have.
+        public override void OnSurfaceRedrawNeeded(ISurfaceHolder? holder) {
+            base.OnSurfaceRedrawNeeded(holder);
+            Draw();
+        }
+
         public override void OnSurfaceDestroyed(ISurfaceHolder? holder) {
             _visible = false;
             _handler.RemoveCallbacksAndMessages(null);
@@ -131,6 +137,9 @@ public sealed class PrayerWallpaperService : WallpaperService {
 
         private bool Locked() {
             if (IsPreview) return true;
+            // Samsung's picker does not always flag its preview: while this is not the wallpaper in use,
+            // it can only be a preview, so show the clock there too.
+            if (!LiveWallpaper.IsActive(_context)) return true;
             return _context.GetSystemService(Context.KeyguardService) is KeyguardManager keyguard && keyguard.IsKeyguardLocked;
         }
 
@@ -140,7 +149,11 @@ public sealed class PrayerWallpaperService : WallpaperService {
             Canvas? canvas = null;
             try {
                 canvas = holder.LockCanvas();
-                if (canvas == null) return;
+                if (canvas == null) {
+                    // Surface busy (relayout): try again shortly, or the times wait for the next minute.
+                    if (_visible) _handler.PostDelayed(Draw, 120);
+                    return;
+                }
                 DrawBackground(canvas);
                 if (Locked() && _projection != null) {
                     LiveWallpaper.DrawOverlay(_context, canvas, _width, _height, _projection, LiveWallpaper.Options,
