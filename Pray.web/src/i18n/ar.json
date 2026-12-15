@@ -88,7 +88,7 @@
   "builtIn": "مدمج",
   "calculation": "الحساب",
   "calculationEngine": "محرك الحساب",
-  "calculationEngine_SharedCoreAdhan": "المحرك الفلكي المشترك (.NET / WebAssembly)",
+  "calculationEngine_SharedCoreAdhan": "المحرك الفلكي المشترك (\u2066.NET / WebAssembly\u2069)",
   "calendar": "التقويم",
   "Call": "اتصال",
   "callRynex": "اتصال",
