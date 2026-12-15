@@ -187,6 +187,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // The standalone policy must open directly even in a browser controlled by the app's service worker.
   if (url.pathname === "/privacy.html") return;
+  // The showcase (/secret/preview, embedded on other sites) always loads the live release, never a saved shell.
+  if (url.pathname === "/secret/preview" || url.pathname.startsWith("/secret/preview/")) return;
   if (url.pathname === "/version.web.info" || url.pathname === "/version.web.json" || url.pathname === "/pray-sw.js" || url.pathname === "/webber-manifest.json") {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;

@@ -3,7 +3,7 @@ import type { LocationRewrite } from "@tanstack/react-router";
 import { executeCommand, executeProjectionCommand, patchSettingsSection } from "@/client/applicationClient";
 import { appClient } from "@/client/appClient";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
-import { interfaceLanguages } from "@/state/appStore";
+import { interfaceLanguages, setLanguage } from "@/state/appStore";
 import { storePreviewBase, storePreviewFixedScene } from "@/storePreviewPath";
 import "./storePreview.css";
 
@@ -194,4 +194,50 @@ export function StoreLockWidgetsPreview() {
       <p>{copy.caption}</p>
     </main>
   );
+}
+
+type EmbedRouter = {
+  navigate: (options: { to: string; search?: Record<string, string>; replace?: boolean }) => Promise<void>;
+  subscribe: (event: "onResolved", listener: (event: { toLocation: { pathname: string } }) => void) => () => void;
+};
+const screenPaths: Record<(typeof screens)[number], string> = {
+  today: "/", qibla: "/qibla", calendar: "/calendar", tasbih: "/tasbih", qada: "/qada", widgets: "/settings/widgets",
+};
+
+/**
+ * The page that embeds the showcase drives it without reloading the frame:
+ *   frame.contentWindow.postMessage({ type: "within-prayer:show", screen: "qibla", lang: "ar" }, "https://pray.rynex.nl")
+ * Both fields are optional. The showcase answers { type: "within-prayer:ready" } once, and
+ * { type: "within-prayer:screen", screen, lang } whenever the screen or language changes (also by taps inside).
+ * Any site may send it: it only moves around the demo data.
+ */
+export function connectEmbedder(router: EmbedRouter) {
+  if (window.parent === window) return;
+  let language = previewLanguage();
+  // Router paths may come rewritten (/secret/preview/qibla) or internal (/qibla); both name the same screen.
+  const screenOf = (pathname: string) => {
+    const inside = storePreviewBase(pathname) ? pagesInside(pathname) : pathname;
+    const path = aliases[inside as keyof typeof aliases] ?? inside;
+    return screens.find((name) => screenPaths[name] === path) ?? path.replace(/^\//, "");
+  };
+  let screen = screenOf(window.location.pathname);
+  const tell = () => window.parent.postMessage({ type: "within-prayer:screen", screen, lang: language }, "*");
+  router.subscribe("onResolved", ({ toLocation }) => {
+    screen = screenOf(toLocation.pathname);
+    tell();
+  });
+  window.addEventListener("message", (event) => {
+    const data = event.data as { type?: unknown; screen?: unknown; lang?: unknown } | null;
+    if (!data || data.type !== "within-prayer:show") return;
+    if (typeof data.lang === "string" && data.lang !== language && interfaceLanguages.some(({ code }) => code === data.lang)) {
+      const next = data.lang;
+      sessionStorage.setItem(languageKey, next);
+      void setLanguage(next).then((ok) => { if (ok) { language = next; tell(); } });
+    }
+    if (typeof data.screen === "string" && Object.hasOwn(screenPaths, data.screen)) {
+      const name = data.screen as (typeof screens)[number];
+      void router.navigate({ to: screenPaths[name], search: name === "widgets" ? { step: "choose" } : undefined });
+    }
+  });
+  window.parent.postMessage({ type: "within-prayer:ready", screen, lang: language }, "*");
 }

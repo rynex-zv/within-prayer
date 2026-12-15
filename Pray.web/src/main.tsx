@@ -56,6 +56,8 @@ async function startApplication() {
     </StrictMode>,
   );
   completeWebBoot();
+  // Embedded on another site, the showcase takes screen/language messages instead of frame reloads.
+  if (preview?.isPreviewPage()) preview.connectEmbedder(router as never);
   // Opt-in crash and performance reports; installs nothing unless the person turned them on.
   if (!preview) {
     startDiagnostics({
