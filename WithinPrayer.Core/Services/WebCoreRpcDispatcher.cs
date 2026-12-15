@@ -120,6 +120,9 @@ public sealed class WebCoreRpcDispatcher {
             "external.openEmail" => new { ok = true, action = "openEmail", platform = "web", intent = CloneJsonValue(payload) },
             "external.call" => new { ok = true, action = "call", platform = "web", intent = CloneJsonValue(payload) },
             "external.reportIssue" => NativeAction("reportIssue", ok: false),
+            // Only the Android app installed from Google Play answers "play"; the browser has no store.
+            "appUpdate.getStoreStatus" => new { source = "none" },
+            "appUpdate.openStore" => new { opened = "none" },
 
             "settings.getSnapshot" => SettingsSnapshot(GetString(payload, "section", "")),
             "settings.update" => SetSettingsField(payload),

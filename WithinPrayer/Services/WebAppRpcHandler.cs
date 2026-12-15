@@ -242,6 +242,14 @@ public sealed class NativeAppBackend {
             "external.call" => QueuePlatformOperation(method, "external", payload, () => OpenPhoneAsync(payload)),
             "external.openUrl" => QueuePlatformOperation(method, "external", payload, () => OpenUrlAsync(payload)),
             "external.reportIssue" => QueuePlatformOperation(method, "external", payload, OpenIssueReportAsync),
+#if ANDROID
+            // Installed from Google Play: Play knows the newest version and installs it (its own update screen).
+            "appUpdate.getStoreStatus" => await WithinPrayer.Platforms.Android.PlayStoreUpdates.StatusAsync().ConfigureAwait(false),
+            "appUpdate.openStore" => await WithinPrayer.Platforms.Android.PlayStoreUpdates.OpenAsync().ConfigureAwait(false),
+#else
+            "appUpdate.getStoreStatus" => new { source = "none" },
+            "appUpdate.openStore" => new { opened = "none" },
+#endif
             "settings.getSnapshot" => await GetSettingsSnapshotAsync(payload).ConfigureAwait(false),
             "settings.update" => await SetSettingsFieldAsync(payload).ConfigureAwait(false),
             // Same Core widget service as the browser backend; the host refreshes the Windows widget board on change.

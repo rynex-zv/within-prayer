@@ -29,8 +29,8 @@
 		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>0.0.511</ApplicationDisplayVersion>
-		<ApplicationVersion>19</ApplicationVersion>
+		<ApplicationDisplayVersion>0.0.513</ApplicationDisplayVersion>
+		<ApplicationVersion>21</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -147,6 +147,11 @@
 		<MauiCss Remove="WithinPrayer.Core\**" />
 		<MauiXaml Remove="WithinPrayer.Core\**" />
 		<None Remove="WithinPrayer.Core\**" />
+	</ItemGroup>
+
+	<!-- Google Play in-app updates: a copy installed from Play is updated through Play (Platforms/Android/PlayStoreUpdates.cs). -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PackageReference Include="Xamarin.Google.Android.Play.App.Update" Version="2.1.0.21" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">

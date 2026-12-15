@@ -35,6 +35,8 @@ function AboutPage() {
   const bridgeReady = useAppStore((state) => state.fieldSync["shell.bootstrap"]?.status !== "error");
   const lastSync = useAppStore((state) => state.fieldSync["theme.language"]?.status ?? "clean");
   const [downloadState, setDownloadState] = useState<DownloadState>({ status: "loading", platform: detectDevicePlatform() });
+  // Installed from Google Play: updates come from Play, not from the APK on the website.
+  const [storeUpdate, setStoreUpdate] = useState<StoreUpdateState | null>(null);
 
   useEffect(() => {
     console.info("[pray.about] mounted");
@@ -55,7 +57,16 @@ function AboutPage() {
 
   useEffect(() => {
     if (!info) return;
-    void loadDeviceDownload(info.defaultRemoteWebUrl).then(setDownloadState);
+    let cancelled = false;
+    void (async () => {
+      // An older app does not know appUpdate.getStoreStatus: the answer is then an error and the APK is offered.
+      const store = nativeBackendReady() ? await executeCommand<StoreUpdateState>("appUpdate.getStoreStatus") : null;
+      if (cancelled) return;
+      if (store?.ok && store.data?.source === "play") { setStoreUpdate(store.data); return; }
+      const download = await loadDeviceDownload(info.defaultRemoteWebUrl);
+      if (!cancelled) setDownloadState(download);
+    })();
+    return () => { cancelled = true; };
   }, [info]);
 
   const saveRemoteUrl = async (url: string) => {
@@ -193,7 +204,7 @@ function AboutPage() {
           <button onClick={() => platformIntents.openEmail(info.email)} className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Mail className="h-4 w-4" /> {t("emailRynex")}</button>
           <button onClick={() => platformIntents.openUrl(info.website)} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Globe className="h-4 w-4" /> {t("openWebsite")}</button>
           <button onClick={() => platformIntents.reportIssue()} className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium"><Bug className="h-4 w-4" /> {t("report")}</button>
-          <DownloadControl state={downloadState} label={t} />
+          {storeUpdate ? <StoreUpdateControl state={storeUpdate} label={t} /> : <DownloadControl state={downloadState} label={t} />}
         </div>
         {/* Maintenance and developer tools stay out of sight until asked for: most people never need them. */}
         <details className="group rounded-xl border border-border bg-card" data-selector-name="about:advanced">
@@ -290,6 +301,43 @@ type DownloadState =
   | { status: "ready"; platform: DevicePlatform; download: AppDownload }
   | { status: "up-to-date"; platform: DevicePlatform; download: AppDownload }
   | { status: "unavailable" | "error"; platform: DevicePlatform };
+
+type StoreUpdateState = {
+  source: "play" | "none";
+  checkedOk?: boolean;
+  available?: boolean;
+  installedVersionCode?: number;
+  availableVersionCode?: number;
+  inAppUpdate?: boolean;
+};
+
+/** Installed from Google Play: what Play says, and a button that opens the Play update screen (or the Play page). */
+function StoreUpdateControl({ state, label }: { state: StoreUpdateState; label: (key: string) => string }) {
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    setOpening(true);
+    try { await executeCommand("appUpdate.openStore"); } finally { setOpening(false); }
+  };
+  const status = !state.checkedOk ? label("playUpdateUnknown")
+    : state.available ? label("playUpdateAvailable")
+    : label("playUpToDate");
+  return (
+    <div className="col-span-2 flex flex-col gap-2" data-selector-name="about:play-update">
+      <div data-selector-name="about:play-update-status" className="rounded-md border border-border bg-card px-3 py-2 text-center text-sm text-muted-foreground">{status}</div>
+      <button
+        type="button"
+        onClick={() => void open()}
+        disabled={opening}
+        data-selector-name="about:play-update-open"
+        className={state.available
+          ? "flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          : "flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium disabled:opacity-60"}
+      >
+        <DownloadCloud className="h-4 w-4" /> {state.available ? label("playUpdateButton") : label("playOpenPage")}
+      </button>
+    </div>
+  );
+}
 
 /** A download without a hoverable link: a detached anchor clicked once, never shown. */
 function startDownload(url: string) {

@@ -115,6 +115,8 @@ public static class WebContractExporter {
         "external.call",
         "external.openUrl",
         "external.reportIssue",
+        "appUpdate.getStoreStatus",
+        "appUpdate.openStore",
         "settings.getSnapshot",
         "settings.update",
         "widgets.getCatalog",
@@ -157,7 +159,7 @@ public static class WebContractExporter {
         "qibla.startSensor" or "qibla.stopSensor" or
         "tasbih.getSnapshot" or "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.export" or "qada.previewBackup" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
-        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or
+        "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or "appUpdate.getStoreStatus" or
         "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
         "alarm.test" or "notification.test" or "notification.testQada" or
         "permissions.request" or "permissions.requestAll" or
