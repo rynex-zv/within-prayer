@@ -72,13 +72,40 @@ public static class CalculationMethodPresetCatalog {
         if (method == CalculationMethod.Custom) {
             return new SunAnglePreset(
                 FormatAngle(settings.SunAngles.Fajr),
-                FormatAngle(settings.SunAngles.Isha));
+                settings.SunAngles.IshaMinutesAfterMaghrib > 0
+                    ? $"{settings.SunAngles.IshaMinutesAfterMaghrib.ToString(CultureInfo.InvariantCulture)} min"
+                    : FormatAngle(settings.SunAngles.Isha));
         }
 
         return Presets.TryGetValue(method, out var preset)
             ? preset
             : throw new InvalidOperationException($"No verified display preset exists for calculation method '{method}'.");
     }
+
+    /// <summary>
+    /// The Fajr angle and Isha rule the chosen method uses now, as Custom
+    /// values. Editing them on the settings page switches to Custom, and it
+    /// then starts from the times the user already had instead of defaults.
+    /// </summary>
+    public static SunAngleSettings EffectiveSunAngles(AppSettings settings) {
+        if (settings.Method == CalculationMethod.Custom) return settings.SunAngles;
+        SunAnglePreset preset;
+        try {
+            preset = ResolvePreset(settings);
+        } catch (ArgumentException) {
+            return settings.SunAngles; // Auto with no place yet: nothing better to show.
+        }
+        var fajr = ParseNumber(preset.Fajr) ?? settings.SunAngles.Fajr;
+        if (preset.Isha.EndsWith(" min", StringComparison.Ordinal) &&
+            int.TryParse(preset.Isha[..^4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes)) {
+            return new SunAngleSettings { Fajr = fajr, Isha = settings.SunAngles.Isha, IshaMinutesAfterMaghrib = minutes };
+        }
+        // "General shafaq" (Moonsighting) has no single angle: keep the stored one.
+        return new SunAngleSettings { Fajr = fajr, Isha = ParseNumber(preset.Isha) ?? settings.SunAngles.Isha };
+    }
+
+    private static double? ParseNumber(string value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     private static string FormatAngle(double value) {
         return value.ToString("0.##", CultureInfo.InvariantCulture);

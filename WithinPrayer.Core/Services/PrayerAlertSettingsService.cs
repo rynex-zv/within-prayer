@@ -61,7 +61,7 @@ public sealed class PrayerAlertSettingsService {
 
     // Fields that a single-field update may set; anything else is rejected instead of being reported as saved.
     private static readonly IReadOnlyDictionary<string, string[]> Fields = new Dictionary<string, string[]>(StringComparer.Ordinal) {
-        ["adhan"] = ["sounds", "volume", "perPrayerOverrides", "calculationMethod", "madhhab", "highLatitudeRule", "fajrAngle", "ishaAngle",
+        ["adhan"] = ["sounds", "volume", "perPrayerOverrides", "calculationMethod", "madhhab", "highLatitudeRule", "fajrAngle", "ishaAngle", "ishaMinutes",
             "offsets", "fasting", "imsakReminders", "iftarReminders", "clockFormat"],
         ["notifications"] = ["enableAdhan", "mobilePrimaryAdhanType", "vibration", "hideOnCloseWindows", "runBackgroundServiceWindows",
             "minutesBefore", "vibrationStrength", "vibrationPattern", "reminderScope", "reminderPrayer", "reminders"],
@@ -153,6 +153,7 @@ public sealed class PrayerAlertSettingsService {
     private object Adhan(AppSettings settings, string language) {
         string T(string key) => WebCatalog.Translate(language, key);
         var notifications = settings.Notifications;
+        var effectiveAngles = CalculationMethodPresetCatalog.EffectiveSunAngles(settings);
         var options = SoundOptions(notifications, language);
         var selected = options.Any(option => Same(option.Id, notifications.SoundKey)) ? notifications.SoundKey : DefaultSoundKey;
         return new {
@@ -177,8 +178,10 @@ public sealed class PrayerAlertSettingsService {
             highLatitudeRule = settings.HighLatitudeRule.ToString(),
             highLatitudeRules = new[] { HighLatitudeRule.MiddleOfTheNight, HighLatitudeRule.SeventhOfTheNight, HighLatitudeRule.TwilightAngle }
                 .Select(value => new { id = value.ToString(), label = T($"highLatitude_{value}") }).ToArray(),
-            fajrAngle = settings.SunAngles.Fajr,
-            ishaAngle = settings.SunAngles.Isha,
+            fajrAngle = effectiveAngles.Fajr,
+            ishaAngle = effectiveAngles.Isha,
+            // Isha as minutes after Maghrib; 0 = by the Isha angle.
+            ishaMinutes = effectiveAngles.IshaMinutesAfterMaghrib,
             isCustomMethod = settings.Method == CalculationMethod.Custom,
             offsets = new {
                 fajr = settings.Offsets.Fajr,
@@ -325,7 +328,8 @@ public sealed class PrayerAlertSettingsService {
             HighLatitudeRule = Enum(String(payload, "highLatitudeRule"), settings.HighLatitudeRule),
             SunAngles = new SunAngleSettings {
                 Fajr = Double(payload, "fajrAngle", settings.SunAngles.Fajr),
-                Isha = Double(payload, "ishaAngle", settings.SunAngles.Isha)
+                Isha = Double(payload, "ishaAngle", settings.SunAngles.Isha),
+                IshaMinutesAfterMaghrib = IshaMinutes(payload, settings.SunAngles.IshaMinutesAfterMaghrib)
             },
             Offsets = TryObject(payload, "offsets", out var offsets) ? new PrayerOffsets {
                 Fajr = Int(offsets, "fajr", settings.Offsets.Fajr),
@@ -549,6 +553,13 @@ public sealed class PrayerAlertSettingsService {
         if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number;
         if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) return number;
         throw new ArgumentException($"Invalid '{name}': expected an integer.", name);
+    }
+
+    private static int IshaMinutes(JsonElement payload, int fallback) {
+        var minutes = Int(payload, "ishaMinutes", fallback);
+        return minutes is >= 0 and <= SunAngleSettings.MaxIshaMinutesAfterMaghrib
+            ? minutes
+            : throw new ArgumentException($"Invalid 'ishaMinutes': expected 0 to {SunAngleSettings.MaxIshaMinutesAfterMaghrib}.", "ishaMinutes");
     }
 
     private static double Double(JsonElement payload, string name, double fallback) {

@@ -23,6 +23,8 @@ export type AdhanSettings = {
   highLatitudeRules?: Option[];
   fajrAngle: number;
   ishaAngle: number;
+  /** Isha as minutes after Maghrib; 0 = by the Isha angle. Missing from older programs. */
+  ishaMinutes?: number;
   isCustomMethod: boolean;
   offsets: Record<string, number>;
   fasting: { iftarDelay: number; imsakAdvance: number };

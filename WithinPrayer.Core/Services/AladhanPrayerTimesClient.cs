@@ -104,7 +104,11 @@ public sealed class AladhanPrayerTimesClient : IPrayerTimesClient {
         // The API treats a null custom maghrib setting as a midnight-based value
         // for some high-latitude modes. We do not expose maghrib customization,
         // so pin it to 0 to keep maghrib aligned with sunset.
-        return $"{FormatDouble(sunAngles.Fajr)},0,{FormatDouble(sunAngles.Isha)}";
+        // Isha may be a fixed interval after Maghrib, sent as "90 min".
+        var isha = sunAngles.IshaMinutesAfterMaghrib > 0
+            ? $"{sunAngles.IshaMinutesAfterMaghrib.ToString(CultureInfo.InvariantCulture)}%20min"
+            : FormatDouble(sunAngles.Isha);
+        return $"{FormatDouble(sunAngles.Fajr)},0,{isha}";
     }
 
     private static string FormatDouble(double value) {

@@ -62,6 +62,6 @@ public sealed class PrayerTimesService {
     }
 
     private static string SunAnglesKey(SunAngleSettings sunAngles) {
-        return $"{sunAngles.Fajr.ToString("R", System.Globalization.CultureInfo.InvariantCulture)},{sunAngles.Isha.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}";
+        return $"{sunAngles.Fajr.ToString("R", System.Globalization.CultureInfo.InvariantCulture)},{sunAngles.Isha.ToString("R", System.Globalization.CultureInfo.InvariantCulture)},{sunAngles.IshaMinutesAfterMaghrib}";
     }
 }

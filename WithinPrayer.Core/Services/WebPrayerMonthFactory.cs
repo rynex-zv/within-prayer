@@ -50,7 +50,7 @@ public sealed class WebPrayerMonthFactory {
         var o = settings.Offsets;
         var a = settings.SunAngles;
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{date:yyyy-MM-dd}|{l.Latitude:R}|{l.Longitude:R}|{l.TimeZoneId}|{method}|{settings.Madhhab}|{settings.HighLatitudeRule}|{a.Fajr:R},{a.Isha:R}|{o.Imsak},{o.Fajr},{o.Sunrise},{o.Dhuhr},{o.Asr},{o.Maghrib},{o.Isha}");
+            $"{date:yyyy-MM-dd}|{l.Latitude:R}|{l.Longitude:R}|{l.TimeZoneId}|{method}|{settings.Madhhab}|{settings.HighLatitudeRule}|{a.Fajr:R},{a.Isha:R},{a.IshaMinutesAfterMaghrib}|{o.Imsak},{o.Fajr},{o.Sunrise},{o.Dhuhr},{o.Asr},{o.Maghrib},{o.Isha}");
     }
 
     /// <summary>A day without prayer times (only its date and Hijri date), for calendars that show polar days.</summary>
@@ -142,7 +142,9 @@ public sealed class WebPrayerMonthFactory {
             Models.CalculationMethod.Dubai => AdhanCalculationMethod.DUBAI.GetParameters(),
             Models.CalculationMethod.Jafari => Angles(16, 14),
             Models.CalculationMethod.Tehran => Angles(17.7, 14),
-            Models.CalculationMethod.Custom => new CalculationParameters(settings.SunAngles.Fajr, settings.SunAngles.Isha, AdhanCalculationMethod.OTHER),
+            Models.CalculationMethod.Custom => settings.SunAngles.IshaMinutesAfterMaghrib > 0
+                ? Interval(settings.SunAngles.Fajr, settings.SunAngles.IshaMinutesAfterMaghrib)
+                : new CalculationParameters(settings.SunAngles.Fajr, settings.SunAngles.Isha, AdhanCalculationMethod.OTHER),
             _ => CustomParameters(method)
         };
         parameters.Madhab = settings.Madhhab == Madhhab.Hanafi ? AdhanMadhab.HANAFI : AdhanMadhab.SHAFI;
