@@ -1,16 +1,17 @@
 import { useSyncExternalStore } from "react";
 import { VolumeX } from "lucide-react";
 import { useAppLabels } from "@/hooks/useAppLabels";
+import { isStorePreviewLoad } from "@/storePreviewPath";
 import { adhanSoundBlocked, subscribeAdhanSoundGate } from "@/native/browserPrayerAlerts";
 
 /**
- * Browser only: shown while no open tab may start the adhan (none was tapped and the site's autoplay is not
- * allowed). Any tap in the page lifts it, the button is just the obvious one; the hint says how to never need it.
+ * Browser only: shown only while an adhan that came due could not play in any open tab (none was tapped and the
+ * site's autoplay is not allowed). Never in the showcase. Any tap in the page lifts it, the button is just the obvious one; the hint says how to never need it.
  */
 export function AdhanSoundBar() {
   const blocked = useSyncExternalStore(subscribeAdhanSoundGate, adhanSoundBlocked, () => false);
   const t = useAppLabels();
-  if (!blocked) return null;
+  if (!blocked || isStorePreviewLoad) return null;
   return (
     <div role="status" data-selector-name="alerts:sound-blocked"
       className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm md:px-8">

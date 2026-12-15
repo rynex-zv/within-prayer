@@ -80,7 +80,6 @@ let pending: { ring: BrowserAlertRing; until: number } | undefined;
 let announcedActive = false;
 /** Whether this page may start audio without a tap (probed once; a tap makes it so anyway). */
 let autoplayAllowed: boolean | undefined;
-let planHasSound = false;
 let soundBlocked = false;
 const gateListeners = new Set<(blocked: boolean) => void>();
 
@@ -97,8 +96,20 @@ export function subscribeAdhanSoundGate(listener: (blocked: boolean) => void): (
   return () => gateListeners.delete(listener);
 }
 
+let pendingTimer = 0;
+
+/** Holds (or drops) the adhan that came due while no tab could play it; the sound bar follows it. */
+function setPending(value: typeof pending): void {
+  pending = value;
+  window.clearTimeout(pendingTimer);
+  if (value) pendingTimer = window.setTimeout(updateGate, Math.max(0, value.until - Date.now()) + 50);
+  updateGate();
+}
+
 function updateGate(): void {
-  const next = started && planHasSound && !canPlay() && autoplayAllowed === false && activeTabs.size === 0;
+  // Only a real failure shows the bar: an adhan came due and no open tab could play it. Never a guess beforehand,
+  // never in the showcase.
+  const next = started && !isStorePreviewLoad && pending !== undefined && Date.now() <= pending.until;
   if (next === soundBlocked) return;
   soundBlocked = next;
   gateListeners.forEach((listener) => listener(next));
@@ -176,8 +187,6 @@ async function reload(): Promise<void> {
   const result = await appClient.query<UpcomingAlerts>({ name: "alerts.getUpcoming", domain: "alerts", projectionKey: "alerts.upcoming" });
   if (!result.ok || result.notModified || !started) return;
   plan = result.data.enabled ? result.data.items.filter((item) => !fired.has(key(item))) : [];
-  planHasSound = plan.some((item) => item.soundId !== "adhan_silent");
-  updateGate();
   if (leader) arm();
 }
 
@@ -287,8 +296,9 @@ function askTabToPlay(tab: string, ring: BrowserAlertRing): Promise<boolean> {
 
 /** No tab may play yet: the adhan starts on the first tap or key press in any tab while the alert is still up. */
 function holdUntilTap(ring: BrowserAlertRing): void {
-  pending = { ring, until: Date.now() + PENDING_MS };
-  post({ t: "pending", ring, until: pending.until });
+  const until = Date.now() + PENDING_MS;
+  setPending({ ring, until });
+  post({ t: "pending", ring, until });
 }
 
 function onInteraction(): void {
@@ -296,11 +306,11 @@ function onInteraction(): void {
   updateGate();
   const held = pending;
   if (!held) return;
-  pending = undefined;
+  setPending(undefined);
   if (Date.now() > held.until) return;
   post({ t: "heard", tag: held.ring.tag });
   // This runs inside the tap, so the browser now lets this page play.
-  void playHere(held.ring).then((ok) => { if (!ok) pending = held; });
+  void playHere(held.ring).then((ok) => { if (!ok) setPending(held); });
 }
 
 function announceActive(): void {
@@ -358,10 +368,10 @@ function onTabMessage(message: TabMessage): void {
       if (message.to === TAB_ID) playAnswers.get(message.id)?.(message.ok);
       break;
     case "pending":
-      pending = { ring: message.ring, until: message.until };
+      setPending({ ring: message.ring, until: message.until });
       break;
     case "heard":
-      if (pending?.ring.tag === message.tag) pending = undefined;
+      if (pending?.ring.tag === message.tag) setPending(undefined);
       break;
     case "stop":
       stopRinging(message.tag);
@@ -376,7 +386,7 @@ async function readAdhanSettings(): Promise<AdhanSnapshot | undefined> {
 }
 
 function stopRinging(tag?: string): void {
-  if (tag && pending?.ring.tag === tag) pending = undefined;
+  if (tag && pending?.ring.tag === tag) setPending(undefined);
   if (tag && ringing !== tag) return;
   ringing = undefined;
   stopActiveBrowserAdhanSound();
