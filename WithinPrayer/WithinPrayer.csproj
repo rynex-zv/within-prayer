@@ -152,6 +152,8 @@
 	<!-- Google Play in-app updates: a copy installed from Play is updated through Play (Platforms/Android/PlayStoreUpdates.cs). -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<PackageReference Include="Xamarin.Google.Android.Play.App.Update" Version="2.1.0.21" />
+		<!-- The Play library brings AndroidX Fragment 1.9.1, which contains what fragment-ktx 1.8 also ships: keep them on the same version (else R8: "FragmentKt is defined multiple times"). -->
+		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">

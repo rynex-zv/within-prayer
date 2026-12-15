@@ -38,7 +38,7 @@ internal static class PlayStoreUpdates {
         if (!InstalledFromPlay()) return new { source = "none" };
         var installedVersionCode = InstalledVersionCode();
         try {
-            var info = await Await<AppUpdateInfo>(AppUpdateManagerFactory.Create(Platform.AppContext).AppUpdateInfo).ConfigureAwait(false);
+            var info = await Await<AppUpdateInfo>(AppUpdateManagerFactory.Create(Platform.AppContext).GetAppUpdateInfo()).ConfigureAwait(false);
             var availability = info.UpdateAvailability();
             return new {
                 source = "play",
@@ -60,7 +60,7 @@ internal static class PlayStoreUpdates {
         if (activity is not null && InstalledFromPlay()) {
             try {
                 var manager = AppUpdateManagerFactory.Create(activity);
-                var info = await Await<AppUpdateInfo>(manager.AppUpdateInfo).ConfigureAwait(false);
+                var info = await Await<AppUpdateInfo>(manager.GetAppUpdateInfo()).ConfigureAwait(false);
                 var availability = info.UpdateAvailability();
                 if ((availability == UpdateAvailable || availability == DeveloperTriggeredUpdateInProgress) &&
                     info.IsUpdateTypeAllowed(ImmediateUpdate)) {
