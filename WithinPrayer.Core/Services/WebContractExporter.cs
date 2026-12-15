@@ -117,6 +117,12 @@ public static class WebContractExporter {
         "external.reportIssue",
         "appUpdate.getStoreStatus",
         "appUpdate.openStore",
+        "wallpaper.getState",
+        "wallpaper.apply",
+        "wallpaper.pickImage",
+        "wallpaper.clearImage",
+        "wallpaper.setOptions",
+        "wallpaper.getPreview",
         "settings.getSnapshot",
         "settings.update",
         "widgets.getCatalog",
@@ -160,7 +166,10 @@ public static class WebContractExporter {
         "tasbih.getSnapshot" or "qada.getSnapshot" or "qada.getHistory" or "qada.preview" or "qada.export" or "qada.previewBackup" or "home.getSnapshot" or "home.export" or "alarm.getSnapshot" or "alerts.getUpcoming" or "settings.getSnapshot" or
         "widgets.getCatalog" or "widgets.getProfiles" or "widgets.getPreview" or "widgets.getInstalledInstances" or "widgets.companion.getState" or
         "onboarding.getSnapshot" or "mauiWebber.getRemoteUrl" or "appUpdate.getStoreStatus" or
-        "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" => RpcOperationKind.Query,
+        "geo.initialize" or "geo.getSnapshot" or "geo.loadCountry" or "geo.search" or "geo.cancelSearch" or "geo.transport" or
+        "wallpaper.getState" or "wallpaper.getPreview" => RpcOperationKind.Query,
+        // Opening the wallpaper screen and the picture picker leave the app, like the file pickers above.
+        "wallpaper.apply" or "wallpaper.pickImage" => RpcOperationKind.PlatformOperation,
         "alarm.test" or "notification.test" or "notification.testQada" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or

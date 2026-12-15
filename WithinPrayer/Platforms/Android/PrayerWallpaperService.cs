@@ -1,0 +1,194 @@
+#if ANDROID
+using Android.App;
+using Android.Content;
+using Android.Graphics;
+using Android.OS;
+using Android.Service.Wallpaper;
+using Android.Views;
+using WithinPrayer.Core.Models;
+using WithinPrayer.Services;
+using AColor = Android.Graphics.Color;
+using Paint = Android.Graphics.Paint;
+using RectF = Android.Graphics.RectF;
+
+namespace WithinPrayer.Platforms.Android;
+
+/// <summary>
+/// "Next prayer" live wallpaper: the lock screen of phones that take no app widgets there (Samsung before One UI 6,
+/// most older Android) shows the next prayer, its countdown and today's times, drawn over the user's own picture or
+/// a calm default. Once the phone is unlocked the home screen shows only the picture, so app icons stay clear.
+/// Redraws once a minute while visible and nothing while the screen is off.
+/// </summary>
+[Service(Name = "com.rynex.withinprayer.PrayerWallpaperService", Label = "@string/hw_wallpaper_label",
+    Permission = "android.permission.BIND_WALLPAPER", Exported = true)]
+[IntentFilter(["android.service.wallpaper.WallpaperService"])]
+[MetaData("android.service.wallpaper", Resource = "@xml/prayer_wallpaper")]
+public sealed class PrayerWallpaperService : WallpaperService {
+    public override Engine OnCreateEngine() => new PrayerEngine(this);
+
+    private sealed class PrayerEngine(PrayerWallpaperService service) : PrayerWallpaperEngineBase(service) {
+        private readonly Handler _handler = new(Looper.MainLooper!);
+        private readonly Context _context = service;
+        private BroadcastReceiver? _screen;
+        private bool _visible;
+        private int _width, _height;
+        private WidgetProjection? _projection;
+        private long _loadedAt;
+        private bool _loading;
+        private Bitmap? _picture;
+        private long _pictureStamp = -1;
+
+        public override void OnCreate(ISurfaceHolder? surfaceHolder) {
+            base.OnCreate(surfaceHolder);
+            SetTouchEventsEnabled(false);
+            _screen = new ScreenReceiver(this);
+            var filter = new IntentFilter();
+            filter.AddAction(Intent.ActionScreenOn);
+            filter.AddAction(Intent.ActionScreenOff);
+            filter.AddAction(Intent.ActionUserPresent);
+            filter.AddAction(Intent.ActionTimeChanged);
+            filter.AddAction(Intent.ActionTimezoneChanged);
+            _context.RegisterReceiver(_screen, filter);
+            LiveWallpaper.Changed += OnChanged;
+        }
+
+        public override void OnDestroy() {
+            LiveWallpaper.Changed -= OnChanged;
+            _handler.RemoveCallbacksAndMessages(null);
+            if (_screen != null) {
+                try { _context.UnregisterReceiver(_screen); } catch (Java.Lang.IllegalArgumentException) { }
+                _screen = null;
+            }
+            _picture?.Recycle();
+            _picture = null;
+            base.OnDestroy();
+        }
+
+        public override void OnVisibilityChanged(bool visible) {
+            _visible = visible;
+            _handler.RemoveCallbacksAndMessages(null);
+            if (visible) Refresh(reload: false);
+        }
+
+        public override void OnSurfaceChanged(ISurfaceHolder? holder, Format format, int width, int height) {
+            base.OnSurfaceChanged(holder, format, width, height);
+            _width = width;
+            _height = height;
+            Draw();
+        }
+
+        public override void OnSurfaceDestroyed(ISurfaceHolder? holder) {
+            _visible = false;
+            _handler.RemoveCallbacksAndMessages(null);
+            base.OnSurfaceDestroyed(holder);
+        }
+
+        private void OnChanged() => _handler.Post(() => Refresh(reload: true));
+
+        internal void OnScreenEvent() {
+            if (_visible) Refresh(reload: false);
+        }
+
+        /// <summary>
+        /// Draws now and, only while the lock screen shows, wakes again at the next minute. Battery: with the screen
+        /// off the wallpaper is not visible and nothing runs; unlocked, the home screen is the still picture, drawn
+        /// once, with no timer. Times are read again only when a prayer passes or every 30 minutes.
+        /// </summary>
+        private void Refresh(bool reload) {
+            _handler.RemoveCallbacksAndMessages(null); // one minute timer at most, whatever woke us
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var locked = Locked();
+            var stale = _projection == null
+                || (_projection.NextPrayerAtUnixMilliseconds > 0 && now >= _projection.NextPrayerAtUnixMilliseconds)
+                || now - _loadedAt > (long)TimeSpan.FromMinutes(30).TotalMilliseconds;
+            if ((reload || (stale && locked)) && !_loading) Load();
+            Draw();
+            if (!_visible || !locked) return;
+            var untilMinute = 60_000 - (now % 60_000) + 250;
+            _handler.PostDelayed(() => Refresh(reload: false), untilMinute);
+        }
+
+        private void Load() {
+            _loading = true;
+            _ = Task.Run(async () => {
+                WidgetProjection? projection = null;
+                try {
+                    var data = await AndroidWidgetEnvironment.LoadPrayerDataAsync(_context, DateTime.Now).ConfigureAwait(false);
+                    projection = data?.Projection;
+                } catch (Exception exception) {
+                    global::Android.Util.Log.Error("PrayWallpaper", $"Load failed: {exception}");
+                }
+                _handler.Post(() => {
+                    _loading = false;
+                    if (projection != null) {
+                        _projection = projection;
+                        _loadedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    }
+                    Draw();
+                });
+            });
+        }
+
+        private bool Locked() {
+            if (IsPreview) return true;
+            return _context.GetSystemService(Context.KeyguardService) is KeyguardManager keyguard && keyguard.IsKeyguardLocked;
+        }
+
+        private void Draw() {
+            var holder = SurfaceHolder;
+            if (holder == null || _width <= 0 || _height <= 0) return;
+            Canvas? canvas = null;
+            try {
+                canvas = holder.LockCanvas();
+                if (canvas == null) return;
+                DrawBackground(canvas);
+                if (Locked() && _projection != null) {
+                    LiveWallpaper.DrawOverlay(_context, canvas, _width, _height, _projection, LiveWallpaper.Options,
+                        _context.Resources?.DisplayMetrics?.Density ?? 3f);
+                }
+            } catch (Exception exception) {
+                global::Android.Util.Log.Error("PrayWallpaper", $"Draw failed: {exception}");
+            } finally {
+                if (canvas != null) {
+                    try { holder.UnlockCanvasAndPost(canvas); } catch (Java.Lang.IllegalStateException) { }
+                }
+            }
+        }
+
+        private void DrawBackground(Canvas canvas) {
+            var stamp = LiveWallpaper.PictureStamp();
+            if (stamp != _pictureStamp) {
+                _picture?.Recycle();
+                _picture = stamp > 0 ? LiveWallpaper.LoadPicture(_width, _height) : null;
+                _pictureStamp = stamp;
+            }
+            LiveWallpaper.DrawBackground(canvas, _width, _height, _picture);
+        }
+    }
+
+    private sealed class ScreenReceiver(PrayerEngine engine) : BroadcastReceiver {
+        public override void OnReceive(Context? context, Intent? intent) => engine.OnScreenEvent();
+    }
+}
+
+/// <summary>
+/// Binding for Platforms/Android/Java/PrayerWallpaperEngineBase.java, the Java engine base that passes the service as
+/// the enclosing instance of WallpaperService.Engine (the wrapper generator cannot). Only its constructor is new.
+/// </summary>
+[global::Android.Runtime.Register("com/rynex/withinprayer/PrayerWallpaperEngineBase", DoNotGenerateAcw = true)]
+public class PrayerWallpaperEngineBase : WallpaperService.Engine {
+    private const string ConstructorSignature = "(Landroid/service/wallpaper/WallpaperService;)V";
+
+    protected PrayerWallpaperEngineBase(IntPtr handle, global::Android.Runtime.JniHandleOwnership transfer) : base(handle, transfer) { }
+
+    [global::Android.Runtime.Register(".ctor", ConstructorSignature, "")]
+    public PrayerWallpaperEngineBase(WallpaperService service) : base(IntPtr.Zero, global::Android.Runtime.JniHandleOwnership.DoNotTransfer) {
+        if (Handle != IntPtr.Zero) return;
+        var arguments = new[] { new global::Android.Runtime.JValue(service) };
+        SetHandle(global::Android.Runtime.JNIEnv.StartCreateInstance(GetType(), ConstructorSignature, arguments),
+            global::Android.Runtime.JniHandleOwnership.TransferLocalRef);
+        global::Android.Runtime.JNIEnv.FinishCreateInstance(Handle, ConstructorSignature, arguments);
+    }
+}
+
+#endif

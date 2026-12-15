@@ -310,6 +310,9 @@ function strings(lang) {
     lines.push(`  <string name="hw_${key}_label">${esc(label(`homeWidget_${name}`))}</string>`);
     lines.push(`  <string name="hw_${key}_description">${esc(label(`homeWidgetDescription_${name}`))}</string>`);
   }
+  // The "next prayer" live wallpaper (PrayerWallpaperService), as the system wallpaper picker lists it.
+  lines.push(`  <string name="hw_wallpaper_label">${esc(label("liveWallpaperName"))}</string>`);
+  lines.push(`  <string name="hw_wallpaper_description">${esc(label("liveWallpaperDescription"))}</string>`);
   for (const [key, source] of Object.entries(SAMPLES)) lines.push(`  <string name="hw_sample_${key}">${esc(label(source))}</string>`);
   if (lang === "en") {
     for (const [key, value] of Object.entries(FIXED)) lines.push(`  <string name="hw_sample_${key}" translatable="false">${esc(value)}</string>`);

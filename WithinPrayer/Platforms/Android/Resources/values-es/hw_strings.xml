@@ -17,13 +17,15 @@
   <string name="hw_qibla_description">Dirección y ángulo</string>
   <string name="hw_custom_label">Mi widget</string>
   <string name="hw_custom_description">Uno de los widgets que creaste en la app</string>
-  <string name="hw_sample_next_label">Next prayer</string>
+  <string name="hw_wallpaper_label">Within Prayer · próxima oración</string>
+  <string name="hw_wallpaper_description">La próxima oración, su cuenta atrás y los horarios de hoy en la pantalla de bloqueo.</string>
+  <string name="hw_sample_next_label">Próxima oración</string>
   <string name="hw_sample_imsak">Imsak</string>
   <string name="hw_sample_iftar">Iftar</string>
   <string name="hw_sample_qada_label">Oraciones por recuperar</string>
   <string name="hw_sample_qada_caption">Plan de hoy</string>
   <string name="hw_sample_fajr">Fajr</string>
-  <string name="hw_sample_sunrise">Sunrise</string>
+  <string name="hw_sample_sunrise">Amanecer</string>
   <string name="hw_sample_dhuhr">Dhuhr</string>
   <string name="hw_sample_asr">Asr</string>
   <string name="hw_sample_maghrib">Maghrib</string>

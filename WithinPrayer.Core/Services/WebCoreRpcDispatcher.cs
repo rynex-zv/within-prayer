@@ -120,6 +120,10 @@ public sealed class WebCoreRpcDispatcher {
             "external.openEmail" => new { ok = true, action = "openEmail", platform = "web", intent = CloneJsonValue(payload) },
             "external.call" => new { ok = true, action = "call", platform = "web", intent = CloneJsonValue(payload) },
             "external.reportIssue" => NativeAction("reportIssue", ok: false),
+            // The live lock-screen wallpaper is the Android app's alone.
+            "wallpaper.getState" => new { supported = false, active = false, hasImage = false },
+            "wallpaper.getPreview" => new { image = (string?)null },
+            "wallpaper.apply" or "wallpaper.pickImage" or "wallpaper.clearImage" or "wallpaper.setOptions" => NativeAction("wallpaper", ok: false),
             // Only the Android app installed from Google Play answers "play"; the browser has no store.
             "appUpdate.getStoreStatus" => new { source = "none" },
             "appUpdate.openStore" => new { opened = "none" },

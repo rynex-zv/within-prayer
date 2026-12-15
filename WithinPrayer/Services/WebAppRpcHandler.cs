@@ -242,6 +242,12 @@ public sealed class NativeAppBackend {
             "external.call" => QueuePlatformOperation(method, "external", payload, () => OpenPhoneAsync(payload)),
             "external.openUrl" => QueuePlatformOperation(method, "external", payload, () => OpenUrlAsync(payload)),
             "external.reportIssue" => QueuePlatformOperation(method, "external", payload, OpenIssueReportAsync),
+            "wallpaper.getState" => WallpaperState(),
+            "wallpaper.apply" => QueuePlatformOperation(method, "wallpaper", payload, ApplyWallpaperAsync),
+            "wallpaper.pickImage" => QueuePlatformOperation(method, "wallpaper", payload, PickWallpaperImageAsync),
+            "wallpaper.clearImage" => ClearWallpaperImage(),
+            "wallpaper.setOptions" => SetWallpaperOptions(payload),
+            "wallpaper.getPreview" => await WallpaperPreviewAsync(payload).ConfigureAwait(false),
 #if ANDROID
             // Installed from Google Play: Play knows the newest version and installs it (its own update screen).
             "appUpdate.getStoreStatus" => await WithinPrayer.Platforms.Android.PlayStoreUpdates.StatusAsync().ConfigureAwait(false),
@@ -754,6 +760,80 @@ public sealed class NativeAppBackend {
             }
         });
         return new { accepted = true, status = "pending", operationId };
+    }
+
+    // ---- "Next prayer" live wallpaper (Android): the lock screen of phones that take no app widgets there ----
+
+    private static object WallpaperState() {
+#if ANDROID
+        var context = global::Android.App.Application.Context;
+        var metrics = context.Resources?.DisplayMetrics;
+        return new {
+            supported = true,
+            active = WithinPrayer.Platforms.Android.LiveWallpaper.IsActive(context),
+            hasImage = WithinPrayer.Platforms.Android.LiveWallpaper.HasPicture,
+            options = WithinPrayer.Platforms.Android.LiveWallpaper.Options.ToPayload(),
+            screen = new { width = Math.Min(metrics?.WidthPixels ?? 1080, metrics?.HeightPixels ?? 2280), height = Math.Max(metrics?.WidthPixels ?? 1080, metrics?.HeightPixels ?? 2280) }
+        };
+#else
+        return new { supported = false, active = false, hasImage = false };
+#endif
+    }
+
+    private static object SetWallpaperOptions(JsonElement payload) {
+#if ANDROID
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("options", out var options)) {
+            WithinPrayer.Platforms.Android.LiveWallpaper.SaveOptions(WithinPrayer.Platforms.Android.LiveWallpaper.ReadOptions(options));
+        }
+#endif
+        return WallpaperState();
+    }
+
+    /// <summary>The editor's live preview: the wallpaper's own drawing with the options being edited (not saved).</summary>
+    private static async Task<object> WallpaperPreviewAsync(JsonElement payload) {
+#if ANDROID
+        var options = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("options", out var draft)
+            ? WithinPrayer.Platforms.Android.LiveWallpaper.ReadOptions(draft)
+            : WithinPrayer.Platforms.Android.LiveWallpaper.Options;
+        return await WithinPrayer.Platforms.Android.LiveWallpaper.RenderPreview(
+            global::Android.App.Application.Context, options, ReadInt(payload, "width", 540)).ConfigureAwait(false);
+#else
+        await Task.CompletedTask;
+        return new { image = (string?)null };
+#endif
+    }
+
+    private static Task<PlatformOperationCompletion> ApplyWallpaperAsync() {
+#if ANDROID
+        var opened = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is { } activity
+            && WithinPrayer.Platforms.Android.LiveWallpaper.OpenChooser(activity);
+        return Task.FromResult(new PlatformOperationCompletion(new { ok = opened, action = "applyWallpaper" }, null));
+#else
+        return Task.FromResult(new PlatformOperationCompletion(new { ok = false, action = "applyWallpaper" }, null));
+#endif
+    }
+
+    private async Task<PlatformOperationCompletion> PickWallpaperImageAsync() {
+#if ANDROID
+        var pick = await FilePicker.Default.PickAsync(new PickOptions {
+            PickerTitle = T("liveWallpaperPickTitle"),
+            FileTypes = FilePickerFileType.Images
+        });
+        if (pick == null) return new PlatformOperationCompletion(new { cancelled = true }, null);
+        await using var source = await pick.OpenReadAsync();
+        var saved = await WithinPrayer.Platforms.Android.LiveWallpaper.SavePictureAsync(global::Android.App.Application.Context, source).ConfigureAwait(false);
+        return new PlatformOperationCompletion(new { ok = saved, state = WallpaperState() }, null);
+#else
+        await Task.CompletedTask;
+        return new PlatformOperationCompletion(new { ok = false }, null);
+#endif
+    }
+
+    private static object ClearWallpaperImage() {
+#if ANDROID
+        WithinPrayer.Platforms.Android.LiveWallpaper.ClearPicture();
+#endif
+        return WallpaperState();
     }
 
     private async Task<PlatformOperationCompletion> ImportCustomAdhanSoundAsync() {

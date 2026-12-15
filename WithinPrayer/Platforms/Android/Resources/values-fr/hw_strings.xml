@@ -17,13 +17,15 @@
   <string name="hw_qibla_description">Direction et angle</string>
   <string name="hw_custom_label">Mon widget</string>
   <string name="hw_custom_description">Un des widgets que vous avez créés dans l\'app</string>
-  <string name="hw_sample_next_label">Next prayer</string>
+  <string name="hw_wallpaper_label">Within Prayer · prochaine prière</string>
+  <string name="hw_wallpaper_description">La prochaine prière, son compte à rebours et les horaires du jour sur l\'écran de verrouillage.</string>
+  <string name="hw_sample_next_label">Prochaine prière</string>
   <string name="hw_sample_imsak">Imsak</string>
   <string name="hw_sample_iftar">Iftar</string>
   <string name="hw_sample_qada_label">Prières à rattraper</string>
   <string name="hw_sample_qada_caption">Plan du jour</string>
   <string name="hw_sample_fajr">Fajr</string>
-  <string name="hw_sample_sunrise">Sunrise</string>
+  <string name="hw_sample_sunrise">Lever du soleil</string>
   <string name="hw_sample_dhuhr">Dhuhr</string>
   <string name="hw_sample_asr">Asr</string>
   <string name="hw_sample_maghrib">Maghrib</string>

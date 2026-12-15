@@ -111,4 +111,6 @@ export const platformIntents = {
   call: (number: string) => executeInteractiveCommand("external.call", { number }),
   openUrl: (url: string) => executeInteractiveCommand("external.openUrl", { url }),
   reportIssue: () => executeInteractiveCommand("external.reportIssue"),
+  applyWallpaper: () => executeInteractiveCommand("wallpaper.apply"),
+  pickWallpaperImage: () => executeInteractiveCommand("wallpaper.pickImage", undefined, 120_000),
 };

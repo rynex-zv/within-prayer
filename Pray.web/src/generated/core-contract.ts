@@ -101,6 +101,14 @@ export const coreContract = {
     "external.call",
     "external.openUrl",
     "external.reportIssue",
+    "appUpdate.getStoreStatus",
+    "appUpdate.openStore",
+    "wallpaper.getState",
+    "wallpaper.apply",
+    "wallpaper.pickImage",
+    "wallpaper.clearImage",
+    "wallpaper.setOptions",
+    "wallpaper.getPreview",
     "settings.getSnapshot",
     "settings.update",
     "widgets.getCatalog",
@@ -595,6 +603,46 @@ export const coreContract = {
       "name": "external.reportIssue",
       "kind": "platformOperation",
       "domain": "external"
+    },
+    {
+      "name": "appUpdate.getStoreStatus",
+      "kind": "query",
+      "domain": "appUpdate"
+    },
+    {
+      "name": "appUpdate.openStore",
+      "kind": "command",
+      "domain": "appUpdate"
+    },
+    {
+      "name": "wallpaper.getState",
+      "kind": "query",
+      "domain": "wallpaper"
+    },
+    {
+      "name": "wallpaper.apply",
+      "kind": "platformOperation",
+      "domain": "wallpaper"
+    },
+    {
+      "name": "wallpaper.pickImage",
+      "kind": "platformOperation",
+      "domain": "wallpaper"
+    },
+    {
+      "name": "wallpaper.clearImage",
+      "kind": "command",
+      "domain": "wallpaper"
+    },
+    {
+      "name": "wallpaper.setOptions",
+      "kind": "command",
+      "domain": "wallpaper"
+    },
+    {
+      "name": "wallpaper.getPreview",
+      "kind": "query",
+      "domain": "wallpaper"
     },
     {
       "name": "settings.getSnapshot",

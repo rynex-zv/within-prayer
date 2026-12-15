@@ -21,6 +21,7 @@ import { Route as AlarmRouteImport } from './routes/alarm'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TasbihEditRouteImport } from './routes/tasbih_.edit'
 import { Route as SettingsWidgetsRouteImport } from './routes/settings.widgets'
+import { Route as SettingsWallpaperRouteImport } from './routes/settings.wallpaper'
 import { Route as SettingsThemeRouteImport } from './routes/settings.theme'
 import { Route as SettingsTasbihRouteImport } from './routes/settings.tasbih'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
@@ -99,6 +100,11 @@ const TasbihEditRoute = TasbihEditRouteImport.update({
 const SettingsWidgetsRoute = SettingsWidgetsRouteImport.update({
   id: '/widgets',
   path: '/widgets',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsWallpaperRoute = SettingsWallpaperRouteImport.update({
+  id: '/wallpaper',
+  path: '/wallpaper',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsThemeRoute = SettingsThemeRouteImport.update({
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
+  '/settings/wallpaper': typeof SettingsWallpaperRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
   '/tasbih/edit': typeof TasbihEditRoute
 }
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
+  '/settings/wallpaper': typeof SettingsWallpaperRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
   '/tasbih/edit': typeof TasbihEditRoute
 }
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/settings/privacy': typeof SettingsPrivacyRoute
   '/settings/tasbih': typeof SettingsTasbihRoute
   '/settings/theme': typeof SettingsThemeRoute
+  '/settings/wallpaper': typeof SettingsWallpaperRoute
   '/settings/widgets': typeof SettingsWidgetsRoute
   '/tasbih_/edit': typeof TasbihEditRoute
 }
@@ -329,6 +338,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
+    | '/settings/wallpaper'
     | '/settings/widgets'
     | '/tasbih/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -362,6 +372,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
+    | '/settings/wallpaper'
     | '/settings/widgets'
     | '/tasbih/edit'
   id:
@@ -395,6 +406,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/tasbih'
     | '/settings/theme'
+    | '/settings/wallpaper'
     | '/settings/widgets'
     | '/tasbih_/edit'
   fileRoutesById: FileRoutesById
@@ -503,6 +515,13 @@ declare module '@tanstack/react-router' {
       path: '/widgets'
       fullPath: '/settings/widgets'
       preLoaderRoute: typeof SettingsWidgetsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/wallpaper': {
+      id: '/settings/wallpaper'
+      path: '/wallpaper'
+      fullPath: '/settings/wallpaper'
+      preLoaderRoute: typeof SettingsWallpaperRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/theme': {
@@ -655,6 +674,7 @@ interface SettingsRouteChildren {
   SettingsPrivacyRoute: typeof SettingsPrivacyRoute
   SettingsTasbihRoute: typeof SettingsTasbihRoute
   SettingsThemeRoute: typeof SettingsThemeRoute
+  SettingsWallpaperRoute: typeof SettingsWallpaperRoute
   SettingsWidgetsRoute: typeof SettingsWidgetsRoute
 }
 
@@ -672,6 +692,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsPrivacyRoute: SettingsPrivacyRoute,
   SettingsTasbihRoute: SettingsTasbihRoute,
   SettingsThemeRoute: SettingsThemeRoute,
+  SettingsWallpaperRoute: SettingsWallpaperRoute,
   SettingsWidgetsRoute: SettingsWidgetsRoute,
 }
 

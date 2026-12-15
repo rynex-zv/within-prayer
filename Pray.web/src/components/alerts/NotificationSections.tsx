@@ -3,6 +3,7 @@ import { EditableSetting, OptionButtons, SectionBlock, StatusLine, ToggleSetting
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { useProjection } from "@/hooks/useProjection";
 import { patchSettingsSection, platformIntents } from "@/client/applicationClient";
+import { LiveWallpaperSection } from "@/components/alerts/LiveWallpaperSection";
 
 type NotificationSettings = {
   showWindowsControls?: boolean;
@@ -107,6 +108,7 @@ export function NotificationSections() {
         <ToggleSetting label={t("lockScreenStatus")} checked={data.lockScreenStatus === true} onChange={(lockScreenStatus) => patch({ ...data, lockScreenStatus })} selectorName="notifications:lock-screen-status" onLabel={t("enabled")} offLabel={t("disabled")} />
         <p className="text-xs text-muted-foreground">{t("lockScreenStatusHint")}</p>
       </SectionBlock> : null}
+      {data.showLockScreenStatus === true ? <LiveWallpaperSection /> : null}
 
       {data.showWindowsControls === true ? <SectionBlock title={t("alertsWindowsSection")}>
         <ToggleSetting label={t("hideOnCloseWindows")} checked={data.hideOnCloseWindows} onChange={(hideOnCloseWindows) => patch({ ...data, hideOnCloseWindows })} selectorName="notifications:hide-on-close" onLabel={t("enabled")} offLabel={t("disabled")} />

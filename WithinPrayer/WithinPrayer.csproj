@@ -156,6 +156,11 @@
 		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
 	</ItemGroup>
 
+	<!-- Java the wrapper generator cannot write: the live wallpaper's engine base (Platforms/Android/PrayerWallpaperService.cs). -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<AndroidJavaSource Include="Platforms\Android\Java\*.java" />
+	</ItemGroup>
+
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
 		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260508005" />
 		<Content Include="Platforms\Windows\Assets\tray.ico" CopyToOutputDirectory="PreserveNewest">

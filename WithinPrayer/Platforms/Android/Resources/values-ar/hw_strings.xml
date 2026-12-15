@@ -17,6 +17,8 @@
   <string name="hw_qibla_description">الاتجاه والزاوية</string>
   <string name="hw_custom_label">ويدجتي</string>
   <string name="hw_custom_description">أحد الويدجتات التي صنعتها في التطبيق</string>
+  <string name="hw_wallpaper_label">في رحب الصلاة · الصلاة القادمة</string>
+  <string name="hw_wallpaper_description">الصلاة القادمة والوقت المتبقي وأوقات اليوم على شاشة القفل.</string>
   <string name="hw_sample_next_label">الصلاة التالية</string>
   <string name="hw_sample_imsak">الإمساك</string>
   <string name="hw_sample_iftar">الإفطار</string>
