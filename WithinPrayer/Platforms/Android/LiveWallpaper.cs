@@ -27,6 +27,11 @@ internal sealed record WallpaperOptions {
     /// <summary>Dial only: the 12-hour clock (face, numbers, hands). Off leaves the 24-hour prayer clock alone.</summary>
     public bool Face { get; init; } = true;
     /// <summary>
+    /// Dial only: the rest of the day (now to midnight) is coloured on the ring, the prayers still to come today in
+    /// colour and the ones that passed in white; at midnight everything is coloured again. Easy to read at a glance.
+    /// </summary>
+    public bool Remaining { get; init; }
+    /// <summary>
     /// Behind the block: shade (the picture darkens softly so the clock reads on any image), card (a rounded
     /// see-through card, so it looks like a lock-screen widget) or none.
     /// </summary>
@@ -41,7 +46,7 @@ internal sealed record WallpaperOptions {
     /// <summary>As the editor page reads it (camelCase, whatever the RPC serializer's naming).</summary>
     public static readonly string[] Backdrops = ["shade", "card", "none"];
 
-    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, face = Face, backdrop = Backdrop, position = Position, size = Size, color = Color };
+    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, face = Face, remaining = Remaining, backdrop = Backdrop, position = Position, size = Size, color = Color };
 
     public WallpaperOptions Normalized() => this with {
         Clock = Clocks.Contains(Clock) ? Clock : "dial",
@@ -369,8 +374,8 @@ internal static class LiveWallpaper {
         if (clockHeight > 0) {
             var cy = y + (clockHeight / 2f);
             switch (options.Clock) {
-                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24, face12: options.Face); break;
-                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false, face12: true); break;
+                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24, face12: options.Face, remaining: options.Remaining); break;
+                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false, face12: true, remaining: false); break;
                 case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, Text); break;
                 default: Text(ClockText(context, nowLocal), y + Dp(70), 72, color, bold: true, clock: true); break;
             }
@@ -446,7 +451,7 @@ internal static class LiveWallpaper {
     /// its name just inside; the next one bright, with an arc from now to it while it is less than 12 hours away.
     /// </summary>
     private static void DrawDial(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24, bool face12) {
+        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24, bool face12, bool remaining) {
         static float Angle12(DateTime time) => (float)(((time.Hour % 12) + (time.Minute / 60.0)) / 12.0 * 360.0);
         PointF On(float angle, float r) {
             var radians = (angle - 90) * Math.PI / 180;
@@ -519,7 +524,15 @@ internal static class LiveWallpaper {
         var nowAngle = twelve ? Angle12(now) : Angle24(now);
         var accent = IsNear(color, AColor.Argb(255, 242, 193, 78)) ? AColor.White : AColor.Argb(255, 242, 193, 78);
 
-        if (nextAt > nowMs) {
+        remaining = remaining && !twelve;
+        if (remaining) {
+            // The rest of the day, from now round to midnight at the bottom.
+            var hoursLeft = 24.0 - (now.Hour + (now.Minute / 60.0));
+            paint.SetStyle(Paint.Style.Stroke);
+            paint.Color = accent;
+            paint.StrokeWidth = dp(5);
+            canvas.DrawArc(new RectF(cx - radius, cy - radius, cx + radius, cy + radius), nowAngle - 90, (float)(hoursLeft * 15.0), false, paint);
+        } else if (nextAt > nowMs) {
             var sweep = (float)((nextAt - nowMs) / 3_600_000.0 * (twelve ? 30.0 : 15.0));
             paint.SetStyle(Paint.Style.Stroke);
             paint.Color = accent;
@@ -556,10 +569,13 @@ internal static class LiveWallpaper {
         // Marks on the rim and the names, drawn last so no hand covers them; a soft shadow keeps them readable on a picture.
         foreach (var (row, at) in marks) {
             var isNext = at == nextAt && IsPrayer(row);
+            // Still to come today (until midnight): coloured, like the next one.
+            var toCome = remaining && at > nowMs && Local(at).Date == now.Date;
+            var lit = isNext || toCome;
             var angle = MarkAngle(at);
             var dot = On(angle, radius);
             paint.ClearShadowLayer();
-            paint.Color = isNext ? accent : color;
+            paint.Color = lit ? accent : color;
             if (IsPrayer(row)) {
                 paint.SetStyle(Paint.Style.Fill);
                 canvas.DrawCircle(dot.X, dot.Y, dp(isNext ? 5.5f : 3.5f), paint);
@@ -571,7 +587,7 @@ internal static class LiveWallpaper {
 
             paint.SetStyle(Paint.Style.Fill);
             paint.SetShadowLayer(dp(3), 0, dp(1), AColor.Argb(220, 0, 0, 0));
-            paint.Color = isNext ? accent : Fade(color, 215);
+            paint.Color = lit ? accent : Fade(color, 215);
             paint.SetTypeface(Font(context, row.Name, isNext, clock: false));
             paint.TextSize = dp(isNext ? 14 : 12.5f);
             {
