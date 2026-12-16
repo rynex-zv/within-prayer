@@ -91,7 +91,8 @@ files.sort((a, b) => a.path.localeCompare(b.path));
 // Downloads and the adhan recordings (17 MB) are fetched on demand, never precached or part of an app update.
 // The one exception is the web app's own adhan (2.9 MB): Default, and the fallback for any adhan not downloaded.
 const BUNDLED_WEB_ADHAN = 'adhan/adhan_builtin_01.m4a';
-const bundleFiles = files.filter((file) => !file.path.startsWith('downloads/') &&
+const crawlFiles = ['robots.txt', 'sitemap.xml'];
+const bundleFiles = files.filter((file) => !crawlFiles.includes(file.path) && !file.path.startsWith('downloads/') &&
   (!file.path.startsWith('adhan/') || file.path === BUNDLED_WEB_ADHAN));
 
 await writeFile(
@@ -121,6 +122,11 @@ const previousWorkerVersion = self.registration.active
   ? new URL(self.registration.active.scriptURL).searchParams.get("v") || "" : "";
 const previousEpoch = previousWorkerVersion.split(".").length >= 3 ? Number(previousWorkerVersion.split(".")[2]) : 0;
 const fullReleaseUpgrade = !!previousWorkerVersion && previousEpoch < FULL_RELEASE_EPOCH;
+// The site may live in a folder (GitHub Pages: /within-prayer/). Every path below is written from the site's root
+// ("/index.html") and is resolved inside the worker's own scope, which is the site's folder.
+const BASE = new URL(self.registration.scope).pathname;
+const atBase = (path) => BASE + path.replace(/^\\/+/, "");
+const inSite = (pathname) => pathname.startsWith(BASE) ? "/" + pathname.slice(BASE.length) : pathname;
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 self.addEventListener("install", (event) => event.waitUntil(precacheVersion().then(() => {
@@ -171,13 +177,13 @@ async function notifyAlertAction(notification, action) {
   for (const client of targets) client.postMessage({ type: "pray-alert-action", action, ring });
   // With no window open the app cannot record it here: open the tracker instead.
   if (action === "prayed" && !windows.length) {
-    await self.clients.openWindow("/qada").catch(() => undefined);
+    await self.clients.openWindow(atBase("/qada")).catch(() => undefined);
     return;
   }
   if (action !== "open") return;
   const focused = windows.find((client) => "focus" in client);
   if (focused) await focused.focus().catch(() => undefined);
-  else await self.clients.openWindow("/").catch(() => undefined);
+  else await self.clients.openWindow(BASE).catch(() => undefined);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -185,19 +191,20 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // The standalone policy must open directly even in a browser controlled by the app's service worker.
-  if (url.pathname === "/privacy.html") return;
+  const path = inSite(url.pathname);
+  // Serve standalone documents directly, even on a navigation controlled by the app's service worker.
+  if (${JSON.stringify(['/privacy.html', ...crawlFiles.map((path) => `/${path}`)])}.includes(path)) return;
   // The showcase (/secret/preview, embedded on other sites) always loads the live release, never a saved shell.
-  if (url.pathname === "/secret/preview" || url.pathname.startsWith("/secret/preview/")) return;
-  if (url.pathname === "/version.web.info" || url.pathname === "/version.web.json" || url.pathname === "/pray-sw.js" || url.pathname === "/webber-manifest.json") {
+  if (path === "/secret/preview" || path.startsWith("/secret/preview/")) return;
+  if (path === "/version.web.info" || path === "/version.web.json" || path === "/pray-sw.js" || path === "/webber-manifest.json") {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
-  if (request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+  if (request.mode === "navigate" || path === "/" || path === "/index.html") {
     event.respondWith(shellFirst(request));
     return;
   }
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/wasm/_framework/")) {
+  if (path.startsWith("/assets/") || path.startsWith("/wasm/_framework/")) {
     event.respondWith(cacheFirst(request));
   }
 });
@@ -219,10 +226,10 @@ async function shellFirst(request) {
 async function precacheVersion() {
   const cache = await caches.open(CACHE_NAME);
   for (const path of PRECACHE_URLS) {
-    const response = await fetch(path, { cache: "reload" });
+    const response = await fetch(atBase(path), { cache: "reload" });
     if (!response.ok) throw new Error("Precache failed: " + path + " HTTP " + response.status);
-    await cache.put(new Request(path), response.clone());
-    if (path === "/index.html") await cache.put(new Request("/"), response.clone());
+    await cache.put(new Request(atBase(path)), response.clone());
+    if (path === "/index.html") await cache.put(new Request(BASE), response.clone());
   }
 }
 
@@ -262,11 +269,12 @@ async function findInVersionCaches(request) {
 
 async function findShellInVersionCaches(request, preferCurrent) {
   const url = new URL(request.url);
-  if (request.mode !== "navigate" && url.pathname !== "/" && url.pathname !== "/index.html") return undefined;
+  const path = inSite(url.pathname);
+  if (request.mode !== "navigate" && path !== "/" && path !== "/index.html") return undefined;
   const keys = await versionCacheKeys(preferCurrent);
   for (const key of keys) {
     const cache = await caches.open(key);
-    const match = await cache.match("/") || await cache.match("/index.html");
+    const match = await cache.match(BASE) || await cache.match(atBase("/index.html"));
     if (match) return match;
   }
   return undefined;

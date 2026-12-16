@@ -2,12 +2,14 @@
  * Language addresses for search engines: https://pray.rynex.nl/ar/qibla is the Arabic Qibla page, /qibla the
  * English one. Google lists each language only under its own address (with hreflang links between them).
  *
+ * Inside a site folder (GitHub Pages: /within-prayer/ar/qibla) the prefix comes right after the folder.
  * The router never sees the prefix: `languageRewrite` strips it from incoming addresses and puts the address
  * language back on the ones the app shows. Someone who arrives on /ar/... before choosing a language gets Arabic
  * (onboarding starts in it); someone who already chose a language keeps theirs, and the address follows the app.
  */
 import type { LocationRewrite } from "@tanstack/react-router";
 import { interfaceLanguages } from "@/state/appStore";
+import { pathInSite } from "@/siteBase";
 
 /** English lives at the root (also the x-default for Google). */
 export const ROOT_LANGUAGE = "en";
@@ -30,7 +32,7 @@ const webPage = typeof window !== "undefined" && !window.mauiWebber
   && (window.location.protocol === "http:" || window.location.protocol === "https:");
 
 /** The language the page was opened in by address (e.g. "ar" for /ar/qibla), or undefined. */
-export const openedInLanguage: string | undefined = webPage ? splitLanguagePath(window.location.pathname)[0] : undefined;
+export const openedInLanguage: string | undefined = webPage ? splitLanguagePath(pathInSite(window.location.pathname))[0] : undefined;
 
 /** The prefix shown in the address bar; follows the app language once the page was opened in a language. */
 let addressLanguage = openedInLanguage;

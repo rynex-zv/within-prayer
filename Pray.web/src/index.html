@@ -3,10 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Prayer times and adhan for your city, Qibla, Hijri calendar, tasbih and qada. Free, no ads." />
+    <meta name="description" content="Check daily prayer times for your city, find the Qibla, and view the Hijri calendar. Within Prayer is free and ad-free, with adhan reminders, tasbih, and qada tracking." />
     <meta name="theme-color" content="#0d9488" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d9488'/%3E%3Cpath d='M39 13a20 20 0 1 0 12 35A23 23 0 1 1 39 13Z' fill='white'/%3E%3C/svg%3E" />
-    <title>Within Prayer – Muslim Companion</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/within-prayer-icon.svg?no-inline" />
+    <link rel="canonical" href="https://pray.rynex.nl/" />
+    <title>Within Prayer | Prayer Times, Qibla &amp; Hijri Calendar</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "url": "https://pray.rynex.nl/",
+        "name": "Within Prayer",
+        "alternateName": "في رحاب الصلاة"
+      }
+    </script>
     <!-- Link preview card (WhatsApp, SMS, Telegram, X, Facebook…). Image made by scripts/make-share-card.mjs. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Within Prayer" />
@@ -179,9 +189,7 @@
           if (assetUrl.origin !== location.origin) return;
           var appAsset = /\/assets\//.test(assetUrl.pathname) ||
             /\/wasm\/_framework\//.test(assetUrl.pathname) ||
-            assetUrl.pathname === "/version.web.info" ||
-            assetUrl.pathname === "/version.web.json" ||
-            assetUrl.pathname === "/pray-sw.js";
+            /\/(version\.web\.info|version\.web\.json|pray-sw\.js)$/.test(assetUrl.pathname);
           if (!appAsset) return;
           update(navigator.onLine ? "failed" : "offline", undefined, source);
           var count = Number(sessionStorage.getItem("pray.boot.assetRetries") || "0");

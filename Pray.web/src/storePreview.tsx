@@ -5,6 +5,7 @@ import { appClient } from "@/client/appClient";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { interfaceLanguages, setLanguage } from "@/state/appStore";
 import { storePreviewBase, storePreviewFixedScene } from "@/storePreviewPath";
+import { pathInSite, sitePath } from "@/siteBase";
 import "./storePreview.css";
 
 const languageKey = "pray.storePreview.language";
@@ -16,8 +17,9 @@ const aliases = {
   "/widgets": "/settings/widgets",
 } as const;
 const base = storePreviewBase() ?? "/secret/preview";
+// Page addresses may carry the site folder (GitHub Pages); router addresses never do.
 const pagesInside = (pathname: string) => {
-  const rest = pathname.slice(base.length).replace(/\/+$/, "");
+  const rest = pathInSite(pathname).slice(base.length).replace(/\/+$/, "");
   return rest === "" ? "/today" : rest;
 };
 const screens = ["today", "qibla", "calendar", "tasbih", "qada", "widgets"] as const;
@@ -156,11 +158,11 @@ export function StorePreviewSettings() {
       </label>
       <nav aria-label="Preview screens" className="grid gap-3">
         {screens.map((screen) => (
-          <button type="button" className="rounded-lg border border-border bg-card p-3 text-start capitalize" key={screen} onClick={() => window.location.assign(`${base}/${screen}`)}>
+          <button type="button" className="rounded-lg border border-border bg-card p-3 text-start capitalize" key={screen} onClick={() => window.location.assign(sitePath(`${base}/${screen}`))}>
             {screen}
           </button>
         ))}
-        <button type="button" className="rounded-lg border border-border bg-card p-3 text-start" onClick={() => window.location.assign(`${base}/lock-widgets`)}>
+        <button type="button" className="rounded-lg border border-border bg-card p-3 text-start" onClick={() => window.location.assign(sitePath(`${base}/lock-widgets`))}>
           Lock screen widgets
         </button>
       </nav>
@@ -188,7 +190,7 @@ export function StoreLockWidgetsPreview() {
     <main className="store-lock-widgets" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
       <h1>{copy.title}</h1>
       <figure>
-        <img src={`/store-preview/lock-widgets-${language}.png`} alt={copy.types.slice(0, 3).join(" · ")} width={594} height={487} />
+        <img src={sitePath(`store-preview/lock-widgets-${language}.png`)} alt={copy.types.slice(0, 3).join(" · ")} width={594} height={487} />
       </figure>
       <ul>
         {copy.types.map((type) => <li key={type}>{type}</li>)}

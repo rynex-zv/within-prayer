@@ -1,0 +1,65 @@
+# Builds the website (web app + WebAssembly engine) and hosts it on GitHub Pages, so the app has a public home
+# that does not depend on our own server: https://rynex-zv.github.io/within-prayer/. The app finds its folder by
+# itself (src/siteBase.ts); PRAY_SITE_BASE puts the folder into index.html's own script and style links.
+# Settings → Pages → Source must be "GitHub Actions".
+name: Website (GitHub Pages)
+
+on:
+  push:
+    branches: [Alpha]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Pray.web/package-lock.json
+      - name: Build the website
+        working-directory: Pray.web
+        env:
+          PRAY_SITE_BASE: /within-prayer/
+        run: |
+          npm ci
+          dotnet workload install wasm-tools
+          npm run build
+      - name: Prepare for Pages
+        working-directory: Pray.web/dist
+        shell: pwsh
+        run: |
+          # Deep links (/qibla, /secret/preview/...) have no file of their own: Pages answers them with 404.html.
+          Copy-Item index.html 404.html
+          # Serve files whose names start with _ (wasm/_framework) as they are.
+          New-Item .nojekyll -ItemType File | Out-Null
+          # IIS settings mean nothing on Pages.
+          Get-ChildItem -Recurse -Filter web.config | Remove-Item
+          Get-Content version.web.info
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: Pray.web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

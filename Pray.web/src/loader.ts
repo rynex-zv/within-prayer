@@ -1,4 +1,5 @@
 import { isStorePreviewLoad } from "./storePreviewPath";
+import { siteBase, sitePath } from "./siteBase";
 import type { WebUpdateApi, WebUpdateSnapshot, WebVersionMetadata } from "./native/webUpdateTypes";
 
 const isRemoteWeb =
@@ -114,7 +115,7 @@ function setSnapshot(next: Partial<WebUpdateSnapshot>): void {
 }
 
 async function fetchVersionMetadata(): Promise<WebVersionMetadata> {
-  const response = await fetch(`/version.web.json?check=${Date.now()}`, {
+  const response = await fetch(sitePath(`version.web.json?check=${Date.now()}`), {
     cache: "no-store",
     headers: { "Cache-Control": "no-cache" },
   });
@@ -128,14 +129,14 @@ async function fetchVersionMetadata(): Promise<WebVersionMetadata> {
         legacyVersion: typeof value.legacyVersion === "string" ? value.legacyVersion : undefined,
         cacheEpoch: typeof value.cacheEpoch === "number" ? value.cacheEpoch : undefined,
         minimumSupportedVersion: typeof value.minimumSupportedVersion === "string" ? value.minimumSupportedVersion : version,
-        serviceWorker: typeof value.serviceWorker === "string" ? value.serviceWorker : `/pray-sw.js?v=${encodeURIComponent(version)}`,
+        serviceWorker: typeof value.serviceWorker === "string" ? value.serviceWorker : sitePath(`pray-sw.js?v=${encodeURIComponent(version)}`),
         manifest: typeof value.manifest === "string" ? value.manifest : undefined,
         generatedAt: typeof value.generatedAt === "string" ? value.generatedAt : undefined,
       };
     }
   }
 
-  const legacyResponse = await fetch(`/version.web.info?check=${Date.now()}`, {
+  const legacyResponse = await fetch(sitePath(`version.web.info?check=${Date.now()}`), {
     cache: "no-store",
     headers: { "Cache-Control": "no-cache" },
   });
@@ -149,12 +150,12 @@ async function fetchVersionMetadata(): Promise<WebVersionMetadata> {
     build: Number(legacyVersion),
     legacyVersion,
     minimumSupportedVersion: legacyVersion,
-    serviceWorker: `/pray-sw.js?v=${encodeURIComponent(legacyVersion)}`,
+    serviceWorker: sitePath(`pray-sw.js?v=${encodeURIComponent(legacyVersion)}`),
   };
 }
 
 async function stageServiceWorkerUpdate(nextMetadata: WebVersionMetadata): Promise<ServiceWorkerRegistration | undefined> {
-  const existingRegistration = await navigator.serviceWorker.getRegistration("/");
+  const existingRegistration = await navigator.serviceWorker.getRegistration(siteBase);
   const activeVersion = readWorkerVersion(existingRegistration?.active ?? navigator.serviceWorker.controller);
   const currentVersion = activeVersion || nextMetadata.version;
   const updateRequired = isVersionBefore(currentVersion, nextMetadata.minimumSupportedVersion || nextMetadata.version);
@@ -168,7 +169,7 @@ async function stageServiceWorkerUpdate(nextMetadata: WebVersionMetadata): Promi
   });
 
   const registration = await navigator.serviceWorker.register(resolveWorkerUrl(nextMetadata), {
-    scope: "/",
+    scope: siteBase,
     updateViaCache: "none",
   });
 
@@ -243,7 +244,7 @@ async function applyStagedUpdate(): Promise<void> {
   const targetVersion = metadata?.version || snapshot.availableVersion || "";
   if (!targetVersion) return;
   let registration = await registrationPromise;
-  registration ??= await navigator.serviceWorker.getRegistration("/");
+  registration ??= await navigator.serviceWorker.getRegistration(siteBase);
   if (!registration) {
     throw new Error("No service worker registration is available.");
   }
@@ -268,7 +269,7 @@ async function findOrStageWaitingWorker(registration: ServiceWorkerRegistration,
   if (matchesWorkerVersion(registration.waiting, version)) return registration.waiting ?? undefined;
   if (metadata) {
     registration = await navigator.serviceWorker.register(resolveWorkerUrl(metadata), {
-      scope: "/",
+      scope: siteBase,
       updateViaCache: "none",
     });
     await registration.update();
@@ -277,8 +278,9 @@ async function findOrStageWaitingWorker(registration: ServiceWorkerRegistration,
 }
 
 function resolveWorkerUrl(value: WebVersionMetadata): string {
-  const workerUrl = value.serviceWorker || `/pray-sw.js?v=${encodeURIComponent(value.version)}`;
-  return new URL(workerUrl, location.origin).toString();
+  // version.web.json names the worker from the site root ("/pray-sw.js?v="): keep it inside the site's folder.
+  const workerUrl = value.serviceWorker || `pray-sw.js?v=${encodeURIComponent(value.version)}`;
+  return new URL(sitePath(workerUrl), location.origin).toString();
 }
 
 function readWorkerVersion(worker: ServiceWorker | null | undefined): string {

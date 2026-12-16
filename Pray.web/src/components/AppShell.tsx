@@ -4,6 +4,7 @@ import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs, SideNav } from "./BottomTabs";
 import { bootstrapAppState, getAppState, getLabel, interfaceLanguages, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, setLanguage, setOnboardingCompleted, useAppStore } from "@/state/appStore";
+import { pathInSite, sitePath } from "@/siteBase";
 import { addressLanguageFor, currentAddressLanguage, languagePath, openedInLanguage, ROOT_LANGUAGE, splitLanguagePath } from "@/lib/languageAddress";
 import { executeCommand, updateSettingsSection } from "@/client/applicationClient";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
@@ -183,8 +184,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!openedInLanguage || currentAddressLanguage() === shell.language) return;
     addressLanguageFor(shell.language);
-    const [, rest] = splitLanguagePath(window.location.pathname);
-    window.history.replaceState(window.history.state, "", languagePath(shell.language, rest) + window.location.search + window.location.hash);
+    const [, rest] = splitLanguagePath(pathInSite(window.location.pathname));
+    window.history.replaceState(window.history.state, "", sitePath(languagePath(shell.language, rest)) + window.location.search + window.location.hash);
   }, [shell.language]);
 
   // What search engines read: this page's own name, description and address in the current language, and where
