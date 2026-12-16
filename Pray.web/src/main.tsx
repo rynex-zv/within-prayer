@@ -17,6 +17,7 @@ import { preloadBrowserBackend } from "./native/browserAppBackend";
 import { completeWebBoot, reportWebBoot } from "./native/webBoot";
 import { startDiagnostics } from "./diagnostics";
 import { isStorePreviewLoad } from "./storePreviewPath";
+import { languageRewrite } from "./lib/languageAddress";
 
 const root = document.getElementById("app");
 
@@ -49,7 +50,8 @@ async function startApplication() {
     latchAutomationRuntime();
   }
 
-  const router = getRouter(preview?.isPreviewPage() ? preview.previewRewrite : undefined);
+  // The showcase has its own addresses; everywhere else /ar/... etc. are the language addresses for search engines.
+  const router = getRouter(preview?.isPreviewPage() ? preview.previewRewrite : languageRewrite);
   createRoot(root!).render(
     <StrictMode>
       <RouterProvider router={router} />

@@ -1357,5 +1357,15 @@
   "occasion_ashura_days": "Hari-hari Asyura · hari ke-{n}",
   "occasion_muharram_9_fast": "Puasa 9 Muharram",
   "widgetPiece_Occasions_other": "Tanggal di kalender lain",
-  "widgetPiece_Occasions_when": "Berapa lama lagi"
+  "widgetPiece_Occasions_when": "Berapa lama lagi",
+  "seoTitle_home": "Within Prayer | Jadwal salat, arah kiblat & kalender Hijriah",
+  "seoDescription_home": "Lihat jadwal salat di kota Anda, temukan arah kiblat, dan buka kalender Hijriah. Within Prayer gratis dan tanpa iklan, dengan pengingat azan, tasbih, dan pencatatan salat qada.",
+  "seoTitle_qibla": "Penunjuk arah kiblat | Within Prayer",
+  "seoDescription_qibla": "Temukan arah kiblat ke Ka'bah di Makkah dari tempat Anda berada, dengan kompas langsung. Gratis dan tanpa iklan.",
+  "seoTitle_calendar": "Kalender Hijriah dengan jadwal salat | Within Prayer",
+  "seoDescription_calendar": "Kalender Hijriah dan Masehi berdampingan, dengan jadwal salat untuk setiap hari dalam sebulan. Gratis dan tanpa iklan.",
+  "seoTitle_tasbih": "Penghitung tasbih digital | Within Prayer",
+  "seoDescription_tasbih": "Hitung zikir Anda dengan tasbih digital sederhana: Subhanallah, Alhamdulillah, Allahu Akbar, dan lainnya, dengan target untuk setiap putaran.",
+  "seoTitle_qada": "Pencatat salat qada | Within Prayer",
+  "seoDescription_qada": "Perkirakan salat yang terlewat dan qada sesuai kecepatan Anda, dengan rencana, pengingat, dan riwayat. Gratis dan tanpa iklan."
 }

@@ -1357,5 +1357,15 @@
   "occasion_ashura_days": "Jours d'Achoura · jour {n}",
   "occasion_muharram_9_fast": "Jeûne du 9 mouharram",
   "widgetPiece_Occasions_other": "Date dans l'autre calendrier",
-  "widgetPiece_Occasions_when": "Dans combien de temps"
+  "widgetPiece_Occasions_when": "Dans combien de temps",
+  "seoTitle_home": "Within Prayer | Horaires de prière, Qibla et calendrier hégirien",
+  "seoDescription_home": "Consultez les horaires de prière de votre ville, trouvez la Qibla et le calendrier hégirien. Within Prayer est gratuit et sans publicité, avec rappels d'adhan, tasbih et suivi des prières qada.",
+  "seoTitle_qibla": "Direction de la Qibla | Within Prayer",
+  "seoDescription_qibla": "Trouvez la direction de la Qibla vers la Kaaba à La Mecque depuis l'endroit où vous êtes, avec une boussole en direct. Gratuit et sans publicité.",
+  "seoTitle_calendar": "Calendrier hégirien et horaires de prière | Within Prayer",
+  "seoDescription_calendar": "Le calendrier hégirien et grégorien côte à côte, avec les horaires de prière de chaque jour du mois. Gratuit et sans publicité.",
+  "seoTitle_tasbih": "Compteur de tasbih numérique | Within Prayer",
+  "seoDescription_tasbih": "Comptez votre dhikr avec un tasbih numérique simple : SubhanAllah, Alhamdulillah, Allahu Akbar et plus, avec un objectif pour chaque tour.",
+  "seoTitle_qada": "Suivi des prières qada | Within Prayer",
+  "seoDescription_qada": "Estimez les prières manquées et rattrapez-les à votre rythme, avec un plan, des rappels et votre historique. Gratuit et sans publicité."
 }

@@ -1,19 +1,304 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://pray.rynex.nl/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/ar/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/tr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/id/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/" />
   </url>
   <url>
     <loc>https://pray.rynex.nl/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/ar/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/fr/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/tr/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/es/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/id/qibla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qibla" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qibla" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qibla" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qibla" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qibla" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qibla" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qibla" />
   </url>
   <url>
     <loc>https://pray.rynex.nl/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/ar/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/fr/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/tr/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/es/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/id/calendar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/calendar" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/calendar" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/calendar" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/calendar" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/calendar" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/calendar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/calendar" />
   </url>
   <url>
     <loc>https://pray.rynex.nl/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/ar/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/fr/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/tr/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/es/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/id/tasbih</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/tasbih" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/tasbih" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/tasbih" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/tasbih" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/tasbih" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/tasbih" />
   </url>
   <url>
     <loc>https://pray.rynex.nl/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/ar/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/fr/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/tr/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/es/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
+  </url>
+  <url>
+    <loc>https://pray.rynex.nl/id/qada</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pray.rynex.nl/qada" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://pray.rynex.nl/ar/qada" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pray.rynex.nl/fr/qada" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://pray.rynex.nl/tr/qada" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://pray.rynex.nl/es/qada" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://pray.rynex.nl/id/qada" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pray.rynex.nl/qada" />
   </url>
   <url>
     <loc>https://pray.rynex.nl/privacy.html</loc>

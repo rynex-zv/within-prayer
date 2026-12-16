@@ -3,7 +3,8 @@ import { runPageBack } from "@/lib/pageBack";
 import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs, SideNav } from "./BottomTabs";
-import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, setOnboardingCompleted, useAppStore } from "@/state/appStore";
+import { bootstrapAppState, getAppState, getLabel, interfaceLanguages, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, setLanguage, setOnboardingCompleted, useAppStore } from "@/state/appStore";
+import { addressLanguageFor, currentAddressLanguage, languagePath, openedInLanguage, ROOT_LANGUAGE, splitLanguagePath } from "@/lib/languageAddress";
 import { executeCommand, updateSettingsSection } from "@/client/applicationClient";
 import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { cn } from "@/lib/utils";
@@ -20,8 +21,20 @@ function isCrawler(): boolean {
     && /\b(Googlebot|Google-InspectionTool|Storebot-Google|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot)\b/i.test(navigator.userAgent);
 }
 
-/** Pages search engines may list under their own address (also in sitemap.xml); every other page points at Home. */
-const INDEXED_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada"];
+/** Pages search engines may list under their own address (also in sitemap.xml), with the key of their name and
+ * description (seoTitle_<key>, seoDescription_<key> in src/i18n); every other page points at Home. */
+const SEO_PAGES: Record<string, string> = { "/": "home", "/calendar": "calendar", "/qibla": "qibla", "/tasbih": "tasbih", "/qada": "qada" };
+const OG_LOCALES: Record<string, string> = { en: "en_US", ar: "ar_AR", fr: "fr_FR", es: "es_ES", tr: "tr_TR", id: "id_ID" };
+
+function setHeadMeta(attribute: "name" | "property", key: string, content: string) {
+  let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute(attribute, key);
+    document.head.appendChild(meta);
+  }
+  meta.content = content;
+}
 
 const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"];
 /** Routes without app navigation (full-screen flows). */
@@ -157,12 +170,55 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [navigate, pathname, shell.bootstrapStatus, shell.startupIntent, shell.startupRoute]);
 
   // index.html names Home as the canonical address; the main pages are their own (Qibla is not a copy of Home).
+  // Someone who opens /ar/... before choosing a language gets Arabic (onboarding starts in it). A language they
+  // already chose stays. Runs before the onboarding redirect below, so crawlers render that language too.
+  const appliedAddressLanguage = useRef(false);
   useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!link) return;
-    const origin = new URL(link.href).origin;
-    link.href = origin + (INDEXED_ROUTES.includes(pathname) ? pathname : "/");
-  }, [pathname]);
+    if (shell.bootstrapStatus !== "ready" || appliedAddressLanguage.current) return;
+    appliedAddressLanguage.current = true;
+    if (openedInLanguage && !shell.onboardingCompleted && shell.language !== openedInLanguage) void setLanguage(openedInLanguage);
+  }, [shell.bootstrapStatus, shell.language, shell.onboardingCompleted]);
+
+  // Opened on a language address, the address follows the app language (choosing French on /ar/qibla → /fr/qibla).
+  useEffect(() => {
+    if (!openedInLanguage || currentAddressLanguage() === shell.language) return;
+    addressLanguageFor(shell.language);
+    const [, rest] = splitLanguagePath(window.location.pathname);
+    window.history.replaceState(window.history.state, "", languagePath(shell.language, rest) + window.location.search + window.location.hash);
+  }, [shell.language]);
+
+  // What search engines read: this page's own name, description and address in the current language, and where
+  // the same page is in the other languages (hreflang). index.html holds the English Home values as a fallback.
+  const labels = useAppStore((state) => state.languageObject.labels);
+  useEffect(() => {
+    const page = SEO_PAGES[pathname];
+    const label = (key: string) => labels[key] ?? getLabel(key);
+    const title = label(`seoTitle_${page ?? "home"}`);
+    const description = label(`seoDescription_${page ?? "home"}`);
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const origin = canonical ? new URL(canonical.href).origin : window.location.origin;
+    const path = page ? pathname : "/";
+    const address = origin + languagePath(shell.language, path);
+    document.title = title;
+    setHeadMeta("name", "description", description);
+    setHeadMeta("property", "og:title", title);
+    setHeadMeta("property", "og:description", description);
+    setHeadMeta("property", "og:url", address);
+    setHeadMeta("property", "og:locale", OG_LOCALES[shell.language] ?? "en_US");
+    setHeadMeta("name", "twitter:title", title);
+    setHeadMeta("name", "twitter:description", description);
+    if (canonical) canonical.href = address;
+    document.head.querySelectorAll("link[data-language-alternate]").forEach((link) => link.remove());
+    if (!page) return;
+    for (const language of [...interfaceLanguages.map((item) => item.code), "x-default"]) {
+      const link = document.createElement("link");
+      link.rel = "alternate";
+      link.hreflang = language;
+      link.href = origin + languagePath(language === "x-default" ? ROOT_LANGUAGE : language, path);
+      link.dataset.languageAlternate = "";
+      document.head.appendChild(link);
+    }
+  }, [labels, pathname, shell.language]);
 
   useEffect(() => {
     if (shell.bootstrapStatus !== "ready" || shell.startupIntent === "alarm" || shell.onboardingCompleted || window.__prayAutomationActive === true || pathname === "/onboarding" || pathname === "/alarm" || pathname === "/test") {

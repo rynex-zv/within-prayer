@@ -1357,5 +1357,15 @@
   "occasion_ashura_days": "Aşure günleri · {n}. gün",
   "occasion_muharram_9_fast": "9 Muharrem orucu",
   "widgetPiece_Occasions_other": "Diğer takvimdeki tarih",
-  "widgetPiece_Occasions_when": "Ne kadar kaldı"
+  "widgetPiece_Occasions_when": "Ne kadar kaldı",
+  "seoTitle_home": "Within Prayer | Namaz vakitleri, kıble ve hicri takvim",
+  "seoDescription_home": "Şehrinizin namaz vakitlerine bakın, kıbleyi bulun ve hicri takvimi görün. Within Prayer ücretsiz ve reklamsızdır; ezan hatırlatmaları, tesbih ve kaza namazı takibi içerir.",
+  "seoTitle_qibla": "Kıble yönü bulucu | Within Prayer",
+  "seoDescription_qibla": "Bulunduğunuz yerden Mekke'deki Kâbe'ye kıble yönünü canlı pusulayla bulun. Ücretsiz ve reklamsız.",
+  "seoTitle_calendar": "Namaz vakitli hicri takvim | Within Prayer",
+  "seoDescription_calendar": "Hicri ve miladi takvim yan yana, ayın her günü için namaz vakitleriyle. Ücretsiz ve reklamsız.",
+  "seoTitle_tasbih": "Dijital tesbih sayacı | Within Prayer",
+  "seoDescription_tasbih": "Zikrinizi basit bir dijital tesbihle sayın: Sübhanallah, Elhamdülillah, Allahu Ekber ve daha fazlası, her tur için bir hedefle.",
+  "seoTitle_qada": "Kaza namazı takibi | Within Prayer",
+  "seoDescription_qada": "Kılamadığınız namazları tahmin edin ve kendi hızınızda kaza edin; plan, hatırlatmalar ve geçmişinizle. Ücretsiz ve reklamsız."
 }

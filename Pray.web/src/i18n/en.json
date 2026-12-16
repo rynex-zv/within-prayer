@@ -1357,5 +1357,15 @@
   "occasion_ashura_days": "Days of Ashura · day {n}",
   "occasion_muharram_9_fast": "Fast of 9 Muharram",
   "widgetPiece_Occasions_other": "Date in the other calendar",
-  "widgetPiece_Occasions_when": "How long until"
+  "widgetPiece_Occasions_when": "How long until",
+  "seoTitle_home": "Within Prayer | Prayer Times, Qibla & Hijri Calendar",
+  "seoDescription_home": "Check daily prayer times for your city, find the Qibla, and view the Hijri calendar. Within Prayer is free and ad-free, with adhan reminders, tasbih, and qada tracking.",
+  "seoTitle_qibla": "Qibla Direction Finder | Within Prayer",
+  "seoDescription_qibla": "Find the Qibla direction to the Kaaba in Makkah from where you are, with a live compass. Free and ad-free.",
+  "seoTitle_calendar": "Hijri Calendar with Prayer Times | Within Prayer",
+  "seoDescription_calendar": "See the Hijri and Gregorian calendar side by side, with the prayer times for every day of the month. Free and ad-free.",
+  "seoTitle_tasbih": "Digital Tasbih Counter | Within Prayer",
+  "seoDescription_tasbih": "Count your dhikr with a simple digital tasbih: SubhanAllah, Alhamdulillah, Allahu Akbar and more, with a target for each round.",
+  "seoTitle_qada": "Qada Prayer Tracker | Within Prayer",
+  "seoDescription_qada": "Estimate the prayers you missed and make them up at your own pace, with a plan, reminders and your history. Free and ad-free."
 }
