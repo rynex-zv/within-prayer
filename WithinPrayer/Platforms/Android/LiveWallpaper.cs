@@ -24,6 +24,8 @@ internal sealed record WallpaperOptions {
     public bool Numbers { get; init; }
     /// <summary>Dial only: a second, outer ring numbered 0 to 23 that carries the prayers; the 12-hour face sits inside it.</summary>
     public bool Ring24 { get; init; }
+    /// <summary>Dial only: the 12-hour clock (face, numbers, hands). Off leaves the 24-hour prayer clock alone.</summary>
+    public bool Face { get; init; } = true;
     /// <summary>
     /// Behind the block: shade (the picture darkens softly so the clock reads on any image), card (a rounded
     /// see-through card, so it looks like a lock-screen widget) or none.
@@ -39,7 +41,7 @@ internal sealed record WallpaperOptions {
     /// <summary>As the editor page reads it (camelCase, whatever the RPC serializer's naming).</summary>
     public static readonly string[] Backdrops = ["shade", "card", "none"];
 
-    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, backdrop = Backdrop, position = Position, size = Size, color = Color };
+    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, face = Face, backdrop = Backdrop, position = Position, size = Size, color = Color };
 
     public WallpaperOptions Normalized() => this with {
         Clock = Clocks.Contains(Clock) ? Clock : "dial",
@@ -367,8 +369,8 @@ internal static class LiveWallpaper {
         if (clockHeight > 0) {
             var cy = y + (clockHeight / 2f);
             switch (options.Clock) {
-                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24); break;
-                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false); break;
+                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24, face12: options.Face); break;
+                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false, face12: true); break;
                 case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, Text); break;
                 default: Text(ClockText(context, nowLocal), y + Dp(70), 72, color, bold: true, clock: true); break;
             }
@@ -444,13 +446,16 @@ internal static class LiveWallpaper {
     /// its name just inside; the next one bright, with an arc from now to it while it is less than 12 hours away.
     /// </summary>
     private static void DrawDial(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24) {
+        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24, bool face12) {
         static float Angle12(DateTime time) => (float)(((time.Hour % 12) + (time.Minute / 60.0)) / 12.0 * 360.0);
         PointF On(float angle, float r) {
             var radians = (angle - 90) * Math.PI / 180;
             return new PointF(cx + (float)(r * Math.Cos(radians)), cy + (float)(r * Math.Sin(radians)));
         }
 
+        // Without the 12-hour clock, the 24-hour ring is the scale the prayers sit on, so it always shows.
+        face12 = face12 || twelve;
+        ring24 = !twelve && (ring24 || !face12);
         var face = ring24 ? radius * 0.62f : radius;
         paint.SetStyle(Paint.Style.Stroke);
         paint.StrokeCap = Paint.Cap.Round;
@@ -459,7 +464,7 @@ internal static class LiveWallpaper {
         canvas.DrawCircle(cx, cy, radius, paint);
         if (ring24) {
             // Outer ring: 0 to 23, midnight at the bottom and noon at the top, the same scale as the prayers on it.
-            canvas.DrawCircle(cx, cy, face, paint);
+            if (face12) canvas.DrawCircle(cx, cy, face, paint);
             var ringPaint = new Paint(PaintFlags.AntiAlias) { TextAlign = Paint.Align.Center, TextSize = dp(9.5f) };
             ringPaint.SetTypeface(Typeface.Create(Typeface.Default, TypefaceStyle.Normal));
             var ringMetrics = ringPaint.GetFontMetrics()!;
@@ -476,14 +481,14 @@ internal static class LiveWallpaper {
                     place.Y - ((ringMetrics.Ascent + ringMetrics.Descent) / 2f), ringPaint);
             }
         }
-        for (var hour = 0; hour < 12; hour++) {
+        for (var hour = 0; hour < (face12 ? 12 : 0); hour++) {
             var outer = On(hour * 30, face - dp(ring24 ? 4 : 6));
             var inner = On(hour * 30, face - dp(ring24 ? (hour % 3 == 0 ? 11 : 8) : (hour % 3 == 0 ? 16 : 11)));
             paint.Color = Fade(color, hour % 3 == 0 ? 200 : 110);
             paint.StrokeWidth = dp(hour % 3 == 0 ? 3 : 1.8f);
             canvas.DrawLine(inner.X, inner.Y, outer.X, outer.Y, paint);
         }
-        if (numbers) {
+        if (numbers && face12) {
             var numberPaint = new Paint(PaintFlags.AntiAlias) { TextAlign = Paint.Align.Center, TextSize = dp(ring24 ? 11 : 13), Color = Fade(color, 190) };
             numberPaint.SetTypeface(Typeface.Create(Typeface.Default, TypefaceStyle.Normal));
             var numberMetrics = numberPaint.GetFontMetrics()!;
@@ -523,14 +528,17 @@ internal static class LiveWallpaper {
         }
 
         // Hands.
+        if (face12) {
+            paint.SetStyle(Paint.Style.Stroke);
+            paint.Color = color;
+            paint.StrokeWidth = dp(5);
+            var hourTip = On(Angle12(now), face * (ring24 ? 0.55f : 0.5f));
+            canvas.DrawLine(cx, cy, hourTip.X, hourTip.Y, paint);
+            paint.StrokeWidth = dp(2.8f);
+            var minuteTip = On(now.Minute * 6f, face * (ring24 ? 0.85f : 0.74f));
+            canvas.DrawLine(cx, cy, minuteTip.X, minuteTip.Y, paint);
+        }
         paint.SetStyle(Paint.Style.Stroke);
-        paint.Color = color;
-        paint.StrokeWidth = dp(5);
-        var hourTip = On(Angle12(now), face * (ring24 ? 0.55f : 0.5f));
-        canvas.DrawLine(cx, cy, hourTip.X, hourTip.Y, paint);
-        paint.StrokeWidth = dp(2.8f);
-        var minuteTip = On(now.Minute * 6f, face * (ring24 ? 0.85f : 0.74f));
-        canvas.DrawLine(cx, cy, minuteTip.X, minuteTip.Y, paint);
         if (!twelve) {
             // Prayer hand: thin like a seconds hand, a short tail, a small tip on the rim.
             var tip = On(nowAngle, radius);

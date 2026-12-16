@@ -1,7 +1,8 @@
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Card } from "@/components/Card";
-import { Palette, Bell, Info, ChevronRight, PanelsTopLeft, Music, ShieldCheck, BookOpen } from "lucide-react";
+import { Palette, Bell, Info, ChevronRight, PanelsTopLeft, Music, ShieldCheck, BookOpen, Smartphone } from "lucide-react";
+import { useWallpaperSupported } from "@/components/alerts/LiveWallpaperSection";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { PageLog } from "@/components/PageLog";
 import { usePageLog } from "@/hooks/usePageLog";
@@ -47,13 +48,14 @@ const items = [
   { to: "/settings/adhkar", icon: BookOpen, titleKey: "alarmReminders", subtitleKey: "alarmRemindersSub" },
   { to: "/settings/permissions", icon: ShieldCheck, titleKey: "permissions", subtitleKey: "permissionsSub" },
   ...(WIDGET_EDITOR_ENABLED ? [{ to: "/settings/widgets" as const, icon: PanelsTopLeft, titleKey: "widgets", subtitleKey: "widgetsSubtitle" }] : []),
+  { to: "/settings/wallpaper", icon: Smartphone, titleKey: "liveWallpaperTitle", subtitleKey: "liveWallpaperSub" },
   { to: "/settings/about", icon: Info, titleKey: "about", subtitleKey: "appAndContactInfo" },
 ] as const;
 
 const groups: string[][] = [
   ["themeDiagnostics"],
   ["alertsAndSystem", "adhanSounds", "alarmReminders", "permissions"],
-  ["widgets", "about"],
+  ["widgets", "liveWallpaperTitle", "about"],
 ];
 
 function SettingsIndex({ activePath }: { activePath?: string } = {}) {
@@ -61,6 +63,9 @@ function SettingsIndex({ activePath }: { activePath?: string } = {}) {
   const t = useAppLabels();
   const direction = useAppStore((state) => state.direction);
   const navigate = useNavigate();
+  // The lock screen wallpaper exists only in the Android app.
+  const wallpaper = useWallpaperSupported();
+  const shown = items.filter((item) => item.titleKey !== "liveWallpaperTitle" || wallpaper);
   return (
     <div className="flex flex-col gap-3" data-selector-name="settings:index" dir={direction}>
       <div className="flex items-center justify-between gap-2">
@@ -69,7 +74,7 @@ function SettingsIndex({ activePath }: { activePath?: string } = {}) {
       </div>
       {groups.map((group, index) => (
         <Card key={index} className="divide-y divide-border p-0" data-selector-name={`settings:group:${index + 1}`}>
-          {items.filter((item) => group.includes(item.titleKey)).map((it) => {
+          {shown.filter((item) => group.includes(item.titleKey)).map((it) => {
             const Icon = it.icon;
             return (
               <button
