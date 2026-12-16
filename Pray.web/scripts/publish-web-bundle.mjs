@@ -17,7 +17,11 @@ export async function publishWebBundle(source, target='dist') {
     throw new Error(`Web version ${manifest.version} was already published with different files. Allocate a new release number.`);
   if(published && Number(manifest.version)<Number(published.version))
     throw new Error('Cannot publish an older web release over the current release.');
-  await verifyLocalUpdateBundle(source);
+  // A site built for a folder (GitHub Pages: PRAY_SITE_BASE=/within-prayer/) is a website only: the apps update from
+  // the root site, and their installed updater turns "/assets/" links into file links, which "/within-prayer/assets/"
+  // cannot survive. So only a root build is checked as an app update.
+  const folderSite=String(process.env.PRAY_SITE_BASE ?? '/').replace(/^\/+|\/+$/g,'')!=='';
+  if(!folderSite) await verifyLocalUpdateBundle(source);
   await mkdir(target,{recursive:true});
   for(const file of manifest.files){
     if(file.path==='index.html') continue;
@@ -34,5 +38,5 @@ export async function publishWebBundle(source, target='dist') {
     await writeFile(temporary,await readFile(join(source,name)));
     await rename(temporary,join(target,name));
   }
-  console.log('Published verified native-compatible web update',manifest.displayVersion);
+  console.log(folderSite ? 'Published website (folder build, not an app update)' : 'Published verified native-compatible web update',manifest.displayVersion);
 }
