@@ -36,6 +36,8 @@ type Snapshot = {
   location?: LocationSettings;
 };
 
+const LOCATION_STEP = 2;
+
 type Country = { code: string; name: string; cities: string[] };
 type Place = PickerPlace;
 type PermissionItem = {
@@ -116,8 +118,7 @@ function OnboardingPage() {
     (x, y) => Number(x.isGranted === true) - Number(y.isGranted === true));
   if (!data) return null;
 
-  const steps = data.steps?.length ? data.steps : [t("language"), t("permissions"), t("locationAndGps")];
-  const cur = steps[step];
+  const allSteps = data.steps?.length ? data.steps : [t("language"), t("permissions"), t("locationAndGps")];
   const locationVpnWarning = data.vpnWarning ?? data.location?.vpnWarning ?? false;
   const languageOptions = languages.length ? languages : (data.languages ?? []);
   const selectedLanguage = language || data.language || "en";
@@ -132,6 +133,11 @@ function OnboardingPage() {
   const locationPermissionGranted = !!locationPermission && isPermissionGranted(locationPermission);
   const locationGpsReady = !!data.location?.useGps && hasUsableCoordinates(data.location.latitude, data.location.longitude);
   const locationAccessReady = locationPermissionGranted || locationGpsReady;
+  // With location already granted the GPS answers the location question: the location step is not shown.
+  // Someone already on that step (e.g. GPS gave no position) keeps it.
+  const skipLocationStep = locationPermissionGranted && step < LOCATION_STEP && allSteps.length > LOCATION_STEP;
+  const steps = skipLocationStep ? allSteps.slice(0, LOCATION_STEP) : allSteps;
+  const cur = steps[step];
   const NextIcon = direction === "rtl" ? ChevronLeft : ChevronRight;
   const patchLocation = async (location: LocationSettings, resolveCoordinates = false) => {
     manualLocationRevision.current += 1;
@@ -191,6 +197,60 @@ function OnboardingPage() {
 
     await refreshGpsFromNative();
   };
+  // A fresh GPS position, or undefined when the phone/browser gives none.
+  const gpsLocation = async (): Promise<LocationSettings | undefined> => {
+    const response = await platformIntents.refreshLocation<LocationSettings | { location?: LocationSettings }>({ source: "gps" });
+    if (!response.ok) return undefined;
+    const location = (response.data as { location?: LocationSettings }).location ?? response.data as LocationSettings;
+    return hasUsableCoordinates(location?.latitude, location?.longitude) ? { ...location, useGps: true } : undefined;
+  };
+  // Saves the language and (when usable) the location, then marks onboarding done and opens Home.
+  const finishOnboarding = async (location: LocationSettings | undefined, useGps: boolean, requireLocation: boolean) => {
+    const usable = !!location && hasUsableCoordinates(location.latitude, location.longitude);
+    if (requireLocation && !usable) {
+      setFinishError(t("onboardingLocationInvalid"));
+      return false;
+    }
+
+    // The visible default is a real user choice too. Persist it even when
+    // the language button was never clicked, so old repository state cannot win.
+    setFinishing(true);
+    setFinishError("");
+    if (!await setLanguage(selectedLanguage)) {
+      setFinishError(t("status_error"));
+      setFinishing(false);
+      return false;
+    }
+
+    let confirmedLocation: LocationSettings | false | undefined;
+    if (usable) {
+      confirmedLocation = await patchLocation({ ...location!, useGps });
+      if (!confirmedLocation) {
+        setFinishing(false);
+        return false;
+      }
+    }
+
+    const completed = await executeCommand("onboarding.complete");
+    if (!completed.ok) {
+      setFinishError(completed.error || t("status_error"));
+      setFinishing(false);
+      return false;
+    }
+
+    setData({ ...data, completed: true });
+    setOnboardingCompleted(true);
+    if (confirmedLocation) await confirmAppLocation(confirmedLocation);
+    await navigate({ to: "/", replace: true });
+    return true;
+  };
+  const skipOnboarding = async () => {
+    if (finishing) return;
+    setFinishing(true);
+    // Skipping still uses the GPS when it is allowed; otherwise whatever location the app already has.
+    const location = (locationAccessReady ? await gpsLocation() : undefined) ?? data.location;
+    await finishOnboarding(location, !!location?.useGps && locationAccessReady, false);
+  };
   const places = data.location?.places ?? [];
   const currentCountry = data.location?.countries?.find((item) => item.code === data.location?.country);
   const choosePlace = (place: PickerPlace) => {
@@ -208,8 +268,14 @@ function OnboardingPage() {
       </div>
 
       <Card className="min-h-0 flex-1 space-y-4 overflow-y-auto" data-selector-name="onboarding:card">
-        <div className="text-xs uppercase tracking-wider text-muted-foreground" data-selector-name="onboarding:step-label">
-          {t("stepProgress")} {step + 1} {t("of")} {steps.length}
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground" data-selector-name="onboarding:step-label">
+            {t("stepProgress")} {step + 1} {t("of")} {steps.length}
+          </div>
+          <button type="button" disabled={finishing} onClick={() => void skipOnboarding()} data-selector-name="onboarding:skip"
+            className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground disabled:opacity-50">
+            {t("skipOnboarding")}
+          </button>
         </div>
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl font-bold" data-selector-name="onboarding:title">{cur}</h1>
@@ -390,41 +456,21 @@ function OnboardingPage() {
               return;
             }
 
+            if (skipLocationStep) {
+              // Location is granted: take the GPS position and finish. No position → show the location step after all.
+              setFinishing(true);
+              const location = await gpsLocation();
+              if (!location) {
+                setFinishing(false);
+                setStep(LOCATION_STEP);
+                return;
+              }
+              await finishOnboarding(location, true, true);
+              return;
+            }
+
             const location = data.location;
-            const latitude = location?.latitude ?? 0;
-            const longitude = location?.longitude ?? 0;
-            if (!hasUsableCoordinates(latitude, longitude)) {
-              setFinishError(t("onboardingLocationInvalid"));
-              return;
-            }
-
-            // The visible default is a real user choice too. Persist it even when
-            // the language button was never clicked, so old repository state cannot win.
-            setFinishing(true);
-            setFinishError("");
-            if (!await setLanguage(selectedLanguage)) {
-              setFinishError(t("status_error"));
-              setFinishing(false);
-              return;
-            }
-
-            const confirmedLocation = await patchLocation({ ...location!, useGps: !!location?.useGps && locationAccessReady });
-            if (!confirmedLocation) {
-              setFinishing(false);
-              return;
-            }
-
-            const completed = await executeCommand("onboarding.complete");
-            if (!completed.ok) {
-              setFinishError(completed.error || t("status_error"));
-              setFinishing(false);
-              return;
-            }
-
-            setData({ ...data, completed: true });
-            setOnboardingCompleted(true);
-            await confirmAppLocation(confirmedLocation);
-            await navigate({ to: "/", replace: true });
+            await finishOnboarding(location, !!location?.useGps && locationAccessReady, true);
           }}
           className="inline-flex items-center gap-1 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
         >
