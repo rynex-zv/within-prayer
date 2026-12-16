@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WithinPrayer.Core.Models;
 #if WINDOWS
 using Microsoft.Win32;
@@ -42,9 +41,9 @@ public sealed class WindowsWidgetStartupRegistration : IWindowsWidgetStartupRegi
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath, true);
             if (key == null) return false;
             if (enabled) {
-                var path = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
-                if (string.IsNullOrWhiteSpace(path)) return false;
-                key.SetValue(RunValueName, $"\"{path}\" {LaunchArgument}", RegistryValueKind.String);
+                var command = WindowsBackgroundModeService.BuildStartupCommand(LaunchArgument);
+                if (string.IsNullOrWhiteSpace(command)) return false;
+                key.SetValue(RunValueName, command, RegistryValueKind.String);
             } else key.DeleteValue(RunValueName, false);
             return IsEnabled() == enabled;
         } catch { return false; }

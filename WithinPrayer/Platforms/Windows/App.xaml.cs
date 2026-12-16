@@ -51,7 +51,9 @@ namespace WithinPrayer.WinUI {
 
         private static void RegisterNotifications() {
             Trace("WinUI.RegisterNotifications:start");
+#if !PRAY_MSIX
             SetCurrentProcessExplicitAppUserModelID("Rynex.WithinPrayer");
+#endif
             AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             Trace("WinUI.RegisterNotifications:end");
@@ -95,12 +97,15 @@ namespace WithinPrayer.WinUI {
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs args) {
+            var launchArguments = string.IsNullOrWhiteSpace(args.Arguments)
+                ? string.Join(' ', Environment.GetCommandLineArgs().Skip(1))
+                : args.Arguments;
+            var isBackgroundLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(launchArguments);
             _safeStartupMode = WindowsStartupSafety.ArmStartupPendingMarker();
             RuntimeStabilityState.SetWindowsSafeStartupMode(_safeStartupMode);
-            Trace($"WinUI.OnLaunched:start args='{args.Arguments ?? string.Empty}'");
+            Trace($"WinUI.OnLaunched:start args='{launchArguments}'");
             Trace($"WinUI.OnLaunched:safeStartupMode={_safeStartupMode}");
-            _hideOnLaunch = WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) ||
-                WindowsWidgetStartupRegistration.IsCompanionLaunch(args.Arguments);
+            _hideOnLaunch = isBackgroundLaunch || WindowsWidgetStartupRegistration.IsCompanionLaunch(launchArguments);
             Trace($"WinUI.OnLaunched:hideOnLaunch={_hideOnLaunch}");
 
             try {
@@ -118,7 +123,7 @@ namespace WithinPrayer.WinUI {
                 if (_settingsService is not null) {
                     _settingsService.Committed += OnSettingsCommitted;
                     OnSettingsCommitted(_settingsService, EventArgs.Empty);
-                    if (WindowsBackgroundModeService.IsBackgroundLaunch(args.Arguments) &&
+                    if (isBackgroundLaunch &&
                         !_settingsService.Load().Notifications.RunBackgroundServiceOnWindows) {
                         _hideOnLaunch = false;
                     }

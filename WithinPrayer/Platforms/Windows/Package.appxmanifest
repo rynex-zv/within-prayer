@@ -12,12 +12,12 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap5 mp com desktop desktop6 rescap">
 
-  <Identity Name="Rynex.WithinPrayer" Publisher="CN=3F95A30B-5FDD-4F53-ABBE-05A6E343C411" Version="0.0.0.0" />
+  <Identity Name="Rynex.PrayerCompanion" Publisher="CN=3F95A30B-5FDD-4F53-ABBE-05A6E343C411" Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="8645449B-0FF1-4F88-BB42-DEAF5629DA3F" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Within Prayer</DisplayName>
+    <DisplayName>Within Prayer – Muslim Companion</DisplayName>
     <PublisherDisplayName>Rynex</PublisherDisplayName>
     <Logo>appiconStoreLogo.png</Logo>
     <!-- Same data as the unpackaged app: %LOCALAPPDATA%\PrayAdFree and the HKCU Run entry are written for real, not
@@ -41,7 +41,7 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Within Prayer"
+        DisplayName="Within Prayer – Muslim Companion"
         Description="Within Prayer"
         Square150x150Logo="appiconMediumTile.png"
         Square44x44Logo="appiconLogo.png"
@@ -50,6 +50,11 @@
         <uap:SplashScreen Image="splashSplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="WithinPrayer.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="Rynex.WithinPrayer.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
         <!-- Toast buttons (Stop, Snooze, Prayed it) activate the app through this COM class. -->
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation ToastActivatorCLSID="3b5c3f0e-6a2e-4c8e-9d0b-7f1e2a4c5d61" />

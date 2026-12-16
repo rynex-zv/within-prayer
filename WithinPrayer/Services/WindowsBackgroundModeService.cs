@@ -20,7 +20,7 @@ public sealed class WindowsBackgroundModeService : IWindowsBackgroundModeService
         try {
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, false);
             var raw = key?.GetValue(RunValueName) as string;
-            return string.Equals(raw, BuildStartupCommand(), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(raw, BuildStartupCommand(BackgroundArgument), StringComparison.OrdinalIgnoreCase);
         } catch {
             return false;
         }
@@ -38,7 +38,7 @@ public sealed class WindowsBackgroundModeService : IWindowsBackgroundModeService
             }
 
             if (enabled) {
-                var command = BuildStartupCommand();
+                var command = BuildStartupCommand(BackgroundArgument);
                 if (string.IsNullOrWhiteSpace(command)) {
                     return false;
                 }
@@ -69,16 +69,22 @@ public sealed class WindowsBackgroundModeService : IWindowsBackgroundModeService
             .Any(arg => string.Equals(arg, BackgroundArgument, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string BuildStartupCommand() {
+    internal static string BuildStartupCommand(string argument) {
+#if PRAY_MSIX
+        // WindowsApps resolves the alias to the active package version at sign-in.
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "WindowsApps", "Rynex.WithinPrayer.exe");
+#else
         var path = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(path)) {
             path = Process.GetCurrentProcess().MainModule?.FileName;
         }
+#endif
 
         if (string.IsNullOrWhiteSpace(path)) {
             return string.Empty;
         }
 
-        return $"\"{path}\" {BackgroundArgument}";
+        return $"\"{path}\" {argument}";
     }
 }
