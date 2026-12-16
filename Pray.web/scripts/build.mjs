@@ -396,6 +396,8 @@ if (!phone && !love) {
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-legacy-windows-update.mjs']);
   await run(process.execPath, ['--experimental-strip-types', 'scripts/test-native-update-monitor.mjs']);
   await run(process.execPath, ['scripts/test-update-integrity.mjs']);
-  if (!stageOnly) await publishWebBundle(distDir, 'dist');
+  // A site built for a folder (PRAY_SITE_BASE, GitHub Pages) is a website only, never an app update.
+  const appUpdate = String(process.env.PRAY_SITE_BASE ?? '/').replace(/^\/+|\/+$/g, '') === '';
+  if (!stageOnly) await publishWebBundle(distDir, 'dist', { appUpdate });
 }
 writeFileSync(buildStampPath, new Date().toISOString());

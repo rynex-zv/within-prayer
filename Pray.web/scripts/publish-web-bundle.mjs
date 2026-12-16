@@ -4,7 +4,7 @@ import {verifyLocalUpdateBundle} from './verify-local-update.mjs';
 
 // Keep the currently published entry/manifest until every new asset has arrived.
 // Retain older hashed assets so an already-open client can finish loading.
-export async function publishWebBundle(source, target='dist') {
+export async function publishWebBundle(source, target='dist', {appUpdate=true}={}) {
   source=resolve(source);target=resolve(target);
   if(source===target) throw new Error('Publication must use a separate staging directory');
   const manifest=JSON.parse(await readFile(join(source,'webber-manifest.json'),'utf8'));
@@ -19,9 +19,8 @@ export async function publishWebBundle(source, target='dist') {
     throw new Error('Cannot publish an older web release over the current release.');
   // A site built for a folder (GitHub Pages: PRAY_SITE_BASE=/within-prayer/) is a website only: the apps update from
   // the root site, and their installed updater turns "/assets/" links into file links, which "/within-prayer/assets/"
-  // cannot survive. So only a root build is checked as an app update.
-  const folderSite=String(process.env.PRAY_SITE_BASE ?? '/').replace(/^\/+|\/+$/g,'')!=='';
-  if(!folderSite) await verifyLocalUpdateBundle(source);
+  // cannot survive. So build.mjs passes appUpdate:false for a folder build, and only an app update is checked as one.
+  if(appUpdate) await verifyLocalUpdateBundle(source);
   await mkdir(target,{recursive:true});
   for(const file of manifest.files){
     if(file.path==='index.html') continue;
@@ -38,5 +37,5 @@ export async function publishWebBundle(source, target='dist') {
     await writeFile(temporary,await readFile(join(source,name)));
     await rename(temporary,join(target,name));
   }
-  console.log(folderSite ? 'Published website (folder build, not an app update)' : 'Published verified native-compatible web update',manifest.displayVersion);
+  console.log(!appUpdate ? 'Published website (folder build, not an app update)' : 'Published verified native-compatible web update',manifest.displayVersion);
 }
