@@ -20,6 +20,10 @@ internal sealed record WallpaperOptions {
     public bool NextPrayer { get; init; } = true;
     public bool Times { get; init; } = true;
     public bool Hijri { get; init; } = true;
+    /// <summary>The numbers 1 to 12 inside the dial (both dial styles).</summary>
+    public bool Numbers { get; init; }
+    /// <summary>Dial only: a second, outer ring numbered 0 to 23 that carries the prayers; the 12-hour face sits inside it.</summary>
+    public bool Ring24 { get; init; }
     /// <summary>
     /// Behind the block: shade (the picture darkens softly so the clock reads on any image), card (a rounded
     /// see-through card, so it looks like a lock-screen widget) or none.
@@ -35,7 +39,7 @@ internal sealed record WallpaperOptions {
     /// <summary>As the editor page reads it (camelCase, whatever the RPC serializer's naming).</summary>
     public static readonly string[] Backdrops = ["shade", "card", "none"];
 
-    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, backdrop = Backdrop, position = Position, size = Size, color = Color };
+    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, backdrop = Backdrop, position = Position, size = Size, color = Color };
 
     public WallpaperOptions Normalized() => this with {
         Clock = Clocks.Contains(Clock) ? Clock : "dial",
@@ -229,6 +233,15 @@ internal static class LiveWallpaper {
 
     private static Bitmap? _previewPicture;
     private static WidgetProjection? _previewProjection;
+
+    /// <summary>The prayer data the editor just drew with, still current: the wallpaper can show it at once.</summary>
+    internal static WidgetProjection? FreshProjection() {
+        var projection = _previewProjection;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (projection == null || now - _previewLoadedAt > 10 * 60_000) return null;
+        if (projection.NextPrayerAtUnixMilliseconds > 0 && now >= projection.NextPrayerAtUnixMilliseconds) return null;
+        return projection;
+    }
     private static long _previewLoadedAt;
 
     /// <summary>
@@ -290,6 +303,7 @@ internal static class LiveWallpaper {
     internal static void DrawOverlay(Context context, Canvas canvas, int width, int height, WidgetProjection projection, WallpaperOptions options, float density) {
         var scale = (float)options.Size;
         float Dp(float value) => value * density * scale;
+        _clock = ReadClockMode(context);
         var color = AColor.ParseColor(options.Color);
         var muted = Fade(color, 205);
         var dim = Fade(color, 150);
@@ -353,8 +367,8 @@ internal static class LiveWallpaper {
         if (clockHeight > 0) {
             var cy = y + (clockHeight / 2f);
             switch (options.Clock) {
-                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false); break;
-                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true); break;
+                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24); break;
+                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false); break;
                 case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, Text); break;
                 default: Text(ClockText(context, nowLocal), y + Dp(70), 72, color, bold: true, clock: true); break;
             }
@@ -362,7 +376,8 @@ internal static class LiveWallpaper {
         }
 
         if (nextHeight > 0) {
-            Text($"{projection.NextPrayerName}  {projection.NextPrayerTime}", y + Dp(26), 26, color, bold: true);
+            var nextTime = projection.NextPrayerAtUnixMilliseconds > 0 ? TimeText(Local(projection.NextPrayerAtUnixMilliseconds)) : projection.NextPrayerTime;
+            Text($"{projection.NextPrayerName}  {nextTime}", y + Dp(26), 26, color, bold: true);
             var left = projection.NextPrayerAtUnixMilliseconds - nowMs;
             if (left > 0) {
                 var span = TimeSpan.FromMilliseconds(left + 59_999); // whole minutes, rounded up
@@ -380,7 +395,7 @@ internal static class LiveWallpaper {
                 var x = margin + (column * slot) + (column / 2f);
                 var rowColor = row.IsNext ? color : dim;
                 Text(row.Name, y + Dp(18), 13, rowColor, bold: row.IsNext, x: x, room: column - Dp(4));
-                Text(row.Time, y + Dp(40), 14, rowColor, bold: row.IsNext, clock: true, x: x, room: column - Dp(4));
+                Text(RowTime(row), y + Dp(40), 14, rowColor, bold: row.IsNext, clock: true, x: x, room: column - Dp(4));
             }
             y += timesHeight + gap;
         }
@@ -388,8 +403,35 @@ internal static class LiveWallpaper {
         if (hijriHeight > 0) Text(projection.HijriDate, y + Dp(20), 14, dim);
     }
 
-    private static string ClockText(Context context, DateTime now) =>
-        global::Android.Text.Format.DateFormat.Is24HourFormat(context) ? now.ToString("HH:mm") : now.ToString("h:mm");
+    private static string ClockText(Context context, DateTime now) => TimeText(now);
+
+    // 12 or 24 hours as the app is set; "automatic" follows the phone. 12 hours carries the app's own markers
+    // (clockAm/clockPm: ص / م in Arabic, AM / PM in English), like every other time in the app.
+    private static (bool Twelve, string Language) _clock = (false, "en");
+
+    private static (bool Twelve, string Language) ReadClockMode(Context context) {
+        try {
+            var settings = AndroidWidgetEnvironment.LoadSettings();
+            var twelve = settings.ClockFormat switch {
+                ClockFormat.TwelveHour => true,
+                ClockFormat.TwentyFourHour => false,
+                _ => !global::Android.Text.Format.DateFormat.Is24HourFormat(context)
+            };
+            var language = string.IsNullOrWhiteSpace(settings.Language) || settings.Language == "auto"
+                ? Java.Util.Locale.Default.Language ?? "en"
+                : settings.Language;
+            return (twelve, language);
+        } catch (Exception) {
+            return (!global::Android.Text.Format.DateFormat.Is24HourFormat(context), "en");
+        }
+    }
+
+    private static string TimeText(DateTime value) => _clock.Twelve
+        ? WithinPrayer.Core.Services.ClockText.TwelveHour(value, _clock.Language)
+        : value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string RowTime(WidgetPrayerRow row) =>
+        row.TargetUnixMilliseconds > 0 ? TimeText(Local(row.TargetUnixMilliseconds)) : row.Time;
 
     private static bool IsPrayer(WidgetPrayerRow row) => !string.Equals(row.Id, "sunrise", StringComparison.OrdinalIgnoreCase);
 
@@ -402,24 +444,54 @@ internal static class LiveWallpaper {
     /// its name just inside; the next one bright, with an arc from now to it while it is less than 12 hours away.
     /// </summary>
     private static void DrawDial(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve) {
+        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24) {
         static float Angle12(DateTime time) => (float)(((time.Hour % 12) + (time.Minute / 60.0)) / 12.0 * 360.0);
         PointF On(float angle, float r) {
             var radians = (angle - 90) * Math.PI / 180;
             return new PointF(cx + (float)(r * Math.Cos(radians)), cy + (float)(r * Math.Sin(radians)));
         }
 
+        var face = ring24 ? radius * 0.62f : radius;
         paint.SetStyle(Paint.Style.Stroke);
         paint.StrokeCap = Paint.Cap.Round;
         paint.Color = Fade(color, 70);
         paint.StrokeWidth = dp(1.5f);
         canvas.DrawCircle(cx, cy, radius, paint);
+        if (ring24) {
+            // Outer ring: 0 to 23, midnight at the bottom and noon at the top, the same scale as the prayers on it.
+            canvas.DrawCircle(cx, cy, face, paint);
+            var ringPaint = new Paint(PaintFlags.AntiAlias) { TextAlign = Paint.Align.Center, TextSize = dp(9.5f) };
+            ringPaint.SetTypeface(Typeface.Create(Typeface.Default, TypefaceStyle.Normal));
+            var ringMetrics = ringPaint.GetFontMetrics()!;
+            for (var hour = 0; hour < 24; hour++) {
+                var angle = ((hour + 12) % 24) * 15f;
+                var tickOuter = On(angle, radius - dp(3));
+                var tickInner = On(angle, radius - dp(hour % 6 == 0 ? 9 : 6));
+                paint.Color = Fade(color, hour % 6 == 0 ? 200 : 110);
+                paint.StrokeWidth = dp(hour % 6 == 0 ? 2.2f : 1.4f);
+                canvas.DrawLine(tickInner.X, tickInner.Y, tickOuter.X, tickOuter.Y, paint);
+                var place = On(angle, radius - dp(18));
+                ringPaint.Color = Fade(color, hour % 6 == 0 ? 230 : 150);
+                canvas.DrawText(hour.ToString(System.Globalization.CultureInfo.InvariantCulture), place.X,
+                    place.Y - ((ringMetrics.Ascent + ringMetrics.Descent) / 2f), ringPaint);
+            }
+        }
         for (var hour = 0; hour < 12; hour++) {
-            var outer = On(hour * 30, radius - dp(6));
-            var inner = On(hour * 30, radius - dp(hour % 3 == 0 ? 16 : 11));
+            var outer = On(hour * 30, face - dp(ring24 ? 4 : 6));
+            var inner = On(hour * 30, face - dp(ring24 ? (hour % 3 == 0 ? 11 : 8) : (hour % 3 == 0 ? 16 : 11)));
             paint.Color = Fade(color, hour % 3 == 0 ? 200 : 110);
             paint.StrokeWidth = dp(hour % 3 == 0 ? 3 : 1.8f);
             canvas.DrawLine(inner.X, inner.Y, outer.X, outer.Y, paint);
+        }
+        if (numbers) {
+            var numberPaint = new Paint(PaintFlags.AntiAlias) { TextAlign = Paint.Align.Center, TextSize = dp(ring24 ? 11 : 13), Color = Fade(color, 190) };
+            numberPaint.SetTypeface(Typeface.Create(Typeface.Default, TypefaceStyle.Normal));
+            var numberMetrics = numberPaint.GetFontMetrics()!;
+            for (var hour = 1; hour <= 12; hour++) {
+                var place = On(hour * 30, face - dp(ring24 ? 20 : 30));
+                canvas.DrawText(hour.ToString(System.Globalization.CultureInfo.InvariantCulture), place.X,
+                    place.Y - ((numberMetrics.Ascent + numberMetrics.Descent) / 2f), numberPaint);
+            }
         }
 
         // Two dials, both a normal 12-hour clock:
@@ -454,10 +526,10 @@ internal static class LiveWallpaper {
         paint.SetStyle(Paint.Style.Stroke);
         paint.Color = color;
         paint.StrokeWidth = dp(5);
-        var hourTip = On(Angle12(now), radius * 0.5f);
+        var hourTip = On(Angle12(now), face * (ring24 ? 0.55f : 0.5f));
         canvas.DrawLine(cx, cy, hourTip.X, hourTip.Y, paint);
         paint.StrokeWidth = dp(2.8f);
-        var minuteTip = On(now.Minute * 6f, radius * 0.74f);
+        var minuteTip = On(now.Minute * 6f, face * (ring24 ? 0.85f : 0.74f));
         canvas.DrawLine(cx, cy, minuteTip.X, minuteTip.Y, paint);
         if (!twelve) {
             // Prayer hand: thin like a seconds hand, a short tail, a small tip on the rim.
@@ -500,7 +572,7 @@ internal static class LiveWallpaper {
                 canvas.DrawText(row.Name, place.X, place.Y - dp(2), paint);
                 paint.SetTypeface(Typeface.Create(Typeface.Default, isNext ? TypefaceStyle.Bold : TypefaceStyle.Normal));
                 paint.TextSize = dp(isNext ? 12.5f : 11);
-                canvas.DrawText(row.Time, place.X, place.Y + dp(12), paint); // same text as the times row
+                canvas.DrawText(RowTime(row), place.X, place.Y + dp(12), paint); // same text as the times row
             }
         }
         paint.ClearShadowLayer();

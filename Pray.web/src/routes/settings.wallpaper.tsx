@@ -14,6 +14,8 @@ export type WallpaperOptions = {
   nextPrayer: boolean;
   times: boolean;
   hijri: boolean;
+  numbers?: boolean;
+  ring24?: boolean;
   backdrop: "shade" | "card" | "none";
   position: number;
   size: number;
@@ -28,7 +30,7 @@ export type WallpaperState = {
   screen?: { width: number; height: number };
 };
 
-const DEFAULTS: WallpaperOptions = { clock: "dial", nextPrayer: true, times: true, hijri: true, backdrop: "shade", position: 0.6, size: 1, color: "#FFFFFF" };
+const DEFAULTS: WallpaperOptions = { clock: "dial", nextPrayer: true, times: true, hijri: true, numbers: false, ring24: false, backdrop: "shade", position: 0.6, size: 1, color: "#FFFFFF" };
 const COLORS = ["#FFFFFF", "#F5D7A1", "#F2C14E", "#7FE3C4", "#9CC9FF", "#FFB3C1"];
 
 export const Route = createFileRoute("/settings/wallpaper")({
@@ -199,6 +201,12 @@ function WallpaperEditor() {
                 <Toggle checked={options.nextPrayer} onChange={(nextPrayer) => change({ nextPrayer })} label={t("nextPrayer")} selectorName="wallpaper:next-prayer" />
                 <Toggle checked={options.times} onChange={(times) => change({ times })} label={t("wallpaperTimes")} selectorName="wallpaper:times" />
                 <Toggle checked={options.hijri} onChange={(hijri) => change({ hijri })} label={t("wallpaperHijri")} selectorName="wallpaper:hijri" />
+                {options.clock === "dial" || options.clock === "dial12" ? (
+                  <Toggle checked={options.numbers === true} onChange={(numbers) => change({ numbers })} label={t("wallpaperNumbers")} selectorName="wallpaper:numbers" />
+                ) : null}
+                {options.clock === "dial" ? (
+                  <Toggle checked={options.ring24 === true} onChange={(ring24) => change({ ring24 })} label={t("wallpaperRing24")} selectorName="wallpaper:ring24" />
+                ) : null}
               </div>
             </Field>
             <Field label={t("wallpaperBackdrop")}>

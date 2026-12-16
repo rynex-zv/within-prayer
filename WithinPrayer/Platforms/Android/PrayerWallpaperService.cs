@@ -115,12 +115,24 @@ public sealed class PrayerWallpaperService : WallpaperService {
         }
 
         private void Load() {
+            // Opened from the editor, the editor has just built the same prayer data: show it at once.
+            if (_projection == null && LiveWallpaper.FreshProjection() is { } fresh) {
+                _projection = fresh;
+                _loadedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            }
             _loading = true;
             _ = Task.Run(async () => {
                 WidgetProjection? projection = null;
                 try {
-                    var data = await AndroidWidgetEnvironment.LoadPrayerDataAsync(_context, DateTime.Now).ConfigureAwait(false);
-                    projection = data?.Projection;
+                    // A load that does not finish (seen while the app's own screens load the same data) must not leave
+                    // the wallpaper empty: give up after a few seconds; the next refresh tries again.
+                    var loading = AndroidWidgetEnvironment.LoadPrayerDataAsync(_context, DateTime.Now);
+                    if (await Task.WhenAny(loading, Task.Delay(4000)).ConfigureAwait(false) == loading) {
+                        projection = (await loading.ConfigureAwait(false))?.Projection;
+                    } else {
+                        global::Android.Util.Log.Warn("PrayWallpaper", "Prayer data took too long; showing what we have.");
+                        projection = LiveWallpaper.FreshProjection();
+                    }
                 } catch (Exception exception) {
                     global::Android.Util.Log.Error("PrayWallpaper", $"Load failed: {exception}");
                 }
