@@ -29,6 +29,7 @@ public static class WebContractExporter {
         "app.setLanguage",
         "app.setLabels",
         "app.setTheme",
+        "app.close",
         "today.getSnapshot",
         "today.refresh",
         "calendar.getSnapshot",
@@ -170,7 +171,7 @@ public static class WebContractExporter {
         "wallpaper.getState" or "wallpaper.getPreview" => RpcOperationKind.Query,
         // Opening the wallpaper screen and the picture picker leave the app, like the file pickers above.
         "wallpaper.apply" or "wallpaper.pickImage" => RpcOperationKind.PlatformOperation,
-        "alarm.test" or "notification.test" or "notification.testQada" or
+        "app.close" or "alarm.test" or "notification.test" or "notification.testQada" or
         "permissions.request" or "permissions.requestAll" or
         "location.refresh" or "location.reverseGeocode" or
         "adhan.sound.addCustom" or "adhan.sound.preview" or "adhan.sound.stopPreview" or "adhan.sound.removeCustom" or

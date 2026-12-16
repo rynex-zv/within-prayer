@@ -15,6 +15,7 @@ export const coreContract = {
     "app.setLanguage",
     "app.setLabels",
     "app.setTheme",
+    "app.close",
     "today.getSnapshot",
     "today.refresh",
     "calendar.getSnapshot",
@@ -172,6 +173,11 @@ export const coreContract = {
     {
       "name": "app.setTheme",
       "kind": "command",
+      "domain": "app"
+    },
+    {
+      "name": "app.close",
+      "kind": "platformOperation",
       "domain": "app"
     },
     {

@@ -26,6 +26,7 @@ public class MainActivity : MauiAppCompatActivity {
     private static string? _lastAlarmPayload;
     private static DateTime _lastAlarmPayloadUtc;
     private bool _handlingBack;
+    private bool _alarmFullscreenEnabled;
 
     protected override void OnCreate(Bundle? savedInstanceState) {
         StartupTiming.Mark("Activity create");
@@ -323,6 +324,7 @@ public class MainActivity : MauiAppCompatActivity {
 
     private void TryEnableAlarmFullscreenPresentation() {
         try {
+            _alarmFullscreenEnabled = true;
             TryWakeScreenForAlarm();
 
             if (OperatingSystem.IsAndroidVersionAtLeast(27)) {
@@ -348,6 +350,33 @@ public class MainActivity : MauiAppCompatActivity {
             }
         } catch {
         }
+    }
+
+    internal bool DismissAlarmScreen() {
+        var movedToBack = MoveTaskToBack(true);
+
+        if (!_alarmFullscreenEnabled) {
+            return movedToBack;
+        }
+
+        _alarmFullscreenEnabled = false;
+        if (OperatingSystem.IsAndroidVersionAtLeast(27)) {
+            SetShowWhenLocked(false);
+            SetTurnScreenOn(false);
+        } else {
+#pragma warning disable CS0618
+            Window?.ClearFlags(WindowManagerFlags.ShowWhenLocked | WindowManagerFlags.TurnScreenOn);
+#pragma warning restore CS0618
+        }
+
+        if (Window is { } window) {
+            window.ClearFlags(WindowManagerFlags.KeepScreenOn | WindowManagerFlags.DismissKeyguard);
+            if (window.DecorView is { } decor) {
+                AndroidX.Core.View.WindowCompat.GetInsetsController(window, decor)
+                    ?.Show(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+            }
+        }
+        return movedToBack;
     }
 
     private void TryWakeScreenForAlarm() {

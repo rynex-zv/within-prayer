@@ -191,6 +191,7 @@ public sealed class NativeAppBackend {
             "mauiWebber.trace" => new { ok = true },
             // Same Core service as the browser backend; the host only applies its platform side effects.
             "app.getShellSnapshot" => _shell.Shell(),
+            "app.close" => new { closed = await CloseAppAsync().ConfigureAwait(false) },
             "app.getLocalization" => WebCatalog.Labels(_shell.Language()),
             "app.getLanguageObject" => _shell.LanguageObject(ReadString(payload, "language")),
             "app.setLanguage" => ApplyShellSideEffects(_shell.SetLanguage(ReadString(payload, "language"))),
@@ -224,7 +225,7 @@ public sealed class NativeAppBackend {
             "alarm.getSnapshot" => await GetAlarmSnapshotAsync().ConfigureAwait(false),
             "alerts.getUpcoming" => PrayerAlertPlan.Upcoming(_settingsService.Load(), DateTime.UtcNow, _shell.Language(), new WebPrayerMonthFactory()),
             "alarm.snooze" => await SnoozeAlarmAsync(payload).ConfigureAwait(false),
-            "alarm.stop" => await StopAlarmAsync().ConfigureAwait(false),
+            "alarm.stop" => await StopAlarmAsync(payload).ConfigureAwait(false),
             "alarm.test" => QueuePlatformOperation(method, "alarm", payload, () => TestAdhanAlarmAsync(payload)),
             "notification.test" => QueuePlatformOperation(method, "notification", payload, () => TestAdhanNotificationAsync(payload)),
             "notification.testQada" => QueuePlatformOperation(method, "notification", payload, TestQadaNotificationAsync),
@@ -373,20 +374,33 @@ public sealed class NativeAppBackend {
         var scheduled = await _adhanPlaybackService
             .SnoozeActiveAlarmAsync(ReadInt(payload, "minutes", 0))
             .ConfigureAwait(false);
-        if (scheduled) {
-            await CloseAlarmHostAsync().ConfigureAwait(false);
-        }
-
-        return await GetAlarmSnapshotAsync().ConfigureAwait(false);
+        return await CompleteAlarmActionAsync(payload, scheduled).ConfigureAwait(false);
     }
 
-    private async Task<object> StopAlarmAsync() {
+    private async Task<object> StopAlarmAsync(JsonElement payload) {
         await _adhanPlaybackService.StopAsync().ConfigureAwait(false);
-        await CloseAlarmHostAsync().ConfigureAwait(false);
+        return await CompleteAlarmActionAsync(payload, completed: true).ConfigureAwait(false);
+    }
+
+    private async Task<object> CompleteAlarmActionAsync(JsonElement payload, bool completed) {
+#if ANDROID
+        // Downloaded web bundles can be older than the APK. Keep dismissing for callers
+        // that don't send their own app.close request.
+        if (ReadBool(payload, "closeFromFrontend", false)) {
+            var alarm = await GetAlarmSnapshotStateAsync().ConfigureAwait(false);
+            return new { snapshot = alarm.Snapshot, closeApp = completed && !alarm.IsActive };
+        }
+#endif
+        if (completed) {
+            await CloseAlarmHostAsync().ConfigureAwait(false);
+        }
         return await GetAlarmSnapshotAsync().ConfigureAwait(false);
     }
 
     private static async Task CloseAlarmHostAsync() {
+#if ANDROID
+        await CloseAppAsync().ConfigureAwait(false);
+#else
         var shell = Shell.Current;
         var sectionStack = shell?.CurrentItem?.CurrentItem?.Navigation?.NavigationStack;
         var webPage = sectionStack?.LastOrDefault() as MauiWebberPage
@@ -394,6 +408,16 @@ public sealed class NativeAppBackend {
             ?? shell?.CurrentPage as MauiWebberPage
             ?? Application.Current?.Windows.FirstOrDefault()?.Page as MauiWebberPage;
         if (webPage != null) await webPage.NavigateToRouteAsync("/", TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+#endif
+    }
+
+    private static Task<bool> CloseAppAsync() {
+#if ANDROID
+        return MainThread.InvokeOnMainThreadAsync(() =>
+            Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity activity && activity.DismissAlarmScreen());
+#else
+        return Task.FromResult(false);
+#endif
     }
 
     // ---- Qibla: the same Core projection as the browser backend (QiblaProjection) ----

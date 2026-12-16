@@ -25,6 +25,17 @@ type AlarmSnapshot = {
   selectedDelayMinutes: number;
 };
 
+type AlarmActionResult = AlarmSnapshot | { snapshot: AlarmSnapshot; closeApp: boolean };
+
+/** Waits until the app has left /alarm and the next page has painted (two frames); gives up after a second. */
+async function todayPainted(): Promise<void> {
+  const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const until = Date.now() + 1000;
+  while (/\/alarm\/?$/.test(window.location.pathname) && Date.now() < until) await frame();
+  await frame();
+  await frame();
+}
+
 function AlarmPage() {
   usePageLog("alarm");
   const { data, refresh, setData } = useProjection<AlarmSnapshot>("alarm.getSnapshot");
@@ -66,18 +77,32 @@ function AlarmPage() {
     };
   }, [refresh]);
 
-  const run = async (method: "alarm.snooze" | "alarm.stop", payload?: unknown) => {
+  const run = async (method: "alarm.snooze" | "alarm.stop", payload?: { minutes: number }) => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const result = await executeCommand<AlarmSnapshot>(method, payload);
-      if (result.ok) setData(result.data);
+      const result = await executeCommand<AlarmActionResult>(method, { ...payload, closeFromFrontend: true });
+      if (!result.ok) return;
+      if ("snapshot" in result.data) {
+        if (result.data.closeApp) {
+          // The fresh inactive snapshot hands the page to Today (below); leave only once Today is painted. Android
+          // shows its last picture of the app when it is opened again: Today, not the adhan that was just stopped.
+          setSubmitting(false);
+          setData(result.data.snapshot);
+          await todayPainted();
+          await executeCommand<{ closed: boolean }>("app.close");
+          return;
+        }
+        setData(result.data.snapshot);
+      } else {
+        setData(result.data);
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (!data || !entryRefreshComplete) {
+  if (!data || !entryRefreshComplete || (!data.isActive && submitting)) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center">
         <AlarmClock className="h-20 w-20 text-primary" aria-hidden="true" />
@@ -85,8 +110,7 @@ function AlarmPage() {
     );
   }
 
-  // The adhan screen exists only while an adhan rings: with nothing ringing (opened by hand, or just stopped) it
-  // hands the app back to Today instead of showing an empty alarm page.
+  // With nothing ringing (opened by hand, or just stopped) the adhan screen hands the app back to Today.
   if (!data.isActive) return <Navigate to="/" replace />;
 
   const delayLabel = labels.delayTemplate.replace("{0}", String(delayMinutes));

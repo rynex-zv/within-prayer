@@ -72,6 +72,7 @@ public sealed class WebCoreRpcDispatcher {
             "app.setLanguage" => _shell.SetLanguage(GetString(payload, "language", null)),
             "app.setLabels" => _shell.SetLabels(payload),
             "app.setTheme" => _shell.SetTheme(GetString(payload, "theme", null)),
+            "app.close" => new { closed = false },
 
             "today.getSnapshot" or "today.refresh" => _schedule.Today(),
 
