@@ -326,6 +326,7 @@ internal static class LiveWallpaper {
         var accent = AColor.ParseColor(options.Accent);
         var muted = Fade(ink, 205);
         var dim = Fade(ink, 150);
+        projection = AsOfNow(projection, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var rtl = projection.IsRtl || projection.Language == "ar";
         var ready = projection.Status == "ready" && !string.IsNullOrEmpty(projection.NextPrayerName);
         var nowLocal = DateTime.Now;
@@ -451,6 +452,25 @@ internal static class LiveWallpaper {
 
     private static string RowTime(WidgetPrayerRow row) =>
         row.TargetUnixMilliseconds > 0 ? TimeText(Local(row.TargetUnixMilliseconds)) : row.Time;
+
+    /// <summary>
+    /// The next prayer as of the clock, not as of when the times were read: data a minute or an hour old (a load still
+    /// running, or one that failed) must never keep a prayer that has passed marked as the next one.
+    /// </summary>
+    internal static WidgetProjection AsOfNow(WidgetProjection projection, long nowMs) {
+        if (projection.NextPrayerAtUnixMilliseconds <= 0 || nowMs < projection.NextPrayerAtUnixMilliseconds) return projection;
+        var next = projection.PrayerRows
+            .Where(row => IsPrayer(row) && row.TargetUnixMilliseconds > nowMs)
+            .OrderBy(row => row.TargetUnixMilliseconds)
+            .FirstOrDefault();
+        return projection with {
+            PrayerRows = projection.PrayerRows.Select(row => row with { IsNext = ReferenceEquals(row, next) }).ToList(),
+            NextPrayerId = next?.Id ?? "",
+            NextPrayerName = next?.Name ?? "",
+            NextPrayerTime = next?.Time ?? "",
+            NextPrayerAtUnixMilliseconds = next?.TargetUnixMilliseconds ?? 0,
+        };
+    }
 
     private static bool IsPrayer(WidgetPrayerRow row) => !string.Equals(row.Id, "sunrise", StringComparison.OrdinalIgnoreCase);
 

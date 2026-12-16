@@ -36,6 +36,10 @@ public sealed class PrayerWallpaperService : WallpaperService {
         private long _loadedAt;
         private bool _loading;
         private Bitmap? _picture;
+        // The minute timer, removable on its own: clearing the whole queue would also drop a finishing load's
+        // message, leaving _loading set for good and the times (and the "next" prayer) frozen.
+        private Java.Lang.Runnable? _tick;
+        private Java.Lang.Runnable _minuteTick => _tick ??= new Java.Lang.Runnable(() => Refresh(reload: false));
         private long _pictureStamp = -1;
 
         public override void OnCreate(ISurfaceHolder? surfaceHolder) {
@@ -66,7 +70,7 @@ public sealed class PrayerWallpaperService : WallpaperService {
 
         public override void OnVisibilityChanged(bool visible) {
             _visible = visible;
-            _handler.RemoveCallbacksAndMessages(null);
+            _handler.RemoveCallbacks(_minuteTick);
             if (visible) Refresh(reload: false);
         }
 
@@ -85,7 +89,7 @@ public sealed class PrayerWallpaperService : WallpaperService {
 
         public override void OnSurfaceDestroyed(ISurfaceHolder? holder) {
             _visible = false;
-            _handler.RemoveCallbacksAndMessages(null);
+            _handler.RemoveCallbacks(_minuteTick);
             base.OnSurfaceDestroyed(holder);
         }
 
@@ -101,7 +105,7 @@ public sealed class PrayerWallpaperService : WallpaperService {
         /// once, with no timer. Times are read again only when a prayer passes or every 30 minutes.
         /// </summary>
         private void Refresh(bool reload) {
-            _handler.RemoveCallbacksAndMessages(null); // one minute timer at most, whatever woke us
+            _handler.RemoveCallbacks(_minuteTick); // one minute timer at most, whatever woke us; a finishing load stays queued
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var locked = Locked();
             var stale = _projection == null
@@ -111,7 +115,7 @@ public sealed class PrayerWallpaperService : WallpaperService {
             Draw();
             if (!_visible || !locked) return;
             var untilMinute = 60_000 - (now % 60_000) + 250;
-            _handler.PostDelayed(() => Refresh(reload: false), untilMinute);
+            _handler.PostDelayed(_minuteTick, untilMinute);
         }
 
         private void Load() {
