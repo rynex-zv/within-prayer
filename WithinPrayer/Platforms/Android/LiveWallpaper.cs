@@ -39,21 +39,31 @@ internal sealed record WallpaperOptions {
     /// <summary>Middle of the block, as a share of the screen height (the user drags it in the preview).</summary>
     public double Position { get; init; } = 0.6;
     public double Size { get; init; } = 1.0;
+    /// <summary>The clock: rim, ticks, numbers, hands, prayer dots.</summary>
     public string Color { get; init; } = "#FFFFFF";
+    /// <summary>The words and times: prayer names, the next prayer, the times row, the Hijri date.</summary>
+    public string TextColor { get; init; } = "#FFFFFF";
+    /// <summary>The highlight: prayer hand, the arc, the next prayer and the prayers still to come.</summary>
+    public string Accent { get; init; } = "#F2C14E";
 
     public static readonly string[] Clocks = ["dial", "dial12", "ring", "digital", "none"];
 
     /// <summary>As the editor page reads it (camelCase, whatever the RPC serializer's naming).</summary>
     public static readonly string[] Backdrops = ["shade", "card", "none"];
 
-    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, face = Face, remaining = Remaining, backdrop = Backdrop, position = Position, size = Size, color = Color };
+    public object ToPayload() => new { clock = Clock, nextPrayer = NextPrayer, times = Times, hijri = Hijri, numbers = Numbers, ring24 = Ring24, face = Face, remaining = Remaining, backdrop = Backdrop, position = Position, size = Size, color = Color, textColor = TextColor, accent = Accent };
+
+    private static string Hex(string? value, string fallback) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value ?? "", "^#[0-9A-Fa-f]{6}$") ? value!.ToUpperInvariant() : fallback;
 
     public WallpaperOptions Normalized() => this with {
         Clock = Clocks.Contains(Clock) ? Clock : "dial",
         Backdrop = Backdrops.Contains(Backdrop) ? Backdrop : "shade",
         Position = Math.Clamp(double.IsFinite(Position) ? Position : 0.6, 0.15, 0.9),
         Size = Math.Clamp(double.IsFinite(Size) ? Size : 1, 0.6, 1.5),
-        Color = System.Text.RegularExpressions.Regex.IsMatch(Color ?? "", "^#[0-9A-Fa-f]{6}$") ? Color! : "#FFFFFF"
+        Color = Hex(Color, "#FFFFFF"),
+        TextColor = Hex(TextColor, "#FFFFFF"),
+        Accent = Hex(Accent, "#F2C14E")
     };
 }
 
@@ -312,8 +322,10 @@ internal static class LiveWallpaper {
         float Dp(float value) => value * density * scale;
         _clock = ReadClockMode(context);
         var color = AColor.ParseColor(options.Color);
-        var muted = Fade(color, 205);
-        var dim = Fade(color, 150);
+        var ink = AColor.ParseColor(options.TextColor);
+        var accent = AColor.ParseColor(options.Accent);
+        var muted = Fade(ink, 205);
+        var dim = Fade(ink, 150);
         var rtl = projection.IsRtl || projection.Language == "ar";
         var ready = projection.Status == "ready" && !string.IsNullOrEmpty(projection.NextPrayerName);
         var nowLocal = DateTime.Now;
@@ -374,9 +386,9 @@ internal static class LiveWallpaper {
         if (clockHeight > 0) {
             var cy = y + (clockHeight / 2f);
             switch (options.Clock) {
-                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24, face12: options.Face, remaining: options.Remaining); break;
-                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false, face12: true, remaining: false); break;
-                case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, projection, nowLocal, nowMs, Text); break;
+                case "dial": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, ink, accent, projection, nowLocal, nowMs, twelve: false, numbers: options.Numbers, ring24: options.Ring24, face12: options.Face, remaining: options.Remaining); break;
+                case "dial12": DrawDial(context, canvas, paint, center, cy, Math.Min(Dp(92), (width / 2f) - margin - Dp(44)), Dp, color, ink, accent, projection, nowLocal, nowMs, twelve: true, numbers: options.Numbers, ring24: false, face12: true, remaining: false); break;
+                case "ring": DrawRing(context, canvas, paint, center, cy, Math.Min(Dp(108), (width / 2f) - margin), Dp, color, ink, accent, projection, nowLocal, nowMs, Text); break;
                 default: Text(ClockText(context, nowLocal), y + Dp(70), 72, color, bold: true, clock: true); break;
             }
             y += clockHeight + gap;
@@ -384,7 +396,7 @@ internal static class LiveWallpaper {
 
         if (nextHeight > 0) {
             var nextTime = projection.NextPrayerAtUnixMilliseconds > 0 ? TimeText(Local(projection.NextPrayerAtUnixMilliseconds)) : projection.NextPrayerTime;
-            Text($"{projection.NextPrayerName}  {nextTime}", y + Dp(26), 26, color, bold: true);
+            Text($"{projection.NextPrayerName}  {nextTime}", y + Dp(26), 26, ink, bold: true);
             var left = projection.NextPrayerAtUnixMilliseconds - nowMs;
             if (left > 0) {
                 var span = TimeSpan.FromMilliseconds(left + 59_999); // whole minutes, rounded up
@@ -400,7 +412,7 @@ internal static class LiveWallpaper {
                 var row = rows[index];
                 var slot = rtl ? rows.Count - 1 - index : index;
                 var x = margin + (column * slot) + (column / 2f);
-                var rowColor = row.IsNext ? color : dim;
+                var rowColor = row.IsNext ? ink : dim;
                 Text(row.Name, y + Dp(18), 13, rowColor, bold: row.IsNext, x: x, room: column - Dp(4));
                 Text(RowTime(row), y + Dp(40), 14, rowColor, bold: row.IsNext, clock: true, x: x, room: column - Dp(4));
             }
@@ -451,7 +463,7 @@ internal static class LiveWallpaper {
     /// its name just inside; the next one bright, with an arc from now to it while it is less than 12 hours away.
     /// </summary>
     private static void DrawDial(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24, bool face12, bool remaining) {
+        AColor color, AColor ink, AColor accent, WidgetProjection projection, DateTime now, long nowMs, bool twelve, bool numbers, bool ring24, bool face12, bool remaining) {
         static float Angle12(DateTime time) => (float)(((time.Hour % 12) + (time.Minute / 60.0)) / 12.0 * 360.0);
         PointF On(float angle, float r) {
             var radians = (angle - 90) * Math.PI / 180;
@@ -522,7 +534,6 @@ internal static class LiveWallpaper {
             : projection.PrayerRows.FirstOrDefault(row => row.IsNext)?.TargetUnixMilliseconds ?? 0;
         float MarkAngle(long at) => twelve ? Angle12(Local(at)) : Angle24(Local(at));
         var nowAngle = twelve ? Angle12(now) : Angle24(now);
-        var accent = IsNear(color, AColor.Argb(255, 242, 193, 78)) ? AColor.White : AColor.Argb(255, 242, 193, 78);
 
         remaining = remaining && !twelve;
         if (remaining) {
@@ -587,7 +598,7 @@ internal static class LiveWallpaper {
 
             paint.SetStyle(Paint.Style.Fill);
             paint.SetShadowLayer(dp(3), 0, dp(1), AColor.Argb(220, 0, 0, 0));
-            paint.Color = lit ? accent : Fade(color, 215);
+            paint.Color = lit ? accent : Fade(ink, 215);
             paint.SetTypeface(Font(context, row.Name, isNext, clock: false));
             paint.TextSize = dp(isNext ? 14 : 12.5f);
             {
@@ -608,7 +619,7 @@ internal static class LiveWallpaper {
     /// time with its name outside, the next one bright, and an arc from now to it.
     /// </summary>
     private static void DrawRing(Context context, Canvas canvas, Paint paint, float cx, float cy, float radius, Func<float, float> dp,
-        AColor color, WidgetProjection projection, DateTime now, long nowMs,
+        AColor color, AColor ink, AColor accent, WidgetProjection projection, DateTime now, long nowMs,
         Action<string, float, float, AColor, bool, bool, float, float> text) {
         static float Angle24(DateTime time) => (float)((((time.Hour + (time.Minute / 60.0)) / 24.0 * 360.0) + 180) % 360);
         PointF On(float angle, float r) {
@@ -627,7 +638,7 @@ internal static class LiveWallpaper {
         var next = projection.PrayerRows.FirstOrDefault(row => row.IsNext);
         if (next != null && next.TargetUnixMilliseconds > nowMs) {
             var sweep = (float)Math.Min(359, (next.TargetUnixMilliseconds - nowMs) / 3_600_000.0 * 15.0);
-            paint.Color = Fade(color, 190);
+            paint.Color = accent;
             canvas.DrawArc(bounds, Angle24(now) - 90, sweep, false, paint);
         }
 
@@ -636,8 +647,9 @@ internal static class LiveWallpaper {
             var angle = Angle24(Local(row.TargetUnixMilliseconds));
             var dot = On(angle, ring);
             paint.SetStyle(Paint.Style.Fill);
-            paint.Color = row.IsNext ? color : Fade(color, IsPrayer(row) ? 190 : 120);
+            paint.Color = row.IsNext ? accent : Fade(color, IsPrayer(row) ? 190 : 120);
             canvas.DrawCircle(dot.X, dot.Y, dp(row.IsNext ? 8 : 5), paint);
+            paint.Color = row.IsNext ? accent : Fade(ink, 200);
             var label = On(angle, ring + dp(24));
             paint.SetTypeface(Font(context, row.Name, row.IsNext, clock: false));
             paint.TextSize = dp(row.IsNext ? 13 : 11);
@@ -645,7 +657,7 @@ internal static class LiveWallpaper {
             canvas.DrawText(row.Name, label.X, label.Y - ((metrics.Ascent + metrics.Descent) / 2f), paint);
         }
 
-        text(ClockText(context, now), cy + dp(18), 52, color, true, true, cx, ring * 1.6f);
+        text(ClockText(context, now), cy + dp(18), 52, ink, true, true, cx, ring * 1.6f);
     }
 }
 #endif

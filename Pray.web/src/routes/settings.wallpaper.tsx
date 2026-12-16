@@ -5,6 +5,7 @@ import { Field } from "@/components/Field";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { Toggle } from "@/components/Toggle";
+import { ColorPicker } from "@/components/ColorPicker";
 import { useAppLabels } from "@/hooks/useAppLabels";
 import { executeCommand, nativeBackendReady, platformIntents } from "@/client/applicationClient";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,8 @@ export type WallpaperOptions = {
   position: number;
   size: number;
   color: string;
+  textColor?: string;
+  accent?: string;
 };
 
 export type WallpaperState = {
@@ -32,7 +35,7 @@ export type WallpaperState = {
   screen?: { width: number; height: number };
 };
 
-const DEFAULTS: WallpaperOptions = { clock: "dial", nextPrayer: true, times: true, hijri: true, numbers: false, ring24: false, face: true, remaining: false, backdrop: "shade", position: 0.6, size: 1, color: "#FFFFFF" };
+const DEFAULTS: WallpaperOptions = { clock: "dial", nextPrayer: true, times: true, hijri: true, numbers: false, ring24: false, face: true, remaining: false, backdrop: "shade", position: 0.6, size: 1, color: "#FFFFFF", textColor: "#FFFFFF", accent: "#F2C14E" };
 const COLORS = ["#FFFFFF", "#F5D7A1", "#F2C14E", "#7FE3C4", "#9CC9FF", "#FFB3C1"];
 
 export const Route = createFileRoute("/settings/wallpaper")({
@@ -52,6 +55,8 @@ function WallpaperEditor() {
   const [dragY, setDragY] = useState<number | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef(options);
+  // Until the saved options have arrived the page shows defaults; a change then would save the defaults over them.
+  const loaded = useRef(false);
   const rendering = useRef(false);
   const renderAgain = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -62,6 +67,7 @@ function WallpaperEditor() {
     const next = response.ok && response.data?.supported === true ? response.data : { supported: false, active: false, hasImage: false };
     setState(next);
     if (adoptOptions && next.options) { latest.current = { ...DEFAULTS, ...next.options }; setOptions(latest.current); }
+    if (adoptOptions && response.ok) loaded.current = true;
   }, []);
 
   // One preview in flight at a time; while it renders only the newest options wait for the next one.
@@ -92,6 +98,7 @@ function WallpaperEditor() {
   }, [loadState, render]);
 
   const change = (patch: Partial<WallpaperOptions>, saveDelay = 350) => {
+    if (!loaded.current) return;
     latest.current = { ...latest.current, ...patch };
     setOptions(latest.current);
     void render();
@@ -240,28 +247,20 @@ function WallpaperEditor() {
                 className="w-full accent-[hsl(var(--primary))]"
               />
             </Field>
-            <Field label={t("wallpaperColor")}>
-              <div className="flex flex-wrap items-center gap-2">
-                {COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={color}
-                    onClick={() => change({ color })}
-                    data-selector-name={`wallpaper:color:${color.slice(1)}`}
-                    className={cn("h-9 w-9 rounded-full border-2", options.color.toUpperCase() === color ? "border-primary" : "border-border")}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-                <input
-                  type="color"
-                  value={options.color}
-                  onChange={(event) => change({ color: event.target.value.toUpperCase() }, 600)}
-                  data-selector-name="wallpaper:color:custom"
-                  className="h-9 w-12 cursor-pointer rounded-md border border-border bg-card"
+            {([
+              ["color", "wallpaperClockColor", "#FFFFFF"],
+              ["textColor", "wallpaperTextColor", "#FFFFFF"],
+              ["accent", "wallpaperAccent", "#F2C14E"],
+            ] as const).map(([key, label, fallback]) => (
+              <Field key={key} label={t(label)}>
+                <ColorPicker
+                  value={options[key] ?? fallback}
+                  onChange={(value) => change({ [key]: value }, 400)}
+                  presets={COLORS}
+                  selectorName={`wallpaper:${key}`}
                 />
-              </div>
-            </Field>
+              </Field>
+            ))}
             <button type="button" onClick={() => change({ ...DEFAULTS })} data-selector-name="wallpaper:reset" className={button}>
               {t("wallpaperReset")}
             </button>

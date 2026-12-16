@@ -7,6 +7,7 @@ import { Picker } from "@/components/Picker";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { Toggle } from "@/components/Toggle";
+import { ColorPicker } from "@/components/ColorPicker";
 import { HOME_WIDGETS, HOME_WIDGET_FOR_TEMPLATE } from "@/components/home/HomeWidgets";
 import { WidgetLookProvider, argbToRgb, rgbToArgb } from "@/components/home/widgetLook";
 import { useAppLabels } from "@/hooks/useAppLabels";
@@ -346,18 +347,16 @@ function Editor({ template, existing, device }: { template: WidgetTemplate; exis
           selectorPrefix="widgets:colors"
         />
         {!style.followAppTheme ? (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="flex flex-col gap-3">
             {([["backgroundColor", "widgetsBackground"], ["primaryTextColor", "widgetsText"], ["accentColor", "widgetsAccent"]] as const).map(([key, label]) => (
-              <label key={key} className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
-                <input
-                  type="color"
-                  value={argbToRgb(style[key])}
-                  onChange={(event) => setStyle({ ...style, [key]: rgbToArgb(event.target.value) })}
-                  className="h-11 w-full cursor-pointer rounded-md border border-border bg-transparent"
-                  data-selector-name={`widgets:color:${key}`}
-                />
+              <div key={key} className="flex flex-col gap-1 text-xs text-muted-foreground">
                 {L(label)}
-              </label>
+                <ColorPicker
+                  value={argbToRgb(style[key])}
+                  onChange={(value) => setStyle({ ...style, [key]: rgbToArgb(value) })}
+                  selectorName={`widgets:color:${key}`}
+                />
+              </div>
             ))}
           </div>
         ) : null}
