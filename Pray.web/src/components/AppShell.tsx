@@ -3,13 +3,25 @@ import { runPageBack } from "@/lib/pageBack";
 import { startBrowserPrayerAlerts } from "@/native/browserPrayerAlerts";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BottomTabs, SideNav } from "./BottomTabs";
-import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, useAppStore } from "@/state/appStore";
+import { bootstrapAppState, getAppState, languageProxy, refreshAutomaticLocation, resumeAppState, retryBootstrapAppState, setOnboardingCompleted, useAppStore } from "@/state/appStore";
+import { executeCommand, updateSettingsSection } from "@/client/applicationClient";
+import { MANUAL_LOCATION_EDIT } from "@/lib/locationEdit";
 import { cn } from "@/lib/utils";
 import { appClient } from "@/client/appClient";
 import { coreContract } from "@/generated/core-contract";
 import { AdhanSoundBar } from "./AdhanSoundBar";
 import { WIDGET_EDITOR_ENABLED } from "@/domains/widgets/feature";
 import { ProjectionBoundary } from "@/components/ProjectionBoundary";
+
+/** Named search-engine bots only. A person's browser never matches, so people never get the crawler path
+ * (no onboarding, Makkah as location); the installed apps never take it either. */
+function isCrawler(): boolean {
+  return typeof navigator !== "undefined" && !window.mauiWebber
+    && /\b(Googlebot|Google-InspectionTool|Storebot-Google|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot)\b/i.test(navigator.userAgent);
+}
+
+/** Pages search engines may list under their own address (also in sitemap.xml); every other page points at Home. */
+const INDEXED_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada"];
 
 const TAB_ROUTES = ["/", "/calendar", "/qibla", "/tasbih", "/qada", "/settings"];
 /** Routes without app navigation (full-screen flows). */
@@ -144,8 +156,30 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [navigate, pathname, shell.bootstrapStatus, shell.startupIntent, shell.startupRoute]);
 
+  // index.html names Home as the canonical address; the main pages are their own (Qibla is not a copy of Home).
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!link) return;
+    const origin = new URL(link.href).origin;
+    link.href = origin + (INDEXED_ROUTES.includes(pathname) ? pathname : "/");
+  }, [pathname]);
+
   useEffect(() => {
     if (shell.bootstrapStatus !== "ready" || shell.startupIntent === "alarm" || shell.onboardingCompleted || window.__prayAutomationActive === true || pathname === "/onboarding" || pathname === "/alarm" || pathname === "/test") {
+      return;
+    }
+
+    // Search engines always arrive as a fresh install. Sending them to onboarding (noindex) hid every page from
+    // Google, so a crawler skips it like the Skip button does and sees the page at the address it asked for.
+    // A crawler has no GPS and no saved place: Makkah (its own storage only) gives it real times and a calendar
+    // instead of "location missing" errors.
+    if (isCrawler()) {
+      void (async () => {
+        await updateSettingsSection("locations", { ...MANUAL_LOCATION_EDIT, country: "SA", countryName: "Saudi Arabia",
+          city: "Makkah", latitude: 21.4225, longitude: 39.8262, timeZoneId: "Asia/Riyadh" });
+        const done = await executeCommand("onboarding.complete");
+        if (done.ok) setOnboardingCompleted(true);
+      })();
       return;
     }
 
