@@ -35,6 +35,10 @@ jobs:
         working-directory: Pray.web
         env:
           PRAY_SITE_BASE: /within-prayer/
+          # Every Pages build is a new release the installed apps can update to: 0.0.3.<committed build>.git-<run>.
+          # Without the run number every build was the same 0.0.3.1111 (CI never commits version.web.info back), so
+          # the apps always saw "same version".
+          PRAY_WEB_GIT_BUILD: ${{ github.run_number }}
         run: |
           npm ci
           dotnet workload install wasm-tools

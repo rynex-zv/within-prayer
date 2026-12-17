@@ -1,9 +1,10 @@
 import type { WebUpdateSnapshot } from './webUpdateTypes';
+import { compareVersionParts, versionParts } from './versionParts.ts';
 
 type UpdateEnvironment = {
   currentVersion: () => string;
   remoteUrl: () => Promise<string>;
-  fetchManifest: (url: string) => Promise<{ version?: string; displayVersion?: string }>;
+  fetchManifest: (url: string) => Promise<{ version?: string; displayVersion?: string; releaseVersion?: string }>;
   snapshot: () => WebUpdateSnapshot;
   publish: (snapshot: WebUpdateSnapshot) => void;
   visible: () => boolean;
@@ -26,16 +27,13 @@ export function startNativeWebUpdateMonitor(env: UpdateEnvironment) {
         url.searchParams.set('native-update-check', String(Date.now()));
         const manifest = await env.fetchManifest(url.href);
         const currentVersion = env.currentVersion();
-        const raw = manifest.displayVersion || manifest.version || '';
-        if (!/^\d+(?:\.\d+)*$/.test(raw)) throw Error('Invalid web update version');
+        // releaseVersion is the version as shown ("0.0.3.1111.git-5"); displayVersion is the same number in the
+        // digits-only form older apps read ("0.0.3.1111.5").
+        const raw = manifest.releaseVersion || manifest.displayVersion || manifest.version || '';
+        if (!versionParts(raw)) throw Error('Invalid web update version');
         const latestVersion = raw.includes('.') ? raw : [...currentVersion.split('.').slice(0, -1), raw].join('.');
-        const current = currentVersion.split('.').map(Number);
-        const latest = latestVersion.split('.').map(Number);
-        let newer = false;
-        for (let i=0;i<Math.max(current.length,latest.length);i++) {
-          const difference=(latest[i]||0)-(current[i]||0);
-          if(difference){newer=difference>0;break;}
-        }
+        const latest = versionParts(latestVersion) ?? [];
+        const newer = compareVersionParts(latest, versionParts(currentVersion) ?? []) > 0;
         if (!stopped && env.snapshot().status !== 'applying') env.publish({
           status: newer ? 'ready' : 'current', currentVersion,
           latestVersion: newer ? latestVersion : currentVersion,

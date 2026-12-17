@@ -41,7 +41,9 @@ export async function verifyLocalUpdateBundle(dist){
   try {
     // Reproduce the installed updater's HTML rewrite. Rewriting HTML alone
     // cannot repair absolute paths embedded inside Vite's lazy-import helper.
-    const html=(await readFile(resolve(dist,'index.html'),'utf8'))
+    // Installed apps open the manifest's entry (app.html in a folder build such as GitHub Pages, else index.html).
+    const entry=manifest.entry||'index.html';
+    const html=(await readFile(resolve(dist,entry),'utf8'))
       .replaceAll('src="/','src="').replaceAll('href="/','href="')
       .replaceAll("src='/","src='").replaceAll("href='/","href='");
     await writeFile(nativeEntry,html);
@@ -78,7 +80,7 @@ export async function verifyLocalUpdateBundle(dist){
     });
     await windowsContext.addInitScript({content:`setTimeout(${installLegacyArabicBackend.toString()}, 3000);`});
     await windowsContext.route('https://app.prayadfree.local/**',async route=>{
-      const path=new URL(route.request().url()).pathname.slice(1)||'index.html';
+      const path=new URL(route.request().url()).pathname.slice(1)||entry;
       try {await route.fulfill({body:await readFile(resolve(dist,path)),contentType:path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'application/octet-stream'});}
       catch{await route.fulfill({status:404,body:''});}
     });
@@ -86,7 +88,7 @@ export async function verifyLocalUpdateBundle(dist){
     const windowsErrors=[];
     windowsPage.on('pageerror',e=>windowsErrors.push(e.message));
     windowsPage.on('requestfailed',r=>{if(/\/assets\//.test(r.url()))windowsErrors.push(r.url());});
-    await windowsPage.goto('https://app.prayadfree.local/index.html',{waitUntil:'load'});
+    await windowsPage.goto(`https://app.prayadfree.local/${entry}`,{waitUntil:'load'});
     await windowsPage.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,null,{timeout:15000});
     assert.deepEqual(windowsErrors,[],'Old Windows virtual-host updates must render');
     await windowsPage.waitForFunction(()=>document.documentElement.lang==='ar',null,{timeout:15000});
@@ -114,10 +116,13 @@ export async function verifyLocalUpdateBundle(dist){
     },newer);
     await windowsPage.waitForFunction(()=>!document.querySelector('[data-selector-name="update:badge"]'));
     assert.ok(updateChecks>1,'Resume must recheck and clear the badge after the new document is running');
-    // Relative Vite assets must also work when a browser opens a nested route.
+    // Relative Vite assets must also work when a browser opens a nested route, in the folder the site is built for
+    // (index.html links <folder>assets/: "/" on the root site, "/within-prayer/" on GitHub Pages).
+    const siteBase=(await readFile(resolve(dist,'index.html'),'utf8')).match(/src=["'](\/[^"']*?)assets\//)?.[1]??'/';
     server=createServer(async(req,res)=>{
       try {
-        const path=new URL(req.url,'http://localhost').pathname;
+        const requested=new URL(req.url,'http://localhost').pathname;
+        const path=requested.startsWith(siteBase)?`/${requested.slice(siteBase.length)}`:requested;
         const asset=/\.[a-z0-9]+$/i.test(path)?path.slice(1):'index.html';
         const mime=asset.endsWith('.js')?'text/javascript':asset.endsWith('.css')?'text/css':asset.endsWith('.html')?'text/html':asset.endsWith('.wasm')?'application/wasm':'application/octet-stream';
         res.setHeader('Content-Type',mime);res.end(await readFile(resolve(dist,asset)));
@@ -129,7 +134,7 @@ export async function verifyLocalUpdateBundle(dist){
     const webErrors=[];
     web.on('pageerror',e=>webErrors.push(e.message));
     web.on('requestfailed',r=>{if(/\/assets\//.test(r.url()))webErrors.push(r.url());});
-    await web.goto(`http://127.0.0.1:${server.address().port}/settings/about`,{waitUntil:'load'});
+    await web.goto(`http://127.0.0.1:${server.address().port}${siteBase}settings/about`,{waitUntil:'load'});
     await web.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,null,{timeout:60000});
     assert.deepEqual(webErrors,[],'Browser deep-link startup must load assets and render');
     await web.waitForFunction(()=>window.prayerCompanion?.isReady(),null,{timeout:60000});

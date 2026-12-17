@@ -19,4 +19,22 @@ visible=false;const before=requests;minute();await monitor.check();assert.equal(
 visible=true;remote='660';resume();await monitor.check();assert.equal(state.availableVersion,'0.0.3.660');
 state={...state,status:'applying'};remote='659';await monitor.check();assert.equal(state.status,'applying');
 monitor.stop();await monitor.check();assert.equal(state.status,'applying');
+// GitHub builds: 0.0.3.1111.git-005 is newer than 1111 and older than 1112; older apps read displayVersion instead.
+let manifest={};
+const git=startNativeWebUpdateMonitor({
+ currentVersion:()=>current,remoteUrl:async()=> 'https://updates.test/',fetchManifest:async()=>manifest,
+ snapshot:()=>state,publish:value=>{state=value;},visible:()=>true,
+ everyMinute:()=>()=>{},onResume:()=>()=>{},onOnline:()=>()=>{},
+});
+state={status:'idle',currentVersion:'',latestVersion:'',availableVersion:'',required:false,error:''};
+current='0.0.3.1111';manifest={version:'1111.005',displayVersion:'0.0.3.1111.5',releaseVersion:'0.0.3.1111.git-005'};
+await git.check();assert.equal(state.status,'ready');assert.equal(state.availableVersion,'0.0.3.1111.git-005');
+current='0.0.3.1111.git-005';await git.check();assert.equal(state.status,'current');
+manifest={...manifest,releaseVersion:'0.0.3.1111.git-010'};await git.check();assert.equal(state.availableVersion,'0.0.3.1111.git-010');
+current='0.0.3.1112';await git.check();assert.equal(state.status,'current');
+current='0.0.3.1111.git-005';manifest={version:'1112',displayVersion:'0.0.3.1112'};await git.check();assert.equal(state.availableVersion,'0.0.3.1112');
+current='0.0.0.0.x-0';manifest={version:'1',displayVersion:'0.0.0.0.1',releaseVersion:'0.0.0.0.x-1'};await git.check();assert.equal(state.availableVersion,'0.0.0.0.x-1');
+manifest={version:'1',displayVersion:'0.0.3.1111.git-'};await git.check();assert.equal(state.status,'error');
+git.stop();
+console.log('PASS GitHub build versions (0.0.3.1111.git-005, 0.0.0.0.x-0): ordered between the numbered builds');
 console.log('PASS background checks stop while hidden and do not overwrite update application');
