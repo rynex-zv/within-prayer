@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Check daily prayer times for your city, find the Qibla, and view the Hijri calendar. Within Prayer is free and ad-free, with adhan reminders, tasbih, and qada tracking." />
     <meta name="theme-color" content="#0d9488" />
+    <!-- The app has its own dark theme: phones and browsers that force dark mode on light-only pages must leave it alone. -->
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="./assets/within-prayer-icon.svg?no-inline" />
     <link rel="canonical" href="https://pray.rynex.nl/" />
     <title>Within Prayer | Prayer Times, Qibla &amp; Hijri Calendar</title>
@@ -36,7 +38,7 @@
     <meta name="twitter:description" content="Prayer times and adhan for your city, Qibla, Hijri calendar, tasbih and qada. Free, no ads." />
     <meta name="twitter:image" content="https://pray.rynex.nl/share-card.jpg" />
     <!-- First frame in the user's theme, before any code loads: the last theme the app showed (or the system's). -->
-    <style>html{background:#FDFAF1}html.dark{background:#01151B}</style>
+    <style>html{background:#FDFAF1;color-scheme:light dark}html.dark{background:#01151B;color-scheme:dark}</style>
     <script>try{var d=localStorage.getItem("pray-dark");if(d==="1"||(d===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
   </head>
   <body>
