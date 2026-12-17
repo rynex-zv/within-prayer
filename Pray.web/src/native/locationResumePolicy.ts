@@ -12,11 +12,15 @@ export type ConfirmedGpsLocation = {
 
 export function resolveAutomaticLocationSource(
   permission: LocationPermissionState,
-  current?: Pick<ConfirmedGpsLocation, "useGps" | "locationSource">,
+  current?: Partial<Pick<ConfirmedGpsLocation, "useGps" | "locationSource" | "latitude" | "longitude">>,
 ): "gps" | "ip" {
   if (permission === "granted") return "gps";
   if (permission === "denied") return "ip";
-  return current?.useGps || current?.locationSource === "gps" ? "gps" : "ip";
+  // Only a GPS position the app actually had counts as a GPS preference. A fresh install reports useGps too (the
+  // default location mode is GPS) without any position: asking the GPS there, before the user allowed it, got no
+  // location and skipped the IP fallback, so Skip on onboarding ended on "Location is missing or invalid".
+  const gpsPreferred = current?.useGps || current?.locationSource === "gps";
+  return gpsPreferred && hasUsableCoordinates(current?.latitude, current?.longitude) ? "gps" : "ip";
 }
 
 export function canReuseConfirmedGpsLocation(current: ConfirmedGpsLocation): boolean {

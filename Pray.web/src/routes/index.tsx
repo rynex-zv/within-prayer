@@ -260,7 +260,8 @@ function TodayPage() {
   };
 
   if (data.error) {
-    if (locationRuntime.status === "choice-required") {
+    // Without a usable location the calculation method cannot help: offer the location choices instead.
+    if (locationRuntime.status === "choice-required" || locationRuntime.status === "error") {
       return <LocationRecovery error={locationRuntime.error} />;
     }
     return (
