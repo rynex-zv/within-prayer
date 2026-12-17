@@ -17,9 +17,8 @@ export async function publishWebBundle(source, target='dist', {appUpdate=true}={
     throw new Error(`Web version ${manifest.version} was already published with different files. Allocate a new release number.`);
   if(published && Number(manifest.version)<Number(published.version))
     throw new Error('Cannot publish an older web release over the current release.');
-  // A site built for a folder (GitHub Pages: PRAY_SITE_BASE=/within-prayer/) is a website only: the apps update from
-  // the root site, and their installed updater turns "/assets/" links into file links, which "/within-prayer/assets/"
-  // cannot survive. So build.mjs passes appUpdate:false for a folder build, and only an app update is checked as one.
+  // appUpdate:false skips the installed-app check (for callers that publish a website only). Folder builds (GitHub
+  // Pages) are app updates too: installed apps open their app.html entry, made for that check.
   if(appUpdate) await verifyLocalUpdateBundle(source);
   await mkdir(target,{recursive:true});
   for(const file of manifest.files){

@@ -56,13 +56,32 @@ const build = await nextBuildVersion();
 const release = JSON.parse(await readFile(resolve(rootPath, '..', 'release.web.json'), 'utf8'));
 const cacheEpoch = Number.parseInt(process.env.PRAY_WEB_CACHE_EPOCH ?? String(release.cacheEpoch), 10);
 const safeCacheEpoch = Number.isFinite(cacheEpoch) && cacheEpoch >= 0 ? cacheEpoch : 1;
-const displayVersion = process.env.PRAY_WEB_VERSION || `0.0.${safeCacheEpoch}.${build}`;
+// A GitHub build (PRAY_WEB_GIT_BUILD = the workflow's run number) is numbered on top of the committed build, which
+// CI never advances: shown as 0.0.3.1111.git-005, newer than 1111 and every earlier GitHub build, older than 1112.
+// Apps installed before that form existed read only digits: they get the same number as 0.0.3.1111.5 (displayVersion)
+// and 1111.005 (version, compared as text by their updater; the padding keeps .010 after .009).
+const gitBuild = Number.parseInt(process.env.PRAY_WEB_GIT_BUILD ?? '', 10);
+const gitSuffix = Number.isFinite(gitBuild) && gitBuild > 0 ? String(gitBuild).padStart(3, '0') : '';
+const numericVersion = `0.0.${safeCacheEpoch}.${build}${gitSuffix ? `.${gitBuild}` : ''}`;
+const displayVersion = process.env.PRAY_WEB_VERSION || (gitSuffix ? `0.0.${safeCacheEpoch}.${build}.git-${gitSuffix}` : numericVersion);
+const manifestVersion = gitSuffix ? `${build}.${gitSuffix}` : build;
 // fetch(file://...) is unsupported by Android WebView. Keep the downloaded
 // interface's own version readable without network or a newer native API.
 const entryPath = join(rootPath, 'index.html');
 const entryHtml = (await readFile(entryPath, 'utf8'))
   .replace(/\s*<meta name="pray-web-version"[^>]*>/g, '');
 await writeFile(entryPath, entryHtml.replace('</head>', `    <meta name="pray-web-version" content="${displayVersion}" />\n  </head>`));
+// A website served from a folder (GitHub Pages: PRAY_SITE_BASE=/within-prayer/) links /within-prayer/assets/ in
+// index.html. Installed apps download the bundle and open the manifest's entry from that copy after turning "/x"
+// links into "x", which leaves "within-prayer/assets/" (not in the copy). They get app.html instead: the same page
+// with root links, which that rewrite turns into the copy's own assets/. The website itself keeps index.html.
+const siteFolder = String(process.env.PRAY_SITE_BASE ?? '/').replace(/^\/+|\/+$/g, '');
+const appEntry = target === 'web' && siteFolder ? 'app.html' : 'index.html';
+if (appEntry !== 'index.html') {
+  const folderPrefix = `/${siteFolder}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const siteHtml = await readFile(entryPath, 'utf8');
+  await writeFile(join(rootPath, appEntry), siteHtml.replace(new RegExp(`((?:src|href)=["'])${folderPrefix}`, 'g'), '$1/'));
+}
 const minimumSupportedVersion = process.env.PRAY_WEB_MIN_VERSION || `0.0.${safeCacheEpoch}.0`;
 const contract = JSON.parse(await readFile(contractPath, 'utf8'));
 const versionMetadata = {
@@ -98,13 +117,15 @@ const bundleFiles = files.filter((file) => !crawlFiles.includes(file.path) && !f
 await writeFile(
   join(rootPath, 'webber-manifest.json'),
   JSON.stringify({
-    version: build,
-    displayVersion,
+    version: manifestVersion,
+    displayVersion: process.env.PRAY_WEB_VERSION ? displayVersion : numericVersion,
+    // GitHub builds only: the root site's (pray.rynex.nl) manifest stays exactly as before.
+    ...(gitSuffix ? { releaseVersion: displayVersion } : {}),
     cacheVersion: displayVersion,
     minimumSupportedVersion,
     contractVersion: contract.schemaVersion,
     target,
-    entry: 'index.html',
+    entry: appEntry,
     files: bundleFiles
   }, null, 2)
 );
