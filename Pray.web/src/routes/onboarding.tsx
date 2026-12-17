@@ -15,7 +15,7 @@ import { Field } from "@/components/Field";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageLog } from "@/components/PageLog";
 import { useAppLabels } from "@/hooks/useAppLabels";
-import { confirmAppLocation, refreshAppLocation, refreshAutomaticLocation, setLanguage, setOnboardingCompleted, useAppStore } from "@/state/appStore";
+import { confirmAppLocation, refreshAutomaticLocation, setLanguage, setOnboardingCompleted, useAppStore } from "@/state/appStore";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
@@ -249,11 +249,7 @@ function OnboardingPage() {
     setFinishing(true);
     // Skipping still uses the GPS when it is allowed; otherwise whatever location the app already has.
     const location = (locationAccessReady ? await gpsLocation() : undefined) ?? data.location;
-    const usable = !!location && hasUsableCoordinates(location.latitude, location.longitude);
-    if (!await finishOnboarding(location, !!location?.useGps && locationAccessReady, false) || usable) return;
-    // Skipped with no location at all: try the IP location (no permission needed). If that fails too, Today
-    // asks for a location source instead of showing an error whose only button (calculation method) cannot fix it.
-    if (!await refreshAppLocation("ip")) await confirmAppLocation({ latitude: Number.NaN, longitude: Number.NaN });
+    await finishOnboarding(location, !!location?.useGps && locationAccessReady, false);
   };
   const places = data.location?.places ?? [];
   const currentCountry = data.location?.countries?.find((item) => item.code === data.location?.country);
