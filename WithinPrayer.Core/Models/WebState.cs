@@ -4,7 +4,7 @@ namespace WithinPrayer.Core.Models;
 
 public sealed class WebState {
     public string Language { get; set; } = "en";
-    public string ThemeMode { get; set; } = "system";
+    public string ThemeMode { get; set; } = "dark";
     public string AccentColor { get; set; } = "teal";
     public int TextSize { get; set; } = 100;
     public bool OnboardingCompleted { get; set; }

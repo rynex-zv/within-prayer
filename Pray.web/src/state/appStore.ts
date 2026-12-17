@@ -106,7 +106,7 @@ const defaultState: AppState = {
   languageObject: defaultLanguageObject,
   language: defaultLanguageObject.code,
   direction: defaultLanguageObject.direction,
-  themeMode: "system",
+  themeMode: "dark",
   accentColor: "teal",
   textSize: 100,
   onboardingCompleted: false,

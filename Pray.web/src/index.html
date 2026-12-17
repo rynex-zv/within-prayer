@@ -37,9 +37,9 @@
     <meta name="twitter:title" content="Within Prayer – Muslim Companion" />
     <meta name="twitter:description" content="Prayer times and adhan for your city, Qibla, Hijri calendar, tasbih and qada. Free, no ads." />
     <meta name="twitter:image" content="https://pray.rynex.nl/share-card.jpg" />
-    <!-- First frame in the user's theme, before any code loads: the last theme the app showed (or the system's). -->
+    <!-- First frame in the user's theme, before any code loads: the last theme the app showed (dark for a new install). -->
     <style>html{background:#FDFAF1;color-scheme:light dark}html.dark{background:#01151B;color-scheme:dark}</style>
-    <script>try{var d=localStorage.getItem("pray-dark");if(d==="1"||(d===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+    <script>try{var d=localStorage.getItem("pray-dark")}catch(e){}if(d!=="0")document.documentElement.classList.add("dark")</script>
   </head>
   <body>
     <div id="app"></div>

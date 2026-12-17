@@ -73,7 +73,7 @@ public sealed class AppShellParityTests {
         var shell = JsonSerializer.SerializeToElement(new AppShellService(new SettingsService(new InMemorySettingsStore()), () => "en").Shell());
         Assert.Equal("teal", shell.GetProperty("accentColor").GetString());
         Assert.Equal(100, shell.GetProperty("textSize").GetInt32());
-        Assert.Equal("system", shell.GetProperty("themeMode").GetString());
+        Assert.Equal("dark", shell.GetProperty("themeMode").GetString());
     }
 
     [Fact]

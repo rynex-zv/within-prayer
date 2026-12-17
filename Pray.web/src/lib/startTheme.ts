@@ -10,6 +10,6 @@ export function rememberStartTheme(isDark: boolean): void {
   try {
     localStorage.setItem("pray-dark", isDark ? "1" : "0");
   } catch {
-    // Storage blocked: index.html falls back to the system theme.
+    // Storage blocked: index.html starts dark, the default theme.
   }
 }
