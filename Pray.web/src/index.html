@@ -78,6 +78,7 @@
           var url = new URL(value, location.href);
           url.searchParams.delete("pray-version");
           url.searchParams.delete("pray-restart");
+          url.searchParams.delete("pray-fresh");
           return url;
         }
         var initialUrl = cleanAppUrl(location.href);
@@ -145,7 +146,50 @@
           update(navigator.onLine ? "loading" : "offline");
           window.dispatchEvent(new Event("pray:boot-retry"));
         }
-        function restart(technical) {
+        // A reload alone can get the same saved page again (the service worker answers from its saved copy), so a
+        // retry asks for a fresh page (?pray-fresh, removed again at once). From the third attempt the website starts
+        // without its service worker and saved app files (caches "pray-web-..."); settings, records (localStorage,
+        // IndexedDB) and downloaded adhans ("pray-adhan-downloads") are never touched.
+        function freshReload(resetWorker) {
+          var url = cleanAppUrl(location.href);
+          if (!isWeb) {
+            if (url.href !== location.href) history.replaceState(history.state, "", url.href);
+            location.reload();
+            return;
+          }
+          url.searchParams.set("pray-fresh", String(Date.now()));
+          function go() { location.replace(url.href); }
+          if (!navigator.serviceWorker) {
+            go();
+            return;
+          }
+          if (!resetWorker) {
+            // A newer version already downloaded and waiting for Update takes over now: the version in use is broken.
+            navigator.serviceWorker.getRegistration().then(function (registration) {
+              var waiting = registration && registration.waiting;
+              if (!waiting) return;
+              return new Promise(function (resolve) {
+                navigator.serviceWorker.addEventListener("controllerchange", resolve);
+                setTimeout(resolve, 4000);
+                waiting.postMessage({ type: "SKIP_WAITING" });
+              });
+            }).catch(function () {}).then(go);
+            return;
+          }
+          Promise.all([
+            navigator.serviceWorker.getRegistrations().then(function (registrations) {
+              return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
+            }),
+            window.caches ? caches.keys().then(function (keys) {
+              return Promise.all(keys.filter(function (key) { return key.indexOf("pray-web-") === 0; })
+                .map(function (key) { return caches.delete(key); }));
+            }) : null
+          ]).catch(function () {}).then(go);
+        }
+        var restarting = false;
+        function restart(technical, delay) {
+          // Several files of one page can fail at once: one restart is enough.
+          if (restarting) return true;
           if (!navigator.onLine) {
             update("offline");
             return false;
@@ -156,14 +200,11 @@
             return false;
           }
           count += 1;
+          restarting = true;
           sessionStorage.setItem("pray.boot.runtimeRestarts", String(count));
           update("failed", undefined, (technical ? technical + " · " : "") + "clean restart " + count + "/4");
           // Retry counters stay in sessionStorage; a retry must not change a shareable URL.
-          setTimeout(function () {
-            var nextUrl = cleanAppUrl(location.href);
-            if (nextUrl.href !== location.href) history.replaceState(history.state, "", nextUrl.href);
-            location.reload();
-          }, 500);
+          setTimeout(function () { freshReload(count >= 3); }, delay || 500);
           return true;
         }
         retry.addEventListener("click", function () {
@@ -177,8 +218,16 @@
             }).finally(function () { retry.disabled = false; });
             return;
           }
-          if (navigator.onLine) restart("manual retry");
-          else wake();
+          if (!navigator.onLine) {
+            wake();
+            return;
+          }
+          // Asked by the user: past the automatic attempts, start once more without the saved app files.
+          if (!restart("manual retry")) {
+            sessionStorage.removeItem("pray.boot.runtimeRestarts");
+            update("loading");
+            freshReload(true);
+          }
         });
         window.addEventListener("online", wake);
         window.addEventListener("offline", function () { update("offline"); });
@@ -194,11 +243,8 @@
             /\/(version\.web\.info|version\.web\.json|pray-sw\.js)$/.test(assetUrl.pathname);
           if (!appAsset) return;
           update(navigator.onLine ? "failed" : "offline", undefined, source);
-          var count = Number(sessionStorage.getItem("pray.boot.assetRetries") || "0");
-          if (navigator.onLine && count < 3) {
-            sessionStorage.setItem("pray.boot.assetRetries", String(count + 1));
-            setTimeout(function () { location.reload(); }, Math.min(15000, 1500 * Math.pow(2, count)));
-          }
+          var count = Number(sessionStorage.getItem("pray.boot.runtimeRestarts") || "0");
+          if (navigator.onLine) restart(source, Math.min(15000, 1500 * Math.pow(2, count)));
         }, true);
         setTimeout(function () {
           if (!finished && root.dataset.state !== "failed") update(navigator.onLine ? "slow" : "offline");

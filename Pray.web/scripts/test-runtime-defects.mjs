@@ -24,7 +24,9 @@ console.info("runtime defect classification tests passed");
 
 assert.equal(resolveAutomaticLocationSource("granted"), "gps");
 assert.equal(resolveAutomaticLocationSource("denied", { useGps: true, locationSource: "gps" }), "ip");
-assert.equal(resolveAutomaticLocationSource("prompt", { useGps: true, locationSource: "gps" }), "gps");
+assert.equal(resolveAutomaticLocationSource("prompt", { useGps: true, locationSource: "gps", latitude: 25.3085, longitude: 55.3648 }), "gps");
+// A fresh install starts with GPS as its mode but no GPS position yet: it must not wait on a GPS it never had.
+assert.equal(resolveAutomaticLocationSource("prompt", { useGps: true, locationSource: "gps" }), "ip");
 assert.equal(resolveAutomaticLocationSource("unsupported", { useGps: false, locationSource: "ip" }), "ip");
 
 assert.equal(canReuseConfirmedGpsLocation({
