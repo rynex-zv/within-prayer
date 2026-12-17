@@ -150,8 +150,13 @@ const atBase = (path) => BASE + path.replace(/^\\/+/, "");
 const inSite = (pathname) => pathname.startsWith(BASE) ? "/" + pathname.slice(BASE.length) : pathname;
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
-self.addEventListener("install", (event) => event.waitUntil(precacheVersion().then(() => {
+// A version in use that can no longer load (its saved files are gone and the server no longer has them) is replaced
+// at once by this one instead of waiting for Update, which that broken page can never offer.
+let previousBroken = false;
+self.addEventListener("install", (event) => event.waitUntil(precacheVersion().then(async () => {
   if (fullReleaseUpgrade) return self.skipWaiting();
+  previousBroken = await previousShellIsBroken().catch(() => false);
+  if (previousBroken) return self.skipWaiting();
 })));
 // When Update is pressed in one tab, that tab reloads itself and every other open tab is reloaded here, so no page
 // keeps running (and offering) an older version. A same-site reload keeps a tapped tab allowed to play sound.
@@ -161,11 +166,11 @@ let updatingClientId = "";
 self.addEventListener("activate", (event) => {
   const claimed = self.clients.claim();
   event.waitUntil(claimed);
-  if (!fullReleaseUpgrade && !updatingClientId) return;
+  if (!fullReleaseUpgrade && !previousBroken && !updatingClientId) return;
   void claimed.then(() => new Promise((resolve) => setTimeout(resolve, 0))).then(async () => {
     const windows = await self.clients.matchAll({ type: "window" });
     for (const client of windows) {
-      if (fullReleaseUpgrade || client.id !== updatingClientId) client.navigate(client.url).catch(() => undefined);
+      if (fullReleaseUpgrade || previousBroken || client.id !== updatingClientId) client.navigate(client.url).catch(() => undefined);
     }
   });
 });
@@ -175,9 +180,20 @@ self.addEventListener("message", (event) => {
     self.skipWaiting();
   }
   if (event.data?.type === "COMMIT_VERSION" && event.data.version === VERSION) {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))
-    )));
+    // A newer version that is installed and waiting for Update keeps its saved files: deleting them here left the
+    // waiting version without files, so the page broke again on every reload once the server had removed the old ones.
+    const keep = new Set([CACHE_NAME]);
+    for (const worker of [self.registration.installing, self.registration.waiting]) {
+      const version = worker ? new URL(worker.scriptURL).searchParams.get("v") : "";
+      if (version) keep.add(CACHE_PREFIX + version);
+    }
+    // A worker the browser found by itself keeps the old ?v= in its address, so also keep every cache made after
+    // this version's own (caches are listed in the order they were made).
+    event.waitUntil(caches.keys().then((keys) => {
+      const own = keys.indexOf(CACHE_NAME);
+      return Promise.all(keys.filter((key, index) => key.startsWith(CACHE_PREFIX) && !keep.has(key) && own >= 0 && index < own)
+        .map((key) => caches.delete(key)));
+    }));
   }
 });
 
@@ -231,6 +247,18 @@ self.addEventListener("fetch", (event) => {
 });
 
 async function shellFirst(request) {
+  // ?pray-fresh: the page could not load with the saved shell (its files are gone from the server and from every
+  // saved version). Answer from the server once, without saving it under this worker's version.
+  const url = new URL(request.url);
+  if (url.searchParams.has("pray-fresh")) {
+    url.searchParams.delete("pray-fresh");
+    try {
+      const response = await fetch(url.href, { cache: "no-store", credentials: "same-origin" });
+      if (response.ok) return response;
+    } catch (_) {
+      // Offline: the saved shell below is still the best answer.
+    }
+  }
   const cached = await findShellInVersionCaches(request, true);
   if (cached) return cached;
   try {
@@ -242,6 +270,30 @@ async function shellFirst(request) {
     if (cached) return cached;
     throw error;
   }
+}
+
+// Whether the shell saved by the version in use points at a script or style that neither a saved version nor the
+// server has any more. Offline (the server cannot be asked) counts as not broken.
+async function previousShellIsBroken() {
+  if (!previousWorkerVersion || previousWorkerVersion === VERSION) return false;
+  const previousCache = CACHE_PREFIX + previousWorkerVersion;
+  if (!(await caches.has(previousCache))) return true;
+  const cache = await caches.open(previousCache);
+  const shell = await cache.match(BASE) || await cache.match(atBase("/index.html"));
+  if (!shell) return true;
+  const html = await shell.text();
+  const files = new Set();
+  for (const match of html.matchAll(/<(?:script|link)\\s[^>]*?(?:src|href)="([^"]+)"/g)) {
+    const url = new URL(match[1], self.registration.scope);
+    if (url.origin === self.location.origin && inSite(url.pathname).startsWith("/assets/")) files.add(url.href);
+  }
+  for (const file of files) {
+    // The version in use looks only in its own saved files before asking the server.
+    if (await cache.match(file, { ignoreVary: true })) continue;
+    const response = await fetch(file, { method: "HEAD", cache: "no-store" });
+    if (response.status === 404 || response.status === 410) return true;
+  }
+  return false;
 }
 
 async function precacheVersion() {
@@ -260,7 +312,13 @@ async function cacheFirst(request) {
   if (cached) return withCacheStatus(cached, "hit");
   try {
     const response = await fetch(request);
-    if (response.ok) current.put(request, response.clone()).catch(() => {});
+    if (response.ok) {
+      current.put(request, response.clone()).catch(() => {});
+      return withCacheStatus(response, "miss");
+    }
+    // Gone from the server (GitHub Pages replaces the whole site on every release): an earlier saved version may have it.
+    const previous = await findInVersionCaches(request);
+    if (previous) return withCacheStatus(previous, "stale");
     return withCacheStatus(response, "miss");
   } catch (error) {
     const previous = await findInVersionCaches(request);
