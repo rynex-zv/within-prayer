@@ -104,8 +104,11 @@ public sealed class MauiWebberUpdater {
                 return entry;
             }
 
+            // The previous copy is only a rollback for a damaged download. A healthy download that the app's own copy has
+            // overtaken starts the app's own copy: the previous copy can be from the other source (switching back from
+            // GitHub Pages left that build there), and another source always counts as an update.
             var previous = SlotPath(PreviousSlot);
-            if (_options.RollbackEnabled && IsHealthy(previous) && IsSlotAtLeastVersion(previous, embeddedManifest.Version)) {
+            if (_options.RollbackEnabled && !IsHealthy(active) && IsHealthy(previous) && IsSlotAtLeastVersion(previous, embeddedManifest.Version)) {
                 ReplaceDirectory(active, previous);
                 var entry = EntryPath(active);
                 LogResolve("previous", entry, started);

@@ -11,7 +11,7 @@ public static class WebStateDefaults {
     public static WebState Build() {
         var state = new WebState {
             Language = "en",
-            ThemeMode = "system",
+            ThemeMode = "dark",
             AccentColor = "teal",
             TextSize = 100,
             OnboardingCompleted = false,
