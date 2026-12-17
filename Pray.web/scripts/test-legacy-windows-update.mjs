@@ -18,6 +18,8 @@ assert.equal(legacyWindowsReloadUrl('https://app.prayadfree.local/settings/about
 assert.equal(legacyWindowsReloadUrl('https://app.prayadfree.local/index.html#/settings/about'),'https://app.prayadfree.local/index.html#/settings/about');
 assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'0.0.3.1111.git-005'},'0.0.3.1111.git-005').status,'current');
 assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'0.0.3.1111.git-006'},'0.0.3.1111.git-005').status,'ready');
-assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'0.0.3.1111.git-006'},'0.0.3.1112').status,'current');
+assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'0.0.3.1111.git-006'},'0.0.3.1112').status,'ready');
+assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'0.0.3.1110'},'0.0.3.1111.git-006').status,'ready');
+assert.equal(normalizeNativeWebUpdate({...pending,availableVersion:'1112'},'0.0.3.1111.git-006').status,'ready');
 assert.equal(legacyWindowsReloadUrl('https://app.prayadfree.local/app.html#/qibla'),'https://app.prayadfree.local/app.html#/qibla');
 console.log('PASS native update badge: clears an already-running version and retains a newer update');

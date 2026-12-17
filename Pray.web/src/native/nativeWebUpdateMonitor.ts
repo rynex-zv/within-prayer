@@ -1,5 +1,5 @@
 import type { WebUpdateSnapshot } from './webUpdateTypes';
-import { compareVersionParts, versionParts } from './versionParts.ts';
+import { isUpdateOver, versionParts } from './versionParts.ts';
 
 type UpdateEnvironment = {
   currentVersion: () => string;
@@ -31,9 +31,10 @@ export function startNativeWebUpdateMonitor(env: UpdateEnvironment) {
         // digits-only form older apps read ("0.0.3.1111.5").
         const raw = manifest.releaseVersion || manifest.displayVersion || manifest.version || '';
         if (!versionParts(raw)) throw Error('Invalid web update version');
-        const latestVersion = raw.includes('.') ? raw : [...currentVersion.split('.').slice(0, -1), raw].join('.');
-        const latest = versionParts(latestVersion) ?? [];
-        const newer = compareVersionParts(latest, versionParts(currentVersion) ?? []) > 0;
+        // A bare build number ("1112") belongs after the running version's 0.0.<epoch>.
+        const latestVersion = raw.includes('.') ? raw : [...currentVersion.split('.').slice(0, 3), raw].join('.');
+        // Another source (one version has "git-5", the other not) is always offered; within one source, only newer.
+        const newer = isUpdateOver(latestVersion, currentVersion) ?? (versionParts(currentVersion) ? false : true);
         if (!stopped && env.snapshot().status !== 'applying') env.publish({
           status: newer ? 'ready' : 'current', currentVersion,
           latestVersion: newer ? latestVersion : currentVersion,

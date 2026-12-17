@@ -31,10 +31,16 @@ current='0.0.3.1111';manifest={version:'1111.005',displayVersion:'0.0.3.1111.5',
 await git.check();assert.equal(state.status,'ready');assert.equal(state.availableVersion,'0.0.3.1111.git-005');
 current='0.0.3.1111.git-005';await git.check();assert.equal(state.status,'current');
 manifest={...manifest,releaseVersion:'0.0.3.1111.git-010'};await git.check();assert.equal(state.availableVersion,'0.0.3.1111.git-010');
-current='0.0.3.1112';await git.check();assert.equal(state.status,'current');
+// Switching sources: a different shape (git-N or not) is always an update, both ways.
+current='0.0.3.1112';await git.check();assert.equal(state.status,'ready');assert.equal(state.availableVersion,'0.0.3.1111.git-010');
+current='0.0.3.1111.git-010';await git.check();assert.equal(state.status,'current');
+current='0.0.3.1111.git-011';await git.check();assert.equal(state.status,'current');
 current='0.0.3.1111.git-005';manifest={version:'1112',displayVersion:'0.0.3.1112'};await git.check();assert.equal(state.availableVersion,'0.0.3.1112');
+current='0.0.3.1111.git-005';manifest={version:'1110',displayVersion:'0.0.3.1110'};await git.check();assert.equal(state.availableVersion,'0.0.3.1110');
+current='0.0.3.1112';manifest={version:'1111',displayVersion:'0.0.3.1111'};await git.check();assert.equal(state.status,'current');
+current='0.0.3.1111.git-005';manifest={version:'1112'};await git.check();assert.equal(state.availableVersion,'0.0.3.1112');
 current='0.0.0.0.x-0';manifest={version:'1',displayVersion:'0.0.0.0.1',releaseVersion:'0.0.0.0.x-1'};await git.check();assert.equal(state.availableVersion,'0.0.0.0.x-1');
 manifest={version:'1',displayVersion:'0.0.3.1111.git-'};await git.check();assert.equal(state.status,'error');
 git.stop();
-console.log('PASS GitHub build versions (0.0.3.1111.git-005, 0.0.0.0.x-0): ordered between the numbered builds');
+console.log('PASS GitHub build versions (0.0.3.1111.git-005, 0.0.0.0.x-0): another source always updates, one source only newer');
 console.log('PASS background checks stop while hidden and do not overwrite update application');

@@ -159,7 +159,7 @@ public sealed class MauiWebberUpdater {
             var activeManifest = LoadManifest(SlotPath(ActiveSlot));
             var installedManifest = activeManifest != null &&
                                     !string.IsNullOrWhiteSpace(activeManifest.Version) &&
-                                    CompareVersions(activeManifest.Version, embeddedManifest.Version) >= 0
+                                    IsAcceptableOver(activeManifest.Version, embeddedManifest.Version)
                 ? activeManifest
                 : embeddedManifest;
             if (IsSameBundle(installedManifest, remoteManifest)) {
@@ -167,7 +167,7 @@ public sealed class MauiWebberUpdater {
                 return MauiWebberUpdateResult.SameVersion(remoteManifest.Version);
             }
 
-            if (CompareVersions(remoteManifest.Version, installedManifest.Version) < 0) {
+            if (!IsAcceptableOver(remoteManifest.Version, installedManifest.Version)) {
                 _logger.Log("UpdateCheck.Skip", $"remote_older:remote={remoteManifest.Version};installed={installedManifest.Version}");
                 return MauiWebberUpdateResult.Failed(
                     $"Remote web version {remoteManifest.Version} is older than installed version {installedManifest.Version}.",
@@ -454,7 +454,8 @@ public sealed class MauiWebberUpdater {
                      _embeddedVersion
                  }) {
             if (!string.IsNullOrWhiteSpace(candidate) &&
-                (installed == null || CompareVersions(candidate, installed) > 0)) {
+                // The downloaded interface (listed first) stays the installed one when it is from another source.
+                (installed == null || (!IsOtherSource(candidate, installed) && CompareVersions(candidate, installed) > 0))) {
                 installed = candidate;
             }
         }
@@ -526,7 +527,7 @@ public sealed class MauiWebberUpdater {
             return false;
         }
 
-        return CompareVersions(version, minimumVersion) >= 0;
+        return IsAcceptableOver(version, minimumVersion);
     }
 
     private string EntryPath(string slotPath) {
@@ -602,11 +603,45 @@ public sealed class MauiWebberUpdater {
         return string.Concat(value.Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '_'));
     }
 
+    /// <summary>
+    /// Version order by number, part by part: "1112" is after "1111.005" (GitHub build 5 on top of 1111), which is after
+    /// "1111". A part may be a word, "-" and a number ("git-5"). Text that is not a version compares as text.
+    /// </summary>
     private static int CompareVersions(string left, string right) {
-        return long.TryParse(left, out var leftNumber) && long.TryParse(right, out var rightNumber)
-            ? leftNumber.CompareTo(rightNumber)
-            : string.CompareOrdinal(left, right);
+        if (TryVersionParts(left, out var leftParts) && TryVersionParts(right, out var rightParts)) {
+            for (var index = 0; index < Math.Max(leftParts.Length, rightParts.Length); index++) {
+                var difference = (index < leftParts.Length ? leftParts[index] : 0).CompareTo(index < rightParts.Length ? rightParts[index] : 0);
+                if (difference != 0) return difference;
+            }
+            return 0;
+        }
+        return string.CompareOrdinal(left, right);
     }
+
+    private static bool TryVersionParts(string version, out long[] parts) {
+        var texts = version.Trim().Split('.');
+        parts = new long[texts.Length];
+        for (var index = 0; index < texts.Length; index++) {
+            var text = texts[index];
+            var dash = text.IndexOf('-');
+            if (dash > 0 && text[..dash].All(char.IsAsciiLetter)) text = text[(dash + 1)..];
+            if (text.Length == 0 || !text.All(char.IsAsciiDigit) || !long.TryParse(text, out parts[index])) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The website's own builds are numbered "1112"; builds from elsewhere (GitHub Pages) "1111.005". Two versions of
+    /// different shape come from different sources: the user switched sources, so the other one is always taken.
+    /// Within one source only a newer (or same-numbered, different) bundle is.
+    /// </summary>
+    private static bool IsOtherSource(string left, string right) => IsSourceBuild(left) != IsSourceBuild(right);
+
+    private static bool IsSourceBuild(string version) => !version.Trim().All(char.IsAsciiDigit);
+
+    /// <summary>`version` may replace or be kept over `other`: from another source, or not older.</summary>
+    private static bool IsAcceptableOver(string version, string other) =>
+        IsOtherSource(version, other) || CompareVersions(version, other) >= 0;
 
     private static string CleanError(Exception ex) {
         return ex switch {

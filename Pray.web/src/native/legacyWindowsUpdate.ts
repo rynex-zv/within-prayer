@@ -1,5 +1,5 @@
 import type { WebUpdateSnapshot } from './webUpdateTypes';
-import { compareVersionParts, versionParts } from './versionParts.ts';
+import { isUpdateOver } from './versionParts.ts';
 
 // Old Windows hosts download/activate the slot, then fail while trying to
 // remap WebView2 from a worker thread. A downloaded (version-tagged) frontend
@@ -22,10 +22,8 @@ export function legacyWindowsReloadUrl(href: string): string {
 export function normalizeNativeWebUpdate(snapshot: WebUpdateSnapshot, bundledVersion: string): WebUpdateSnapshot {
   if (!bundledVersion) return snapshot;
   const available = snapshot.availableVersion;
-  const currentParts = versionParts(bundledVersion) ?? [];
-  const availableParts = /^\d+$/.test(available)
-    ? [...currentParts.slice(0, -1), Number(available)] : versionParts(available);
-  const alreadyRunning = Boolean(available) && !!availableParts && compareVersionParts(availableParts, currentParts) <= 0;
+  const availableVersion = /^\d+$/.test(available) ? [...bundledVersion.split('.').slice(0, 3), available].join('.') : available;
+  const alreadyRunning = Boolean(available) && isUpdateOver(availableVersion, bundledVersion) === false;
   return alreadyRunning
     ? { ...snapshot, status: 'current', currentVersion: bundledVersion, latestVersion: bundledVersion, availableVersion: '', required: false, error: '' }
     : { ...snapshot, currentVersion: bundledVersion };
