@@ -201,6 +201,7 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("if (permission === \"granted\") return \"gps\"", resumePolicy, StringComparison.Ordinal);
         Assert.Contains("if (permission === \"denied\") return \"ip\"", resumePolicy, StringComparison.Ordinal);
         Assert.Contains("current?.useGps || current?.locationSource === \"gps\"", resumePolicy, StringComparison.Ordinal);
+        Assert.Contains("gpsPreferred && hasUsableCoordinates(current?.latitude, current?.longitude)", resumePolicy, StringComparison.Ordinal);
         Assert.Contains("canReuseConfirmedGpsLocation(current.data)", adapter, StringComparison.Ordinal);
         Assert.Contains("refreshAppLocation(\"auto\")", store, StringComparison.Ordinal);
         Assert.Contains("locationRefreshPromise", store, StringComparison.Ordinal);
