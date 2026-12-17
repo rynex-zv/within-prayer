@@ -1,6 +1,10 @@
 import { isStorePreviewLoad } from "./storePreviewPath";
 import { siteBase, sitePath } from "./siteBase";
 import type { WebUpdateApi, WebUpdateSnapshot, WebVersionMetadata } from "./native/webUpdateTypes";
+import {
+  chosenSource, downloadSourceRelease, fetchSourceRelease, isSourceUpdate, runningSource, runningVersion,
+  stopUsingSourceRelease, useSourceRelease, workerServesSources, type SourceRelease,
+} from "./browserSource";
 
 const isRemoteWeb =
   (window.location.protocol === "http:" || window.location.protocol === "https:") &&
@@ -18,6 +22,10 @@ const emptySnapshot: WebUpdateSnapshot = {
 let metadata: WebVersionMetadata | undefined;
 let snapshot: WebUpdateSnapshot = emptySnapshot;
 let registrationPromise: Promise<ServiceWorkerRegistration | undefined> | undefined;
+// Updates from another website (browserSource.ts): its build downloaded and ready to use, or this site's own release
+// to go back to after the person chose this site again.
+let stagedSource: { release: SourceRelease; cache: string } | undefined;
+let ownReturn: WebVersionMetadata | undefined;
 const listeners = new Set<(value: WebUpdateSnapshot) => void>();
 
 async function loadApplication(): Promise<void> {
@@ -31,6 +39,10 @@ async function loadApplication(): Promise<void> {
 async function initializeRemoteWebUpdate(): Promise<void> {
   installUpdateApi();
   setSnapshot({ status: "checking", error: "" });
+  if (usesOtherSource()) {
+    await checkSourceUpdate().catch(reportSourceError);
+    return;
+  }
   window.__prayBoot?.update("loading", undefined, "version.web.json");
 
   try {
@@ -77,13 +89,25 @@ function installUpdateApi(): void {
       return () => listeners.delete(listener);
     },
     apply: async () => {
-      try { await applyStagedUpdate(); }
+      try {
+        if (stagedSource || ownReturn) await applySourceUpdate();
+        else await applyStagedUpdate();
+      }
       catch (error) {
         setSnapshot({ status: "ready", error: error instanceof Error ? error.message : String(error) });
         throw error;
       }
     },
     checkNow: async () => {
+      if (usesOtherSource()) {
+        await checkSourceUpdate().catch((error) => {
+          reportSourceError(error);
+          throw error;
+        });
+        return;
+      }
+      stagedSource = undefined;
+      ownReturn = undefined;
       try {
         metadata = await fetchVersionMetadata();
         registrationPromise = stageServiceWorkerUpdate(metadata);
@@ -112,6 +136,96 @@ function setSnapshot(next: Partial<WebUpdateSnapshot>): void {
   for (const listener of listeners) {
     listener(snapshot);
   }
+}
+
+/**
+ * Another website is chosen for updates, or another website's build runs now. Needs this site's service worker in
+ * control (the first visit installs it first, with the site's own flow).
+ */
+function usesOtherSource(): boolean {
+  return "serviceWorker" in navigator && !!navigator.serviceWorker.controller && !!(chosenSource() || runningSource());
+}
+
+async function checkSourceUpdate(): Promise<void> {
+  const source = chosenSource();
+  const running = runningVersion();
+  stagedSource = undefined;
+  ownReturn = undefined;
+  setSnapshot({ status: "checking", currentVersion: running, availableVersion: "", required: false, error: "" });
+
+  if (!source) {
+    // This site was chosen again while another site's build runs: its own release replaces that build by the same
+    // rule as every update (a switch between sources, else only a newer version).
+    const own = await fetchVersionMetadata();
+    metadata = own;
+    if (!isSourceUpdate(own.version, running)) {
+      setSnapshot({ status: "current", latestVersion: own.version });
+      return;
+    }
+    ownReturn = own;
+    setSnapshot({ status: "ready", latestVersion: own.version, availableVersion: own.version });
+    return;
+  }
+
+  // A service worker from before this feature cannot serve another site's build: update this site's own first.
+  if (!(await workerServesSources())) {
+    metadata = await fetchVersionMetadata();
+    registrationPromise = stageServiceWorkerUpdate(metadata);
+    await registrationPromise;
+    return;
+  }
+
+  const release = await fetchSourceRelease(source);
+  if (!isSourceUpdate(release.version, running)) {
+    setSnapshot({ status: "current", latestVersion: release.version });
+    return;
+  }
+  setSnapshot({ status: "downloading", latestVersion: release.version });
+  const cache = await downloadSourceRelease(release);
+  // The choice may have changed while the files were downloading.
+  if (chosenSource() !== source) return;
+  stagedSource = { release, cache };
+  setSnapshot({ status: "ready", latestVersion: release.version, availableVersion: release.version });
+}
+
+function reportSourceError(error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(`[pray.update] source_update_failed source=${chosenSource() || "own"} error=${message}`);
+  setSnapshot({ status: "error", error: message });
+}
+
+async function applySourceUpdate(): Promise<void> {
+  setSnapshot({ status: "applying", error: "" });
+  if (stagedSource) {
+    await useSourceRelease(stagedSource.release, stagedSource.cache);
+    stagedSource = undefined;
+    reloadClean();
+    return;
+  }
+  const own = ownReturn;
+  if (!own) return;
+  await stopUsingSourceRelease();
+  ownReturn = undefined;
+  // The service worker now serves this site's own saved version: move on to the published one when it differs.
+  const registration = await navigator.serviceWorker.getRegistration(siteBase);
+  if (readWorkerVersion(registration?.active) !== own.version) {
+    metadata = own;
+    registrationPromise = stageServiceWorkerUpdate(own);
+    await registrationPromise;
+    if (snapshot.status === "ready") {
+      await applyStagedUpdate();
+      return;
+    }
+  }
+  reloadClean();
+}
+
+function reloadClean(): void {
+  const next = new URL(location.href);
+  next.searchParams.delete("pray-version");
+  next.searchParams.delete("pray-restart");
+  history.replaceState(history.state, "", next.href);
+  location.reload();
 }
 
 async function fetchVersionMetadata(): Promise<WebVersionMetadata> {

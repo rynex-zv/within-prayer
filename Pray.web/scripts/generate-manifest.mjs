@@ -175,6 +175,15 @@ self.addEventListener("activate", (event) => {
   });
 });
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "PRAY_SOURCE_PING" || event.data?.type === "PRAY_SOURCE_CHANGED") {
+    const changed = event.data.type === "PRAY_SOURCE_CHANGED";
+    if (changed) sourceState = undefined;
+    event.ports?.[0]?.postMessage({ ok: true });
+    // Every other open tab starts the build now in use, so none keeps running (and offering) the previous one.
+    if (changed) event.waitUntil(self.clients.matchAll({ type: "window" }).then((windows) => {
+      for (const client of windows) if (client.id !== event.source?.id) client.navigate(client.url).catch(() => undefined);
+    }));
+  }
   if (event.data?.type === "SKIP_WAITING") {
     updatingClientId = event.source?.id || "";
     self.skipWaiting();
@@ -237,14 +246,56 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
-  if (request.mode === "navigate" || path === "/" || path === "/index.html") {
-    event.respondWith(shellFirst(request));
-    return;
-  }
-  if (path.startsWith("/assets/") || path.startsWith("/wasm/_framework/")) {
-    event.respondWith(cacheFirst(request));
+  const navigation = request.mode === "navigate" || path === "/" || path === "/index.html";
+  const appFile = path.startsWith("/assets/") || path.startsWith("/wasm/_framework/");
+  // Updates from another website: its downloaded build is served in place of this site's own (browserSource.ts).
+  if (navigation || appFile || sourceState?.files.includes(path)) {
+    event.respondWith(fromSource(request, path, navigation).then((response) => response
+      || (navigation ? shellFirst(request) : appFile ? cacheFirst(request) : fetch(request))));
   }
 });
+
+// The other website's build in use: saved by the page in "pray-source-state", its files in state.cache. Undefined
+// until read; null when this site runs its own build.
+const SOURCE_STATE_CACHE = "pray-source-state";
+let sourceState;
+async function currentSourceState() {
+  if (sourceState !== undefined) return sourceState;
+  let state = null;
+  try {
+    if (await caches.has(SOURCE_STATE_CACHE)) {
+      const saved = await (await caches.open(SOURCE_STATE_CACHE)).match(atBase("/__pray-source/state.json"));
+      if (saved) state = await saved.json();
+    }
+    if (state && (!Array.isArray(state.files) || !(await caches.has(state.cache)))) state = null;
+  } catch (_) {
+    state = null;
+  }
+  sourceState = state;
+  return state;
+}
+
+async function fromSource(request, path, navigation) {
+  // ?pray-fresh: the page could not start; it is answered by this site's own server (shellFirst).
+  if (new URL(request.url).searchParams.has("pray-fresh")) return undefined;
+  const state = await currentSourceState();
+  if (!state) return undefined;
+  const cache = await caches.open(state.cache);
+  if (navigation) return (await cache.match(state.entry)) || undefined;
+  const saved = await cache.match(atBase(path));
+  if (saved) return saved;
+  if (!state.files.includes(path)) return undefined;
+  try {
+    const response = await fetch(state.source + path.slice(1), { mode: "cors", credentials: "omit" });
+    if (!response.ok) return undefined;
+    const type = response.headers.get("content-type");
+    const copy = new Response(await response.arrayBuffer(), { status: 200, headers: type ? { "Content-Type": type } : {} });
+    cache.put(atBase(path), copy.clone()).catch(() => {});
+    return copy;
+  } catch (_) {
+    return undefined;
+  }
+}
 
 async function shellFirst(request) {
   // ?pray-fresh: the page could not load with the saved shell (its files are gone from the server and from every

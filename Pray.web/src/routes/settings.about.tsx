@@ -14,6 +14,7 @@ import { formatWebVersionLabel, resolveAppAssetUrl, useWebVersion } from "@/hook
 import { useWebUpdate } from "@/hooks/useWebUpdate";
 import { useAppStore } from "@/state/appStore";
 import { canReloadLegacyWindowsUpdate, legacyWindowsReloadUrl } from "@/native/legacyWindowsUpdate";
+import { chosenSource, ownSiteUrl, saveChosenSource } from "@/browserSource";
 
 type RemoteUrlState = { url?: string; isCustom?: boolean; keepAfterAppUpdate?: boolean };
 
@@ -27,7 +28,10 @@ function AboutPage() {
   const { data: info } = useProjection<AboutSnapshot>("settings.getSnapshot", { section: "about" });
   const [pullStatus, setPullStatus] = useState("");
   const [isPullingRemote, setIsPullingRemote] = useState(false);
-  const [remoteUrl, setRemoteUrl] = useState("");
+  // In a browser the website's own updater (loader.ts) follows the address: another website's build runs here, at
+  // this site's address, so every setting and record stays. The apps keep their own setting (mauiWebber).
+  const [inBrowser] = useState(() => !nativeBackendReady() && !!window.__prayWebUpdate);
+  const [remoteUrl, setRemoteUrl] = useState(() => inBrowser ? chosenSource() || ownSiteUrl() : "");
   // Apps only: a web interface from a custom address can be kept when the app updates (otherwise the app's own wins).
   const [customWeb, setCustomWeb] = useState({ isCustom: false, keepAfterAppUpdate: false });
   const webVersion = useWebVersion();
@@ -40,6 +44,7 @@ function AboutPage() {
 
   useEffect(() => {
     console.info("[pray.about] mounted");
+    if (inBrowser) return;
     void executeCommand<RemoteUrlState>("mauiWebber.getRemoteUrl").then((res) => {
       console.info("[pray.about] getRemoteUrl result", res);
       if (res.ok && res.data.url) {
@@ -50,7 +55,7 @@ function AboutPage() {
   }, []);
 
   useEffect(() => {
-    if (info?.remoteWebUrl) {
+    if (!inBrowser && info?.remoteWebUrl) {
       setRemoteUrl(info.remoteWebUrl);
     }
   }, [info?.remoteWebUrl]);
@@ -72,6 +77,17 @@ function AboutPage() {
   const saveRemoteUrl = async (url: string) => {
     console.info("[pray.about] saveRemoteUrl start", { url });
     setPullStatus(t("savingRemoteWebUrl"));
+    if (inBrowser) {
+      const saved = saveChosenSource(url);
+      if (!saved) {
+        setPullStatus(t("invalidRemoteWebUrl"));
+        return false;
+      }
+      setRemoteUrl(saved);
+      setPullStatus(`${t("remoteWebUrlSaved")}: ${saved}`);
+      void window.__prayWebUpdate?.checkNow().catch(() => undefined);
+      return true;
+    }
     const res = await executeCommand<RemoteUrlState>("mauiWebber.setRemoteUrl", { url });
     console.info("[pray.about] saveRemoteUrl result", res);
     if (!res.ok) {
@@ -99,6 +115,10 @@ function AboutPage() {
       const saved = await saveRemoteUrl(remoteUrl);
       console.info("[pray.about] pullRemote saved", { saved });
       if (!saved) {
+        return;
+      }
+      if (inBrowser) {
+        await pullInBrowser();
         return;
       }
 
@@ -140,6 +160,24 @@ function AboutPage() {
       console.info("[pray.about] pullRemote end");
       setIsPullingRemote(false);
     }
+  };
+
+  // Check the chosen website now and switch to its build when it is an update (as the apps' Pull does).
+  const pullInBrowser = async () => {
+    const api = window.__prayWebUpdate;
+    if (!api) return;
+    await api.checkNow();
+    const result = api.getSnapshot();
+    if (result.status === "ready") {
+      setPullStatus(`${t("pulledLatestWebVersion")} ${t("lastPulledVersion")}: ${result.availableVersion}`);
+      await api.apply();
+      return;
+    }
+    if (result.status === "error") {
+      setPullStatus(`${result.error || t("webUpdateFailed")}`);
+      return;
+    }
+    setPullStatus(`${t("sameVersion")} ${t("lastPulledVersion")}: ${result.latestVersion || result.currentVersion || t("unknown")}`);
   };
 
   const applyWebUpdate = async () => {
@@ -214,7 +252,7 @@ function AboutPage() {
           </summary>
           <div className="flex flex-col gap-3 border-t border-border p-4">
         <p className="text-xs text-muted-foreground">{t("advancedHint")}</p>
-        {nativeBackendReady() ? <button onClick={pullRemote} disabled={isPullingRemote} data-selector-name="about:pull-remote-web" className="flex items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"><DownloadCloud className="h-4 w-4" /> {isPullingRemote ? t("pulling") : t("pullLatestWebVersion")}</button> : null}
+        {nativeBackendReady() || inBrowser ? <button onClick={pullRemote} disabled={isPullingRemote} data-selector-name="about:pull-remote-web" className="flex items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"><DownloadCloud className="h-4 w-4" /> {isPullingRemote ? t("pulling") : t("pullLatestWebVersion")}</button> : null}
         <div className="grid gap-2">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="remote-web-url">{t("remoteWebBundleUrl")}</label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -239,7 +277,7 @@ function AboutPage() {
           </div>
           <button
             type="button"
-            onClick={() => void saveRemoteUrl(info.defaultRemoteWebUrl)}
+            onClick={() => void saveRemoteUrl(inBrowser ? ownSiteUrl() : info.defaultRemoteWebUrl)}
             data-selector-name="about:reset-remote-web-url"
             className="justify-self-start rounded-md bg-secondary px-3 py-2 text-xs font-medium"
           >

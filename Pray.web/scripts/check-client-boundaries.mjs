@@ -12,7 +12,9 @@ for (const file of walk(src)) {
   // so the first frame has the right background. It is not app state; settings stay with the program.
   // diagnostics/diagnosticsStorage.ts keeps the opt-in report choice, a health answer, at most 5 waiting reports and the
   // last 30 steps: device-local diagnostics, not app state, and off when cleared.
-  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts" && relative !== "lib/startTheme.ts" && relative !== "diagnostics/diagnosticsStorage.ts") {
+  // browserSource.ts keeps which website this browser takes its website updates from: read by the loader before the
+  // app starts, device-local like the theme, not app state.
+  if (source.includes("localStorage") && relative !== "native/browserAppBackend.ts" && relative !== "lib/startTheme.ts" && relative !== "diagnostics/diagnosticsStorage.ts" && relative !== "browserSource.ts") {
     violations.push(`${relative} (localStorage ownership)`);
     continue;
   }

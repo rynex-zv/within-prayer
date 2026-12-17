@@ -148,8 +148,9 @@
         }
         // A reload alone can get the same saved page again (the service worker answers from its saved copy), so a
         // retry asks for a fresh page (?pray-fresh, removed again at once). From the third attempt the website starts
-        // without its service worker and saved app files (caches "pray-web-..."); settings, records (localStorage,
-        // IndexedDB) and downloaded adhans ("pray-adhan-downloads") are never touched.
+        // without its service worker and saved app files (caches "pray-web-...", and "pray-source-..." of a build from
+        // another website); settings, records (localStorage, IndexedDB) and downloaded adhans ("pray-adhan-downloads")
+        // are never touched.
         function freshReload(resetWorker) {
           var url = cleanAppUrl(location.href);
           if (!isWeb) {
@@ -181,7 +182,7 @@
               return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
             }),
             window.caches ? caches.keys().then(function (keys) {
-              return Promise.all(keys.filter(function (key) { return key.indexOf("pray-web-") === 0; })
+              return Promise.all(keys.filter(function (key) { return key.indexOf("pray-web-") === 0 || key.indexOf("pray-source-") === 0; })
                 .map(function (key) { return caches.delete(key); }));
             }) : null
           ]).catch(function () {}).then(go);
