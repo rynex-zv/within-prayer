@@ -14,6 +14,19 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
+    public void Alarm_activity_without_an_alarm_opens_the_app_instead_of_closing_it() {
+        // Samsung relaunches a task's first activity after an app update, without the alarm extras.
+        // Finishing there alone closed the whole app right after every update.
+        var root = FindRepoRoot();
+        var source = File.ReadAllText(Path.Combine(root, "WithinPrayer", "Platforms", "Android", "AlarmActivity.cs"));
+        var missing = source.IndexOf("payload missing", StringComparison.Ordinal);
+        Assert.True(missing > 0);
+        var branch = source.Substring(missing, source.IndexOf("return;", missing, StringComparison.Ordinal) - missing);
+        Assert.Contains("OpenAppNormally();", branch, StringComparison.Ordinal);
+        Assert.Contains("Intent.CategoryLauncher", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Web_rpc_handler_is_transport_only() {
         var root = FindRepoRoot();
         var transport = File.ReadAllText(Path.Combine(root, "WithinPrayer", "Services", "WebAppTransportRpcHandler.cs"));

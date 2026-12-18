@@ -48,7 +48,11 @@ public sealed class AlarmActivity : Activity {
 
     private void ForwardToReactHost(Intent? source, string reason) {
         if (!TryGetAlarmPayload(source, out var payloadText)) {
-            Log.Warn(LogTag, $"AlarmActivity payload missing reason={reason}");
+            // No alarm in the intent: the system relaunched this activity on its own, for example
+            // Samsung restarting the task's first activity after an app update. Just finishing would
+            // close the whole app (the relaunch clears the task), so open the app normally instead.
+            Log.Warn(LogTag, $"AlarmActivity payload missing reason={reason}; opening the app");
+            OpenAppNormally();
             Finish();
             return;
         }
@@ -61,6 +65,18 @@ public sealed class AlarmActivity : Activity {
         StartActivity(target);
         Log.Info(LogTag, $"AlarmActivity forwarded to React host reason={reason}");
         Finish();
+    }
+
+    private void OpenAppNormally() {
+        try {
+            var target = new Intent(this, typeof(MainActivity));
+            target.SetAction(Intent.ActionMain);
+            target.AddCategory(Intent.CategoryLauncher);
+            target.AddFlags(ActivityFlags.NewTask | ActivityFlags.ResetTaskIfNeeded);
+            StartActivity(target);
+        } catch (Exception ex) {
+            Log.Warn(LogTag, $"AlarmActivity could not open the app: {ex.Message}");
+        }
     }
 
     private static bool TryGetAlarmPayload(Intent? intent, out string payloadText) {
