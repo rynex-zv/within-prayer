@@ -67,7 +67,8 @@ function AboutPage() {
       // An older app does not know appUpdate.getStoreStatus: the answer is then an error and the APK is offered.
       const store = nativeBackendReady() ? await executeCommand<StoreUpdateState>("appUpdate.getStoreStatus") : null;
       if (cancelled) return;
-      if (store?.ok && store.data?.source === "play") { setStoreUpdate(store.data); return; }
+      // A store copy is updated by its store only (Play, or Huawei AppGallery): never the website APK.
+      if (store?.ok && (store.data?.source === "play" || store.data?.source === "appgallery")) { setStoreUpdate(store.data); return; }
       const download = await loadDeviceDownload(info.defaultRemoteWebUrl);
       if (!cancelled) setDownloadState(download);
     })();
@@ -341,7 +342,7 @@ type DownloadState =
   | { status: "unavailable" | "error"; platform: DevicePlatform };
 
 type StoreUpdateState = {
-  source: "play" | "none";
+  source: "play" | "appgallery" | "none";
   checkedOk?: boolean;
   available?: boolean;
   installedVersionCode?: number;
@@ -349,13 +350,30 @@ type StoreUpdateState = {
   inAppUpdate?: boolean;
 };
 
-/** Installed from Google Play: what Play says, and a button that opens the Play update screen (or the Play page). */
+/** Installed from a store. Google Play: what Play says, and a button that opens the Play update screen (or the Play page). */
 function StoreUpdateControl({ state, label }: { state: StoreUpdateState; label: (key: string) => string }) {
   const [opening, setOpening] = useState(false);
   const open = async () => {
     setOpening(true);
     try { await executeCommand("appUpdate.openStore"); } finally { setOpening(false); }
   };
+  if (state.source === "appgallery") {
+    // AppGallery cannot be asked for the newest version without Huawei's SDK: point at its page.
+    return (
+      <div className="col-span-2 flex flex-col gap-2" data-selector-name="about:appgallery-update">
+        <div data-selector-name="about:appgallery-update-status" className="rounded-md border border-border bg-card px-3 py-2 text-center text-sm text-muted-foreground">{label("appGalleryUpdates")}</div>
+        <button
+          type="button"
+          onClick={() => void open()}
+          disabled={opening}
+          data-selector-name="about:appgallery-update-open"
+          className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium disabled:opacity-60"
+        >
+          <DownloadCloud className="h-4 w-4" /> {label("appGalleryOpenPage")}
+        </button>
+      </div>
+    );
+  }
   const status = !state.checkedOk ? label("playUpdateUnknown")
     : state.available ? label("playUpdateAvailable")
     : label("playUpToDate");

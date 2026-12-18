@@ -27,6 +27,21 @@ public sealed class BackendArchitectureTests {
     }
 
     [Fact]
+    public void AppGallery_copy_is_updated_by_AppGallery_never_by_the_website_apk() {
+        var root = FindRepoRoot();
+        var native = File.ReadAllText(Path.Combine(root, "WithinPrayer", "Platforms", "Android", "PlayStoreUpdates.cs"));
+        var about = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "routes", "settings.about.tsx"));
+        Assert.Contains("\"com.huawei.appmarket\"", native, StringComparison.Ordinal);
+        Assert.Contains("source = \"appgallery\"", native, StringComparison.Ordinal);
+        Assert.Contains("store.data?.source === \"appgallery\"", about, StringComparison.Ordinal);
+        foreach (var language in new[] { "en", "ar", "es", "fr", "id", "tr" }) {
+            var texts = File.ReadAllText(Path.Combine(root, "Pray.web", "src", "i18n", language + ".json"));
+            Assert.Contains("\"appGalleryOpenPage\"", texts, StringComparison.Ordinal);
+            Assert.Contains("\"appGalleryUpdates\"", texts, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Web_rpc_handler_is_transport_only() {
         var root = FindRepoRoot();
         var transport = File.ReadAllText(Path.Combine(root, "WithinPrayer", "Services", "WebAppTransportRpcHandler.cs"));

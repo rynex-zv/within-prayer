@@ -479,6 +479,8 @@
   "playUpdateUnknown": "Google Play tidak dapat dihubungi sekarang.",
   "playUpdateButton": "Perbarui dari Google Play",
   "playOpenPage": "Buka aplikasi di Google Play",
+  "appGalleryUpdates": "Pembaruan untuk salinan ini datang dari Huawei AppGallery.",
+  "appGalleryOpenPage": "Buka aplikasi di AppGallery",
   "save": "Simpan",
   "savingRemoteWebUrl": "Menyimpan URL web jarak jauh...",
   "scope": "Cakupan",

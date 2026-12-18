@@ -469,6 +469,8 @@
   "playUpdateUnknown": "No se pudo consultar Google Play ahora.",
   "playUpdateButton": "Actualizar desde Google Play",
   "playOpenPage": "Abrir la app en Google Play",
+  "appGalleryUpdates": "Las actualizaciones de esta copia llegan desde Huawei AppGallery.",
+  "appGalleryOpenPage": "Abrir la app en AppGallery",
   "save": "Guardar",
   "savingRemoteWebUrl": "Guardando la URL web remota...",
   "scope": "Alcance",

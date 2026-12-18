@@ -9,16 +9,22 @@ namespace WithinPrayer.Platforms.Android;
 /// <summary>
 /// Updates for a copy installed from Google Play go through Play, not the APK on the website: Play knows the
 /// newest version, and its own update screen (in-app update) installs it. A copy from anywhere else reports
-/// "none" and the page keeps offering the website APK.
+/// "none" and the page keeps offering the website APK. A copy from Huawei AppGallery reports "appgallery": AppGallery
+/// updates it (its rules allow no other way), so the page only opens the app's AppGallery page.
 /// </summary>
 internal static class PlayStoreUpdates {
     private const string PlayStorePackage = "com.android.vending";
+    private const string AppGalleryPackage = "com.huawei.appmarket";
     // Play Core constants (com.google.android.play.core.install.model): UpdateAvailability and AppUpdateType.
     private const int UpdateAvailable = 2;
     private const int DeveloperTriggeredUpdateInProgress = 3;
     private const int ImmediateUpdate = 1;
 
-    public static bool InstalledFromPlay() {
+    public static bool InstalledFromPlay() => Installer() == PlayStorePackage;
+
+    public static bool InstalledFromAppGallery() => Installer() == AppGalleryPackage;
+
+    private static string? Installer() {
         try {
             var context = Platform.AppContext;
             var packageName = context.PackageName!;
@@ -28,13 +34,14 @@ internal static class PlayStoreUpdates {
 #pragma warning disable CA1422, CS0618 // the only way before Android 11
                 : manager.GetInstallerPackageName(packageName);
 #pragma warning restore CA1422, CS0618
-            return installer == PlayStorePackage;
+            return installer;
         } catch (Exception) {
-            return false;
+            return null;
         }
     }
 
     public static async Task<object> StatusAsync() {
+        if (InstalledFromAppGallery()) return new { source = "appgallery", installedVersionCode = InstalledVersionCode() };
         if (!InstalledFromPlay()) return new { source = "none" };
         var installedVersionCode = InstalledVersionCode();
         try {
@@ -56,6 +63,10 @@ internal static class PlayStoreUpdates {
 
     /// <summary>Shows Play's own update screen when Play offers one; otherwise opens the app's Play page.</summary>
     public static async Task<object> OpenAsync() {
+        if (InstalledFromAppGallery()) {
+            await MainThread.InvokeOnMainThreadAsync(OpenAppGalleryPage).ConfigureAwait(false);
+            return new { opened = "appGalleryPage" };
+        }
         var activity = Platform.CurrentActivity;
         if (activity is not null && InstalledFromPlay()) {
             try {
@@ -89,6 +100,24 @@ internal static class PlayStoreUpdates {
             web.AddFlags(ActivityFlags.NewTask);
             context.StartActivity(web);
         }
+    }
+
+    private static void OpenAppGalleryPage() {
+        var context = (Context?)Platform.CurrentActivity ?? Platform.AppContext;
+        var packageName = context.PackageName!;
+        foreach (var uri in new[] { $"appmarket://details?id={packageName}", $"market://details?id={packageName}" }) {
+            var store = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(uri));
+            store.SetPackage(AppGalleryPackage);
+            store.AddFlags(ActivityFlags.NewTask);
+            try {
+                context.StartActivity(store);
+                return;
+            } catch (ActivityNotFoundException) {
+            }
+        }
+        var web = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse("https://appgallery.huawei.com/"));
+        web.AddFlags(ActivityFlags.NewTask);
+        context.StartActivity(web);
     }
 
     private static long InstalledVersionCode() {

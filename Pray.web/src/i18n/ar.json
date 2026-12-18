@@ -479,6 +479,8 @@
   "playUpdateUnknown": "تعذّر سؤال Google Play الآن.",
   "playUpdateButton": "حدّث من Google Play",
   "playOpenPage": "افتح صفحة التطبيق في Google Play",
+  "appGalleryUpdates": "تأتي تحديثات هذه النسخة من متجر Huawei AppGallery.",
+  "appGalleryOpenPage": "افتح التطبيق في AppGallery",
   "save": "حفظ",
   "savingRemoteWebUrl": "جاري حفظ رابط نسخة الويب...",
   "scope": "النطاق",

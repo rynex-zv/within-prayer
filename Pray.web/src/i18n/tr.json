@@ -469,6 +469,8 @@
   "playUpdateUnknown": "Google Play’e şu anda ulaşılamadı.",
   "playUpdateButton": "Google Play’den güncelle",
   "playOpenPage": "Uygulamayı Google Play’de aç",
+  "appGalleryUpdates": "Bu kopyanın güncellemeleri Huawei AppGallery’den gelir.",
+  "appGalleryOpenPage": "Uygulamayı AppGallery’de aç",
   "save": "Kaydet",
   "savingRemoteWebUrl": "Uzak web adresi kaydediliyor...",
   "scope": "Kapsam",
