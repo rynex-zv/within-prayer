@@ -55,6 +55,9 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
     private bool _disposed;
     private readonly object _alarmScreenStateLock = new();
     private AdhanAlarmPayload? _pendingAlarmScreenPayload;
+    // Every start of sound or alarm gets a new number; its 4-minute stop only acts while it is still the latest.
+    private long _alarmRunGeneration;
+    private int _alarmScreenRetryRunning;
 
     private void ClearPendingAlarmScreenState() {
         lock (_alarmScreenStateLock) {
@@ -120,6 +123,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             _activeScheduledPayload = null;
             _activeAlarmPayload = null;
             StartCore(source, settings.Notifications.AdhanVolume);
+            ArmMaxAlarmDuration("preview");
             await ShowPreviewNotificationAsync().ConfigureAwait(false);
             return true;
         } catch (Exception ex) {
@@ -147,6 +151,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
             _activeScheduledPayload = payload;
             _activeAlarmPayload = null;
             StartCore(source, settings.Notifications.AdhanVolume);
+            ArmMaxAlarmDuration("scheduled");
             var prayerName = LocalizationManager.TranslatePrayer(payload.Prayer);
             await ShowControlNotificationAsync(prayerName, includeSnoozeActions: true).ConfigureAwait(false);
             return true;
@@ -194,9 +199,18 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         }
     }
 
-    public async Task StopAsync() {
+    public Task StopAsync() => StopAsync(onlyGeneration: null);
+
+    private async Task StopAsync(long? onlyGeneration) {
         await _gate.WaitAsync().ConfigureAwait(false);
         try {
+            if (onlyGeneration.HasValue) {
+                // The 4-minute stop: only for the run that armed it, and only if something still sounds or shows.
+                if (Interlocked.Read(ref _alarmRunGeneration) != onlyGeneration.Value || !IsAlarmRunning()) {
+                    return;
+                }
+                _logger.LogEvent("AdhanAlarmMaxDuration", $"stopped;minutes={AlarmDispatchQueue.MaxAlarmDuration.TotalMinutes}");
+            }
             StopCore();
             ClearPendingAlarmScreenState();
 #if ANDROID
@@ -277,6 +291,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                 _activeScheduledPayload = payload;
                 _activeAlarmPayload = null;
                 StartCore(source, settings.Notifications.AdhanVolume);
+                ArmMaxAlarmDuration("notification");
                 var prayerName = LocalizationManager.TranslatePrayer(payload.Prayer);
                 await ShowControlNotificationAsync(prayerName, includeSnoozeActions: true).ConfigureAwait(false);
             } finally {
@@ -529,9 +544,18 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         AppSettings settings,
         bool queueOnFailure = true,
         TimeSpan? navigationWait = null) {
-        await _alarmScreenGate.WaitAsync().ConfigureAwait(false);
+        var wait = navigationWait ?? TimeSpan.FromSeconds(12);
+        // Never wait forever for an earlier alarm screen request: the sound is already running, the screen is
+        // queued and shown by the page itself when it next asks.
+        if (!await _alarmScreenGate.WaitAsync(wait).ConfigureAwait(false)) {
+            if (queueOnFailure) {
+                QueuePendingAlarmScreen(payload);
+            }
+            _logger.LogEvent("AdhanAlarmScreen", "busy_timeout");
+            return false;
+        }
         try {
-            var webPage = await WaitForMauiWebberPageAsync(navigationWait ?? TimeSpan.FromSeconds(12)).ConfigureAwait(false);
+            var webPage = await WaitForMauiWebberPageAsync(wait).ConfigureAwait(false);
             if (webPage == null) {
                 if (queueOnFailure) {
                     QueuePendingAlarmScreen(payload);
@@ -540,7 +564,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
                 return false;
             }
 
-            var shown = await webPage.NavigateToRouteAsync("/alarm", navigationWait ?? TimeSpan.FromSeconds(12)).ConfigureAwait(false);
+            var shown = await webPage.NavigateToRouteAsync("/alarm", wait).ConfigureAwait(false);
             if (shown) ClearPendingAlarmScreen(payload);
             else if (queueOnFailure) QueuePendingAlarmScreen(payload);
             return shown;
@@ -578,6 +602,7 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
 #if ANDROID
                 StartAndroidAlarmVibration(settings.Notifications, payload.Prayer);
 #endif
+                ArmMaxAlarmDuration("alarm");
             }
         } finally {
             _gate.Release();
@@ -624,6 +649,45 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
         lock (_alarmScreenStateLock) {
             _pendingAlarmScreenPayload = payload;
         }
+        StartAlarmScreenRetry();
+    }
+
+    /// <summary>
+    /// While a queued alarm screen is still owed and its alarm still runs, keep trying to show it: a page that was
+    /// asleep when the alarm fired answers once the screen is on. Ends when shown, stopped, or after the alarm's
+    /// longest run.
+    /// </summary>
+    private void StartAlarmScreenRetry() {
+        if (Interlocked.Exchange(ref _alarmScreenRetryRunning, 1) == 1) {
+            return;
+        }
+
+        _ = Task.Run(async () => {
+            try {
+                var deadlineUtc = DateTime.UtcNow + AlarmDispatchQueue.MaxAlarmDuration;
+                while (DateTime.UtcNow < deadlineUtc) {
+                    await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                    AdhanAlarmPayload payload;
+                    lock (_alarmScreenStateLock) {
+                        if (!_pendingAlarmScreenPayload.HasValue) return;
+                        payload = _pendingAlarmScreenPayload.Value;
+                    }
+                    if (await GetActiveAlarmPresentationModelAsync().ConfigureAwait(false) == null) {
+                        ClearPendingAlarmScreen(payload);
+                        return;
+                    }
+                    var settings = _settingsService.Load();
+                    if (await ShowAlarmPageAsync(payload, settings, queueOnFailure: false, navigationWait: TimeSpan.FromSeconds(3)).ConfigureAwait(false)) {
+                        _logger.LogEvent("AdhanAlarmScreen", "shown_on_retry");
+                        return;
+                    }
+                }
+            } catch (Exception ex) {
+                _logger.LogException(ex, "AdhanPlaybackService.AlarmScreenRetry");
+            } finally {
+                Interlocked.Exchange(ref _alarmScreenRetryRunning, 0);
+            }
+        });
     }
 
     private void ClearPendingAlarmScreen(AdhanAlarmPayload payload) {
@@ -1448,6 +1512,32 @@ public sealed class AdhanPlaybackService : IAdhanPlaybackService, IDisposable {
 
     private void StopCore() {
         StopCore(clearActiveState: true, stopAlarmVibration: true);
+    }
+
+    /// <summary>No alarm runs longer than AlarmDispatchQueue.MaxAlarmDuration (4 minutes). Call inside _gate after a start.</summary>
+    private void ArmMaxAlarmDuration(string kind) {
+        var generation = Interlocked.Increment(ref _alarmRunGeneration);
+        _ = Task.Run(async () => {
+            try {
+                await Task.Delay(AlarmDispatchQueue.MaxAlarmDuration).ConfigureAwait(false);
+                await StopAsync(onlyGeneration: generation).ConfigureAwait(false);
+            } catch (Exception ex) {
+                _logger.LogException(ex, $"AdhanPlaybackService.MaxAlarmDuration:{kind}");
+            }
+        });
+    }
+
+    private bool IsAlarmRunning() {
+        if (_activeAlarmPayload.HasValue || _activeScheduledPayload.HasValue) return true;
+#if ANDROID
+        return _androidPlayer != null || _androidAlarmVibrator != null;
+#elif WINDOWS
+        return _windowsPlayer != null;
+#elif IOS || MACCATALYST
+        return _applePlayer != null;
+#else
+        return false;
+#endif
     }
 
     private void StopCore(bool clearActiveState, bool stopAlarmVibration = true) {

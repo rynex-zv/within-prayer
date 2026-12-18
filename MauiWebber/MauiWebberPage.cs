@@ -180,13 +180,22 @@ public class MauiWebberPage : ContentPage {
         while (DateTime.UtcNow < deadlineUtc) {
             if (_loaded) {
                 try {
-                    var result = await MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync($$"""
+                    var evaluate = MainThread.InvokeOnMainThreadAsync(() => EvaluateJavaScriptAsync($$"""
                         (function(){
                           if (!window.prayerCompanion || typeof window.prayerCompanion.navigate !== 'function') return 'false';
                           window.prayerCompanion.navigate({{routeJson}});
                           return 'true';
                         })();
-                        """)).ConfigureAwait(false);
+                        """));
+                    // A sleeping WebView (screen off) may never answer; the wait ends at the deadline regardless.
+                    var remaining = deadlineUtc - DateTime.UtcNow;
+                    if (remaining <= TimeSpan.Zero ||
+                        await Task.WhenAny(evaluate, Task.Delay(remaining)).ConfigureAwait(false) != evaluate) {
+                        _ = evaluate.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                        _logger.Log("RouteNavigation", $"route={route};handled=false;reason=no_answer");
+                        return false;
+                    }
+                    var result = await evaluate.ConfigureAwait(false);
                     if (IsJavaScriptTrue(result)) {
                         _logger.Log("RouteNavigation", $"route={route};handled=true");
                         return true;

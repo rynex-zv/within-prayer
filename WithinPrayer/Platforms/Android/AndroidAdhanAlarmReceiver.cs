@@ -59,6 +59,9 @@ public sealed class AndroidAdhanAlarmReceiver : BroadcastReceiver {
                 Log.Info(LogTag, "Receiver selected fullscreen notification/activity branch");
                 AndroidAlarmFullscreenNotifier.LaunchActivity(context, payloadText);
                 AndroidAlarmFullscreenNotifier.Show(context, payloadText);
+                // Start the adhan from here too, so the sound never depends on the activity getting through.
+                // The activity's own dispatch of the same alarm then finds it running.
+                AndroidAlarmLaunchCoordinator.TryDispatchPending("Receiver");
                 return;
             case AlarmPresentationMode.ControlNotification:
                 Log.Info(LogTag, "Receiver selected control notification branch");

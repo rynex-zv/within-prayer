@@ -1,15 +1,15 @@
 #if ANDROID
 using Android.Util;
 using WithinPrayer.Core.Models;
+using WithinPrayer.Core.Services;
 using WithinPrayer.Services;
 
 namespace WithinPrayer.Platforms.Android;
 
 internal static class AndroidAlarmLaunchCoordinator {
     private const string LogTag = "WithinPrayer.Alarm";
-    private static readonly object SyncRoot = new();
-    private static string? _pendingPayloadText;
-    private static bool _dispatchInProgress;
+    // A newer alarm always starts and replaces the old one; a run that never finishes can't block anything.
+    private static readonly AlarmDispatchQueue Queue = new();
 
     public static void Enqueue(string? payloadText) {
         if (string.IsNullOrWhiteSpace(payloadText) ||
@@ -17,66 +17,49 @@ internal static class AndroidAlarmLaunchCoordinator {
             return;
         }
 
-        lock (SyncRoot) {
-            _pendingPayloadText = payloadText;
-        }
+        Queue.Enqueue(payloadText);
         Log.Info(LogTag, $"Coordinator.Enqueue atUtc={DateTime.UtcNow:O} payloadLength={payloadText.Length}");
     }
 
     public static bool TryGetPendingPayload(out AdhanAlarmPayload payload) {
-        string? payloadText;
-        lock (SyncRoot) {
-            payloadText = _pendingPayloadText;
-        }
-
-        return AdhanAlarmPayload.TryParse(payloadText, out payload);
+        return AdhanAlarmPayload.TryParse(Queue.Pending, out payload);
     }
 
     public static void TryDispatchPending(string reason) {
-        string? payloadText;
-        lock (SyncRoot) {
-            if (_dispatchInProgress || string.IsNullOrWhiteSpace(_pendingPayloadText)) {
-                Log.Info(LogTag, $"Coordinator.Dispatch skipped reason={reason} inProgress={_dispatchInProgress} hasPending={!string.IsNullOrWhiteSpace(_pendingPayloadText)}");
-                return;
-            }
+        var start = Queue.TryStart();
+        if (!start.Started) {
+            Log.Info(LogTag, $"Coordinator.Dispatch skipped reason={reason} why={start.SkipReason}");
+            return;
+        }
 
-            payloadText = _pendingPayloadText;
-            _dispatchInProgress = true;
+        var payloadText = start.Payload!;
+        var generation = start.Generation;
+        if (start.Replaced != null) {
+            Log.Info(LogTag, $"Coordinator.Dispatch replaces an unfinished run reason={reason}");
         }
 
         if (!AdhanAlarmPayload.TryParse(payloadText, out var payload)) {
-            CompleteDispatch(payloadText);
+            Queue.Complete(generation);
             return;
         }
 
         if (App.Services?.GetService(typeof(AdhanPlaybackService)) is not AdhanPlaybackService playbackService) {
             Log.Warn(LogTag, $"Coordinator.Dispatch services_unavailable reason={reason}");
-            CompleteDispatch(null, keepPending: true);
+            Queue.Complete(generation, keepPending: true);
             return;
         }
 
-        Log.Info(LogTag, $"Coordinator.Dispatch start reason={reason} atUtc={DateTime.UtcNow:O}");
+        Log.Info(LogTag, $"Coordinator.Dispatch start reason={reason} generation={generation} atUtc={DateTime.UtcNow:O}");
         _ = Task.Run(async () => {
             try {
                 await playbackService.HandleAndroidAlarmLaunchAsync(payload, reason).ConfigureAwait(false);
-                Log.Info(LogTag, $"Coordinator.Dispatch complete reason={reason} atUtc={DateTime.UtcNow:O}");
-                CompleteDispatch(payloadText);
+                Log.Info(LogTag, $"Coordinator.Dispatch complete reason={reason} generation={generation} atUtc={DateTime.UtcNow:O}");
+                Queue.Complete(generation);
             } catch (Exception exception) {
                 Log.Error(LogTag, $"Coordinator.Dispatch failed reason={reason} error={exception}");
-                CompleteDispatch(null, keepPending: true);
+                Queue.Complete(generation, keepPending: true);
             }
         });
-    }
-
-    private static void CompleteDispatch(string? payloadText, bool keepPending = false) {
-        lock (SyncRoot) {
-            _dispatchInProgress = false;
-            if (!keepPending &&
-                !string.IsNullOrWhiteSpace(payloadText) &&
-                string.Equals(_pendingPayloadText, payloadText, StringComparison.Ordinal)) {
-                _pendingPayloadText = null;
-            }
-        }
     }
 }
 #endif

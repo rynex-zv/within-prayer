@@ -555,6 +555,15 @@ public sealed class BackendArchitectureTests {
         Assert.Contains("TryGetPendingPayload", coordinator, StringComparison.Ordinal);
         Assert.Contains("MainActivity.Intent receivedAtUtc", File.ReadAllText(Path.Combine(root, "WithinPrayer", "Platforms", "Android", "MainActivity.cs")), StringComparison.Ordinal);
         Assert.Contains("Coordinator.Dispatch start", coordinator, StringComparison.Ordinal);
+        // No alarm is skipped or blocked by an earlier one, and nothing waits forever.
+        Assert.Contains("AlarmDispatchQueue", coordinator, StringComparison.Ordinal);
+        Assert.DoesNotContain("_dispatchInProgress", coordinator, StringComparison.Ordinal);
+        Assert.Contains("TryDispatchPending(\"Receiver\")", receiver, StringComparison.Ordinal);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(playback, @"ArmMaxAlarmDuration\(""").Count);
+        Assert.Contains("_alarmScreenGate.WaitAsync(wait)", playback, StringComparison.Ordinal);
+        Assert.Contains("StartAlarmScreenRetry", playback, StringComparison.Ordinal);
+        Assert.Contains("Task.WhenAny(evaluate, Task.Delay(remaining))",
+            File.ReadAllText(Path.Combine(root, "MauiWebber", "MauiWebberPage.cs")), StringComparison.Ordinal);
         Assert.Contains("AndroidAlarmLaunchCoordinator.TryGetPendingPayload", backend, StringComparison.Ordinal);
         Assert.Contains("showAlarmScreen: false", backend, StringComparison.Ordinal);
         Assert.Contains("alreadyActive", playback, StringComparison.Ordinal);
