@@ -29,8 +29,8 @@
 		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Rynex.WithinPrayer</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>0.0.515</ApplicationDisplayVersion>
-		<ApplicationVersion>23</ApplicationVersion>
+		<ApplicationDisplayVersion>0.0.516</ApplicationDisplayVersion>
+		<ApplicationVersion>24</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -91,8 +91,10 @@
 		<AndroidPackageFormats>apk</AndroidPackageFormats>
 		<AndroidBuildApplicationPackage>true</AndroidBuildApplicationPackage>
 		<!-- Phones only (arm64). Each extra CPU type copies all native code (~80 MB for x86_64, used only by emulators
-		     and Chromebooks) and doubles the build time. Store builds can pass -p:RuntimeIdentifiers="android-arm64;android-x64". -->
-		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifiers>
+		     and Chromebooks) and doubles the build time. A store build with more CPU types passes -p:WithinPrayerAndroidAbis=android-arm+android-arm64
+		     (only this project reads it: -p:RuntimeIdentifiers itself would reach the referenced libraries and break their build). -->
+		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' And '$(WithinPrayerAndroidAbis)' == ''">android-arm64</RuntimeIdentifiers>
+		<RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' And '$(WithinPrayerAndroidAbis)' != ''">$([MSBuild]::Unescape($(WithinPrayerAndroidAbis.Replace('+', ';'))))</RuntimeIdentifiers>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
@@ -151,8 +153,13 @@
 		<None Remove="WithinPrayer.Core\**" />
 	</ItemGroup>
 
-	<!-- Google Play in-app updates: a copy installed from Play is updated through Play (Platforms/Android/PlayStoreUpdates.cs). -->
-	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+	<!-- Google Play in-app updates: a copy installed from Play is updated through Play (Platforms/Android/PlayStoreUpdates.cs).
+	     Builds for other stores (-p:WithinPrayerStore=huawei|amazon|honor|galaxy|fdroid, tools/build-store-release.mjs)
+	     leave the Google library out entirely: F-Droid accepts no non-free code, and the other stores' checks want no Google code. -->
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' And ('$(WithinPrayerStore)' == '' Or '$(WithinPrayerStore)' == 'play')">
+		<DefineConstants>$(DefineConstants);PLAY_UPDATES</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' And ('$(WithinPrayerStore)' == '' Or '$(WithinPrayerStore)' == 'play')">
 		<PackageReference Include="Xamarin.Google.Android.Play.App.Update" Version="2.1.0.21" />
 		<!-- The Play library brings AndroidX Fragment 1.9.1, which contains what fragment-ktx 1.8 also ships: keep them on the same version (else R8: "FragmentKt is defined multiple times"). -->
 		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />

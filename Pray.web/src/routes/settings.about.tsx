@@ -67,8 +67,8 @@ function AboutPage() {
       // An older app does not know appUpdate.getStoreStatus: the answer is then an error and the APK is offered.
       const store = nativeBackendReady() ? await executeCommand<StoreUpdateState>("appUpdate.getStoreStatus") : null;
       if (cancelled) return;
-      // A store copy is updated by its store only (Play, or Huawei AppGallery): never the website APK.
-      if (store?.ok && (store.data?.source === "play" || store.data?.source === "appgallery")) { setStoreUpdate(store.data); return; }
+      // A store copy is updated by its store only (Play, AppGallery, Amazon, ...): never the website APK.
+      if (store?.ok && store.data?.source && store.data.source !== "none") { setStoreUpdate(store.data); return; }
       const download = await loadDeviceDownload(info.defaultRemoteWebUrl);
       if (!cancelled) setDownloadState(download);
     })();
@@ -341,8 +341,22 @@ type DownloadState =
   | { status: "up-to-date"; platform: DevicePlatform; download: AppDownload }
   | { status: "unavailable" | "error"; platform: DevicePlatform };
 
+type StoreSource = "appgallery" | "amazon" | "honor" | "galaxy" | "fdroid";
+
+/** Store names are brand names: the same in every language. */
+const storeNames: Record<StoreSource, string> = {
+  appgallery: "Huawei AppGallery",
+  amazon: "Amazon Appstore",
+  honor: "HONOR App Market",
+  galaxy: "Galaxy Store",
+  fdroid: "F-Droid",
+};
+
+/** A Latin store name inside Arabic text keeps its own direction (first-strong isolate). */
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
 type StoreUpdateState = {
-  source: "play" | "appgallery" | "none";
+  source: "play" | StoreSource | "none";
   checkedOk?: boolean;
   available?: boolean;
   installedVersionCode?: number;
@@ -357,19 +371,21 @@ function StoreUpdateControl({ state, label }: { state: StoreUpdateState; label: 
     setOpening(true);
     try { await executeCommand("appUpdate.openStore"); } finally { setOpening(false); }
   };
-  if (state.source === "appgallery") {
-    // AppGallery cannot be asked for the newest version without Huawei's SDK: point at its page.
+  if (state.source !== "play" && state.source !== "none") {
+    // Other stores cannot be asked for the newest version without their own SDK: point at the app's store page.
+    // A store this page does not know yet (a newer app) is still named, by its id.
+    const store = isolate(storeNames[state.source] ?? String(state.source));
     return (
-      <div className="col-span-2 flex flex-col gap-2" data-selector-name="about:appgallery-update">
-        <div data-selector-name="about:appgallery-update-status" className="rounded-md border border-border bg-card px-3 py-2 text-center text-sm text-muted-foreground">{label("appGalleryUpdates")}</div>
+      <div className="col-span-2 flex flex-col gap-2" data-selector-name="about:store-update">
+        <div data-selector-name="about:store-update-status" className="rounded-md border border-border bg-card px-3 py-2 text-center text-sm text-muted-foreground">{label("storeUpdates").replace("{0}", store)}</div>
         <button
           type="button"
           onClick={() => void open()}
           disabled={opening}
-          data-selector-name="about:appgallery-update-open"
+          data-selector-name="about:store-update-open"
           className="flex items-center justify-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm font-medium disabled:opacity-60"
         >
-          <DownloadCloud className="h-4 w-4" /> {label("appGalleryOpenPage")}
+          <DownloadCloud className="h-4 w-4" /> {label("storeOpenPage").replace("{0}", store)}
         </button>
       </div>
     );
